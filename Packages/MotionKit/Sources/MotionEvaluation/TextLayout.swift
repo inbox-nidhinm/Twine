@@ -17,9 +17,11 @@ public struct TextStyle: Sendable, Hashable {
     /// Evenly spaced digits, where the font has them, so a counter does not
     /// jiggle as it counts.
     public var tabularDigits: Bool
+    /// OpenType features set by hand (`TextContent.features`).
+    public var features: [String: Int]
 
     public init(fontFamily: String, fontWeight: Int, fontSize: Double, alignment: TextAlignment,
-                letterSpacing: Double, lineHeight: Double?, tabularDigits: Bool = false) {
+                letterSpacing: Double, lineHeight: Double?, tabularDigits: Bool = false, features: [String: Int] = [:]) {
         self.fontFamily = fontFamily
         self.fontWeight = fontWeight
         self.fontSize = fontSize
@@ -27,11 +29,23 @@ public struct TextStyle: Sendable, Hashable {
         self.letterSpacing = letterSpacing
         self.lineHeight = lineHeight
         self.tabularDigits = tabularDigits
+        self.features = features
     }
 
     public init(_ text: TextContent) {
         self.init(fontFamily: text.fontFamily, fontWeight: text.fontWeight, fontSize: text.fontSize,
-                  alignment: text.alignment, letterSpacing: text.letterSpacing, lineHeight: text.lineHeight)
+                  alignment: text.alignment, letterSpacing: text.letterSpacing, lineHeight: text.lineHeight,
+                  features: text.features ?? [:])
+    }
+
+    /// The features the font is made with: those set by hand, and while a
+    /// Counter counts, evenly spaced digits.
+    var fontFeatures: [String: Int] {
+        guard tabularDigits else { return features }
+        var all = features
+        all["pnum"] = nil
+        all["tnum"] = 1
+        return all
     }
 }
 
@@ -123,8 +137,8 @@ public enum TextLayout {
     // between the canvas and a background export, behind a lock.
 
     private struct FontKey: Hashable {
-        let family: String, weight: Int, size: Double, tabular: Bool
-        init(_ s: TextStyle) { (family, weight, size, tabular) = (s.fontFamily, s.fontWeight, s.fontSize, s.tabularDigits) }
+        let family: String, weight: Int, size: Double, features: [String: Int]
+        init(_ s: TextStyle) { (family, weight, size, features) = (s.fontFamily, s.fontWeight, s.fontSize, s.fontFeatures) }
     }
 
     private struct Unchecked: @unchecked Sendable { let font: CTFont }
@@ -167,10 +181,11 @@ public enum TextLayout {
         let size = CGFloat(max(style.fontSize, 1))
         let traits: [CFString: Any] = [kCTFontWeightTrait: weightTrait(style.fontWeight)]
         var attributes: [CFString: Any] = [kCTFontTraitsAttribute: traits]
-        if style.tabularDigits {
-            attributes[kCTFontFeatureSettingsAttribute] = [[
-                kCTFontOpenTypeFeatureTag: "tnum", kCTFontOpenTypeFeatureValue: 1,
-            ]]
+        let features = style.fontFeatures
+        if !features.isEmpty {
+            attributes[kCTFontFeatureSettingsAttribute] = features.keys.sorted().map { tag in
+                [kCTFontOpenTypeFeatureTag: tag, kCTFontOpenTypeFeatureValue: features[tag] ?? 0] as [CFString: Any]
+            }
         }
         let base: CTFont
         if !isSystem(style.fontFamily), isInstalled(style.fontFamily) {

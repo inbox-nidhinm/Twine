@@ -191,20 +191,23 @@ struct ToggleRow: View {
 struct CheckRow: View {
     let label: String
     let isOn: Bool
+    /// On for some of the layers it stands for and off for others: a dash.
+    var mixed = false
     let toggle: () -> Void
 
     @State private var hovering = false
 
     var body: some View {
+        let filled = isOn || mixed
         Button(action: toggle) {
             HStack(spacing: Theme.space8) {
                 RoundedRectangle(cornerRadius: Theme.radiusSwatchMark + 1)
-                    .fill(isOn ? Theme.textPrimary : .clear)
+                    .fill(filled ? Theme.textPrimary : .clear)
                     .overlay(RoundedRectangle(cornerRadius: Theme.radiusSwatchMark + 1)
-                        .strokeBorder(isOn ? .clear : hovering ? Theme.edgeHover : Theme.textTertiary, lineWidth: Theme.hairline))
+                        .strokeBorder(filled ? .clear : hovering ? Theme.edgeHover : Theme.textTertiary, lineWidth: Theme.hairline))
                     .overlay {
-                        if isOn {
-                            IconView(.check, size: Theme.checkbox - 2, lineWidth: Theme.checkStroke)
+                        if filled {
+                            IconView(mixed ? .minus : .check, size: Theme.checkbox - 2, lineWidth: Theme.checkStroke)
                                 .foregroundStyle(Theme.canvas)
                         }
                     }

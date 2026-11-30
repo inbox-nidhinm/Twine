@@ -59,15 +59,13 @@ struct TextSection: View {
                     .help("Auto grows the box to fit each line. Fixed keeps the box's width and wraps inside it.")
                 }
                 .rowButton {
-                    IconButton(icon: .settings, help: "Letter spacing and line height") {
+                    IconButton(icon: .settings, help: "Letter spacing, line height and OpenType features") {
                         // Beside the inspector, towards the canvas, level with the button.
                         let inspectorLeft = settingsFrame.maxX + Theme.panelPad - Theme.panelWidth
                         let ids = layers.map(\.id)
                         menus.showPopup(at: CGPoint(x: inspectorLeft - Theme.floatGap - Theme.cardWidth,
                                                     y: settingsFrame.minY - 40)) {
-                            PopupCard(title: "Text", width: Theme.cardWidth) {
-                                TextSpacingSettings(layerIDs: ids, controller: controller)
-                            }
+                            TextSettingsCard(layerIDs: ids, controller: controller)
                         }
                     }
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { settingsFrame = $0 }
@@ -262,8 +260,37 @@ private struct FontRow: View {
     }
 }
 
-/// Letter spacing and line height, raised from the Text section's settings
-/// button. It reads the layers afresh, so it follows every edit while it is up.
+/// The card the Text section's settings button raises: Basics (letter
+/// spacing and line height) and Details (the font's OpenType features), as
+/// Figma's type settings have them. It opens on the tab last used.
+private struct TextSettingsCard: View {
+    enum Tab: String, CaseIterable { case basics = "Basics", details = "Details" }
+
+    let layerIDs: [UUID]
+    let controller: EditorController
+
+    static var lastTab = Tab.basics
+    @State private var tab = TextSettingsCard.lastTab
+
+    var body: some View {
+        PopupCard(title: "Text", width: Theme.cardWidth) {
+            SegmentRow(selection: tab, options: Tab.allCases, title: \.rawValue) {
+                tab = $0
+                Self.lastTab = $0
+            }
+            VStack(alignment: .leading, spacing: Theme.space8) {
+                switch tab {
+                case .basics: TextSpacingSettings(layerIDs: layerIDs, controller: controller)
+                case .details: TextFeatureSettings(layerIDs: layerIDs, controller: controller)
+                }
+            }
+            .padding(.top, Theme.space4)
+        }
+    }
+}
+
+/// Letter spacing and line height, the settings card's Basics. It reads the
+/// layers afresh, so it follows every edit while it is up.
 private struct TextSpacingSettings: View {
     let layerIDs: [UUID]
     let controller: EditorController

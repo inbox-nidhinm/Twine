@@ -344,6 +344,11 @@ public struct TextContent: Codable, Sendable, Equatable {
     public var hidesFill: Bool?
     /// An outline round the letters, solid only; nil for none.
     public var stroke: Stroke?
+    /// OpenType features set by hand, by four-letter tag ("liga", "ss01",
+    /// "tnum"): 1 turns one on, 0 turns off one the font uses on its own.
+    /// A feature not listed is left as the font sets it. Nil, and left out
+    /// of files, when none is set (`TextFeatures`).
+    public var features: [String: Int]?
 
     public init(text: String, fontFamily: String = "SF Pro", fontWeight: Int = 400, fontSize: Double = 48,
                 color: RGBA = .white, alignment: TextAlignment = .left, letterSpacing: Double = 0,

@@ -88,6 +88,9 @@ enum ProjectOutline {
             o["text"] = .string(text.text)
             o["font"] = .string("\(text.fontFamily) \(text.fontWeight) \(Int(text.fontSize.rounded()))")
             o["color"] = .string(text.color.agentHex)
+            if let features = text.features, !features.isEmpty {
+                o["opentype_features"] = .object(features.mapValues { .number(Double($0)) })
+            }
         case .group(let g):
             if let template = g.template { o["template"] = .string(template.kind.rawValue) }
             if g.frame?.space != nil { o["is_3d"] = true }

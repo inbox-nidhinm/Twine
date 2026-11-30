@@ -214,8 +214,8 @@ extension FileSafety {
         }
     }
 
-    /// Layers, and everything inside them, with type sizes in `fontSizes`
-    /// and polygon and star corners within `maxCorners`.
+    /// Layers, and everything inside them, with type sizes in `fontSizes`,
+    /// OpenType features as `TextFeatures.held` keeps them, and polygon and star corners within `maxCorners`.
     public static func held(_ layers: [Layer]) -> [Layer] {
         layers.map { layer in
             var l = layer
@@ -225,8 +225,10 @@ extension FileSafety {
             if l.isMask, !l.canMask { l.isMask = false }
             switch l.content {
             case .text(var text):
-                guard !fontSizes.contains(text.fontSize) else { break }
+                let featuresHeld = text.features.map(TextFeatures.isHeld) ?? true
+                guard !fontSizes.contains(text.fontSize) || !featuresHeld else { break }
                 text.fontSize = min(max(text.fontSize, fontSizes.lowerBound), fontSizes.upperBound)
+                if !featuresHeld { text.features = TextFeatures.held(text.features) }
                 l.content = .text(text)
             case .shape(var shape):
                 switch shape.geometry {

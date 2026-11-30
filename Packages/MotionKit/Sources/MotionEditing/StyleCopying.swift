@@ -29,6 +29,8 @@ public struct LayerStyle: Codable, Sendable, Equatable {
         public var letterSpacing: Double
         public var lineHeight: Double?
         public var stroke: Stroke?
+        /// OpenType features; nil when none is set, and in older copies.
+        public var features: [String: Int]?
     }
 
     public init(of layer: Layer) {
@@ -42,7 +44,7 @@ public struct LayerStyle: Codable, Sendable, Equatable {
         if case .text(let t) = layer.content {
             text = TextLook(fontFamily: t.fontFamily, fontWeight: t.fontWeight, fontSize: t.fontSize, color: t.color,
                             hidesFill: t.hidesFill, alignment: t.alignment, letterSpacing: t.letterSpacing,
-                            lineHeight: t.lineHeight, stroke: t.stroke)
+                            lineHeight: t.lineHeight, stroke: t.stroke, features: t.features)
         }
     }
 
@@ -78,6 +80,7 @@ public struct LayerStyle: Codable, Sendable, Equatable {
                 t.letterSpacing = text.letterSpacing
                 t.lineHeight = text.lineHeight
                 t.stroke = text.stroke?.withNewID()
+                t.features = TextFeatures.held(text.features)
             } else if let fills, let strokes {
                 // A shape's top fill that has a colour is the text's colour;
                 // with none showing, the text's fill is switched off.

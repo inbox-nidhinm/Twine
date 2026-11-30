@@ -446,7 +446,7 @@ private func resolve(_ layer: Layer, state: LayerState, parent: UUID?, pictures:
                                     fontWeight: text.fontWeight, fontSize: text.fontSize, color: color,
                                     alignment: text.alignment, letterSpacing: state.letterSpacing ?? text.letterSpacing,
                                     lineHeight: state.lineHeight ?? text.lineHeight, sizing: text.sizing,
-                                    tabularDigits: shown.isCounting)
+                                    tabularDigits: shown.isCounting, features: text.features ?? [:])
         let width = text.sizing == .fixedWidth ? state.size.width : nil
         size = TextLayout.size(of: shown.visible, style: resolved.style, width: width)
         textAnchor = TextLayout.anchor(layer.transform.anchor, from: layer.size, to: size, alignment: text.alignment)

@@ -344,6 +344,21 @@ public final class TwineAgent {
             }
             if let spacing = try a.number("letter_spacing") { t.letterSpacing = spacing }
             if let height = try a.number("line_height") { t.lineHeight = height }
+            if let features = a["opentype_features"] {
+                guard case .object(let set) = features else {
+                    throw AgentError("opentype_features is an object of feature tags, such as {\"ss01\": true, \"liga\": false}")
+                }
+                for (tag, value) in set.sorted(by: { $0.key < $1.key }) {
+                    guard TextFeatures.isTag(tag) else { throw AgentError("\(tag) is not an OpenType feature tag: four letters, such as ss01") }
+                    switch value {
+                    case .bool(let on): t.setFeature(tag, on ? 1 : 0)
+                    case .number(let n) where n.isFinite: t.setFeature(tag, Int(saturating: n.rounded()))
+                    case .null: t.features?[tag] = nil
+                    default: throw AgentError("opentype_features values are true, false or a number")
+                    }
+                }
+                if t.features?.isEmpty == true { t.features = nil }
+            }
             l.content = .text(t)
             return (l.fittedText(), [])
         }

@@ -105,6 +105,21 @@ struct TwineAgentTests {
         #expect(layer == layer.fittedText())
     }
 
+    @Test func textTakesOpenTypeFeatures() async throws {
+        let host = TestHost()
+        let agent = TwineAgent(host: host)
+        let id = try await call(agent, "add_layer", ["type": "text", "text": "1111", "opentype_features": ["tnum": true]])["id"]?.string ?? ""
+        _ = try await call(agent, "update_layers", ["updates": [["id": .string(id), "opentype_features": ["ss01": 1, "liga": false]]]])
+        let layer = try #require(host.store?.project.layer(withID: UUID(uuidString: id)!))
+        guard case .text(let t) = layer.content else { Issue.record("not text"); return }
+        #expect(t.features == ["tnum": 1, "ss01": 1, "liga": 0])
+        #expect(layer == layer.fittedText())
+        _ = try await call(agent, "update_layers", ["updates": [["id": .string(id), "opentype_features": ["tnum": .null, "ss01": false, "liga": true]]]])
+        guard case .text(let cleared)? = host.store?.project.layer(withID: UUID(uuidString: id)!)?.content else { return }
+        #expect(cleared.features == nil)
+        #expect(!(await refusal(agent, "update_layers", ["updates": [["id": .string(id), "opentype_features": ["toolong": true]]]])).isEmpty)
+    }
+
     @Test func movingALayerCarriesItsMoveToAlong() async throws {
         let host = TestHost()
         let agent = TwineAgent(host: host)

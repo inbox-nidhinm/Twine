@@ -51,6 +51,7 @@ extension TwineAgent {
                           "font_family": string("Such as Inter or SF Pro"), "font_size": number("Points"),
                           "font_weight": number("100 to 900"), "color": string("A text's hex colour"),
                           "alignment": enumeration(["left", "center", "right"], "A text's alignment"),
+                          "opentype_features": object("A text's OpenType features by tag, true or false, such as {\"ss01\": true, \"liga\": false}; null puts one back to the font's own. A feature the font does not have changes nothing"),
                           "blend_mode": string("From describe(layers)"), "patch": object("A merge patch over the layer's file JSON")],
                          required: ["type"])),
         AgentTool("update_layers", """
