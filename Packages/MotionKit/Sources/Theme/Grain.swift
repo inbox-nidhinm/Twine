@@ -22,9 +22,29 @@ public enum Grain {
     }()
 }
 
+/// Whether surfaces take their grain: the Settings page's Grain switch (30
+/// November 2026). Every grained surface reads it, so turning it off makes
+/// them all flat at once. Kept in defaults here, where the grain is drawn,
+/// so it holds from the first frame the app draws.
+@MainActor @Observable
+public final class GrainSetting {
+    public static let shared = GrainSetting()
+
+    private static let key = "showsGrain"
+
+    public var isOn: Bool {
+        didSet { UserDefaults.standard.set(isOn, forKey: Self.key) }
+    }
+
+    private init() {
+        isOn = UserDefaults.standard.object(forKey: Self.key) as? Bool ?? true
+    }
+}
+
 extension View {
     /// Lays the grain over this view's area. Apply it to a background shape,
     /// not to a finished panel, or the grain runs over the labels as well.
+    /// Nothing is drawn while the Settings page's Grain switch is off.
     public func grained(_ strength: Double = Theme.grain) -> some View {
         overlay(GrainOverlay(strength: strength))
     }
@@ -34,7 +54,7 @@ private struct GrainOverlay: View {
     let strength: Double
 
     var body: some View {
-        if let image = Grain.image {
+        if GrainSetting.shared.isOn, let image = Grain.image {
             // Tiled by hand: `resizingMode: .tile` draws nothing for an image
             // whose point size differs from its pixel size, and a Canvas pins
             // the tiles to the top-left so the grain does not crawl when the

@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import MotionModel
+import Theme
 
 /// What the user has chosen on the Settings page, kept in defaults for every
 /// window and every launch. Settings is on the home screen, and the app has
@@ -30,6 +31,12 @@ final class AppSettings {
     /// Where exports go without asking; nil asks each time.
     var exportFolder: URL? {
         didSet { defaults.set(exportFolder?.standardizedFileURL.path, forKey: Keys.exportFolder) }
+    }
+    /// Whether panels and the canvas's surround take Flip's grain, or are
+    /// flat. Kept by the theme, which draws it (`GrainSetting`).
+    var showsGrain: Bool {
+        get { GrainSetting.shared.isOn }
+        set { GrainSetting.shared.isOn = newValue }
     }
     /// Whether a finished export is shown in the Finder.
     var revealsExports: Bool { didSet { defaults.set(revealsExports, forKey: Keys.revealsExports) } }

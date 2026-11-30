@@ -42,6 +42,7 @@ struct SettingsPage: View {
                     canvas
                     animation
                     timeline
+                    appearance
                     sound
                     export
                     agents
@@ -180,6 +181,15 @@ struct SettingsPage: View {
             toggle(.keyframe, "Show times as frames", isOn: settings.showsFrames,
                    help: "Times read as frame numbers rather than seconds, on the timeline and in the inspector") {
                 settings.showsFrames.toggle()
+            }
+        }
+    }
+
+    private var appearance: some View {
+        card("Appearance") {
+            toggle(.layerBlur, "Grain", isOn: settings.showsGrain,
+                   help: "A fine speckle over the panels and round the canvas, as on paper. Off, every surface is flat.") {
+                settings.showsGrain.toggle()
             }
         }
     }

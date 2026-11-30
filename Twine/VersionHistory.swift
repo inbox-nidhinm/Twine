@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 288
+    static let pushes = 289
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -41,6 +41,7 @@ enum VersionHistory {
 
     static let builds: [Build] = [
         .init(date: "26 November 2026", title: "Interface polish", features: [
+            "A Grain switch in Settings, under Appearance: off, the panels, the canvas's surround, Home and the export screen are flat, without Flip's fine speckle. It changes the open window at once and is remembered.",
             "Fills and strokes take one row each in Design, as Figma's do: the swatch, then a colour's hex and opacity, a gradient's kind or a picture's opacity, then show or hide and remove. Clicking the swatch raises a card with the kinds along its top (Solid, Linear, Radial, Angular and, for a fill, Image) and that kind's controls under them: the colour picker, a gradient's bar of stops over the picker for the picked stop, or a picture's mode, turn and Replace. A gradient's card stays up while you drag its line on the canvas. Strokes can be made gradients here too.",
             "Export sits beside the Animate and Design switch at the top of the inspector, a quiet button always in sight, in place of the blue bar along the panel's foot.",
             "Animate's inspector is laid out the same way whatever is selected. With nothing selected it shows the composition, as Design does. With layers selected it lists their actions, each with when it runs, a click selecting it; then New Action, Select Preset and Templates as small buttons, where an action's settings have them too. The big tiles are gone.",
