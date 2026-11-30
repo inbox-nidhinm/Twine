@@ -240,9 +240,7 @@ struct PaintCard: View {
                         onEnd: { controller.end() })
                 .id(picked)
         } else if let picture = paint.imagePaint {
-            // Its rows keep a button column, as in the inspector.
             PictureFields(layer: layer, paint: picture, controller: controller)
-                .padding(.trailing, Theme.rowGutter)
         }
     }
 

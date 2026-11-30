@@ -130,6 +130,7 @@ struct LayerInspector: View {
                             .help("How far towards you it sits, in pixels; negative is further away")
                         Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
                     }
+                    .holdsButtonColumn()
                 }
             }
             .gridBody()
@@ -201,6 +202,8 @@ struct LayerInspector: View {
             rotationField
             Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
         }
+        // As wide as SX, above it, which has its link in the column.
+        .holdsButtonColumn()
     }
 
     private var rotationAndRadius: some View {

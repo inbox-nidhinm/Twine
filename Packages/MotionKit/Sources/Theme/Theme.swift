@@ -284,9 +284,9 @@ public enum Theme {
     /// What every panel insets its contents by.
     public static let panelPad: CGFloat = 12
     /// The inspector's button column, one button wide, and the gap before
-    /// it. Every row's controls stop short of it; a button that acts on a
-    /// row sits in it, level with the row (the user's grid, 28 September
-    /// 2026).
+    /// it. A button that acts on a row sits in it, level with the row, and
+    /// that row's controls stop short of it (the user's grid, 28 September
+    /// 2026); rows without a button take the whole width (30 November 2026).
     public static let columnGap: CGFloat = 8
     public static let rowGutter: CGFloat = control + columnGap
     /// How far a small button's box sits from the panel's right edge: closer

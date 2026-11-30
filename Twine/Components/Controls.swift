@@ -965,12 +965,13 @@ extension View {
 }
 
 extension View {
-    /// A section's body on the inspector's grid: its rows start at the
-    /// panel's inset and stop short of the button column, which lines up
-    /// with the section headers' add and remove buttons.
+    /// A section's body on the inspector's grid: its rows start and stop at
+    /// the panel's inset. A row with a button (`rowButton`) stops short of
+    /// the button column, which lines up with the section headers' add and
+    /// remove buttons; a row without one takes the whole width (the user's
+    /// choice, 30 November 2026).
     func gridBody() -> some View {
-        padding(.leading, Theme.panelPad)
-            .padding(.trailing, Theme.buttonInset + Theme.rowGutter)
+        padding(.horizontal, Theme.panelPad)
     }
 
     /// A section's space under its rows. A section with nothing but its
@@ -982,21 +983,29 @@ extension View {
     }
 
     /// A row with a button that acts on it, placed in the button column
-    /// level with the row. The row is laid out on a grid body, so the
-    /// button reaches out into the column the body leaves free.
+    /// level with the row: the row stops short of the column, and the
+    /// button reaches out past the grid body's inset to `buttonInset`, where
+    /// the headers' buttons sit.
     func rowButton<Button: View>(alignment: VerticalAlignment = .center,
                                  @ViewBuilder _ button: () -> Button) -> some View {
         HStack(alignment: alignment, spacing: Theme.columnGap) {
             frame(maxWidth: .infinity)
             // Holds the column's width even when the button is not showing,
-            // so the row still stops where the others do.
+            // so a row whose button comes and goes keeps its width.
             ZStack {
                 Color.clear.frame(width: Theme.control, height: 1)
                 button()
             }
             .frame(width: Theme.control)
         }
-        .padding(.trailing, -Theme.rowGutter)
+        .padding(.trailing, Theme.buttonInset - Theme.panelPad)
+    }
+
+    /// A row that stops short of the button column with no button in it:
+    /// a field alone in half a row under rows that have buttons, so it
+    /// stays as wide as the fields above it.
+    func holdsButtonColumn() -> some View {
+        rowButton { EmptyView() }
     }
 }
 
