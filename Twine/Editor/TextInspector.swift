@@ -261,8 +261,9 @@ private struct FontRow: View {
 }
 
 /// The card the Text section's settings button raises: Basics (letter
-/// spacing and line height) and Details (the font's OpenType features), as
-/// Figma's type settings have them. It opens on the tab last used.
+/// spacing and line height) and Details (the font's OpenType features),
+/// named in its header as Figma's type settings are. It opens on the page
+/// last used.
 private struct TextSettingsCard: View {
     enum Tab: String, CaseIterable { case basics = "Basics", details = "Details" }
 
@@ -273,18 +274,21 @@ private struct TextSettingsCard: View {
     @State private var tab = TextSettingsCard.lastTab
 
     var body: some View {
-        PopupCard(title: "Text", width: Theme.cardWidth) {
-            SegmentRow(selection: tab, options: Tab.allCases, title: \.rawValue) {
-                tab = $0
-                Self.lastTab = $0
-            }
-            VStack(alignment: .leading, spacing: Theme.space8) {
-                switch tab {
-                case .basics: TextSpacingSettings(layerIDs: layerIDs, controller: controller)
-                case .details: TextFeatureSettings(layerIDs: layerIDs, controller: controller)
+        CardChrome(width: Theme.cardWidth, headerInset: Theme.panelPad - CardTab.pad) {
+            HStack(spacing: Theme.space2) {
+                ForEach(Tab.allCases, id: \.self) { t in
+                    CardTab(title: t.rawValue, isOn: t == tab) {
+                        tab = t
+                        Self.lastTab = t
+                    }
                 }
             }
-            .padding(.top, Theme.space4)
+            Spacer(minLength: 0)
+        } content: {
+            switch tab {
+            case .basics: TextSpacingSettings(layerIDs: layerIDs, controller: controller)
+            case .details: TextFeatureSettings(layerIDs: layerIDs, controller: controller)
+            }
         }
     }
 }

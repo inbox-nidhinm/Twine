@@ -40,6 +40,19 @@ public enum TextFeatures {
         !features.isEmpty && features.count <= limit && features.allSatisfy { isTag($0.key) && values.contains($0.value) }
     }
 
+    /// `features` with `tag` set to `value` and the features it excludes
+    /// turned off. A value the font gives on its own is not kept.
+    public static func setting(_ tag: String, _ value: Int, in features: [String: Int]) -> [String: Int] {
+        guard isTag(tag) else { return features }
+        var set = features
+        if value != 0, let group = exclusive.first(where: { $0.contains(tag) }) {
+            for other in group where other != tag { set[other] = nil }
+        }
+        let held = min(max(value, values.lowerBound), values.upperBound)
+        set[tag] = held == standard(tag) ? nil : held
+        return set
+    }
+
     /// Features a file may hold: real tags, values in range, at most `limit`.
     public static func held(_ features: [String: Int]?) -> [String: Int]? {
         guard let features else { return nil }
@@ -59,13 +72,7 @@ extension TextContent {
     /// the font gives on its own is not kept, so a text with nothing changed
     /// holds no list.
     public mutating func setFeature(_ tag: String, _ value: Int) {
-        guard TextFeatures.isTag(tag) else { return }
-        var set = features ?? [:]
-        if value != 0, let group = TextFeatures.exclusive.first(where: { $0.contains(tag) }) {
-            for other in group where other != tag { set[other] = nil }
-        }
-        let held = min(max(value, TextFeatures.values.lowerBound), TextFeatures.values.upperBound)
-        set[tag] = held == TextFeatures.standard(tag) ? nil : held
+        let set = TextFeatures.setting(tag, value, in: features ?? [:])
         features = set.isEmpty ? nil : set
     }
 }

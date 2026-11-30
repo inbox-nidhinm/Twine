@@ -70,4 +70,27 @@ import MotionModel
         #expect(resolved.size.width == size.width)
         #expect(size.width > TextLayout.size(of: "1111", style: style("SF Pro"), width: nil).width)
     }
+
+    @Test func thePreviewFindsTheLettersAFeatureChanges() {
+        let sf = style("SF Pro")
+        let (on, off) = FeaturePreview.styles(sf, tag: "ss01")
+        // Straight-sided six and nine: only the 6 and the 9 change.
+        #expect(FeaturePreview.changes(in: "a69b", on: on, off: off) == IndexSet([1, 2]))
+        // A ligature changes both letters it joins.
+        let avenir = FeaturePreview.styles(style("Avenir Next"), tag: "liga")
+        #expect(FeaturePreview.changes(in: "xfiy", on: avenir.on, off: avenir.off) == IndexSet([1, 2]))
+        // Turning one on turns off what it excludes, and leaves the rest.
+        let both = FeaturePreview.styles(style("SF Pro", ["tnum": 1, "ss01": 1]), tag: "pnum")
+        #expect(both.on.features == ["pnum": 1, "ss01": 1])
+        #expect(both.off.features == ["tnum": 1, "ss01": 1])
+    }
+
+    @Test func thePreviewShowsTheTextsOwnWordsWhenTheyChange() {
+        let sf = style("SF Pro")
+        #expect(FeaturePreview.sample(for: "ss01", own: "Call 699\nnow", style: sf) == "Call 699")
+        // Nothing in the words changes, so the letters the set changes.
+        #expect(FeaturePreview.sample(for: "ss01", own: "Hello", style: sf) == "69")
+        #expect(FeaturePreview.sample(for: "ss02", own: "Hello", style: sf) == "4")
+        #expect(FeaturePreview.sample(for: "frac", own: "Hello", style: sf) == "1/2 3/4 7/8")
+    }
 }

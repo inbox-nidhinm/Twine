@@ -323,6 +323,12 @@ public enum Theme {
     /// the weight menu and the alignment tray get the rest.
     public static let textSideColumn: CGFloat = 76
     public static let cardWidth: CGFloat = 240
+    /// The Text settings' Details: how tall its preview of the words is,
+    /// the type size they are drawn at (smaller when they do not fit), and
+    /// how tall its list of features grows before it scrolls.
+    public static let featurePreviewHeight: CGFloat = 72
+    public static let featurePreviewType: CGFloat = 32
+    public static let featureListHeight: CGFloat = 336
     /// How tall the easing card's grid of tiles is before it scrolls.
     public static let easingGridHeight: CGFloat = 468
     public static let menuMinWidth: CGFloat = 168

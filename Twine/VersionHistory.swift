@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 290
+    static let pushes = 291
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -73,7 +73,7 @@ enum VersionHistory {
             "The Edit menu has Lock or Unlock and Hide or Show, and Arrange has Flip Horizontal and Flip Vertical.",
             "3D is an effect. A frame's 3D is added from the Effects menu, beside Skew, Tilt and Bend, and shows in the Effects list with its camera, vanishing point, orbit and depth settings, removed with its minus; it is no longer a section of its own under Layout.",
             "Selection colours starts closed, as in Figma: its header shows the first three colours as small swatches and how many more there are, and a click opens the full list, with a chevron to close it again.",
-            "OpenType features for text. The Text section's settings button opens a card with two tabs: Basics (letter spacing and line height) and Details, which lists only what the text's font offers: ligatures, case-sensitive forms, small capitals, figures' style, spacing and position, fractions, slashed zero, and the font's stylistic sets and character variants under its own names (SF Pro's Open four, Avenir Next's discretionary ligatures). A font with none shows that it has none. Each feature shows on the canvas, in thumbnails and in every export, Copy and Paste Style carries them, and AI apps can set them. With several texts selected it offers what all their fonts share, and a feature on in some and off in others reads Mixed.",
+            "OpenType features for text. The Text section's settings button opens a card whose header names its two pages, Basics (letter spacing and line height) and Details, the one showing lit. Details lists only what the text's font offers, each as a switch: ligatures, case-sensitive forms, small capitals, fractions, slashed zero, and the font's stylistic sets and character variants under its own names (SF Pro's Open four, Avenir Next's discretionary ligatures), with menus for figures' style, spacing and position. A preview at the top shows the text's words in its font; point at a feature and it shows that feature on, its changed letters bright and the rest dim, in your own words where they change, otherwise in the letters it does change. A font with none shows that it has none. Each feature shows on the canvas, in thumbnails and in every export, Copy and Paste Style carries them, and AI apps can set them. With several texts selected it offers what all their fonts share, and a feature on in some and off in others reads Mixed.",
         ], fixes: [
             "Cards open beside the control that raises them again. The colour picker, a fill's or stroke's card, the stroke settings and the easing card had all been landing in the window's top-left corner since cards began letting clicks through to what is behind them.",
             "The timeline's lines between rows are faint again, and an action's name beside its layer's is grey again, as are the ruler's dots: with the DialKit colours they had come out far too light, at nearly half white and full white.",

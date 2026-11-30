@@ -136,6 +136,9 @@ struct PillToggle: View {
     let isOn: Bool
     /// What it switches, for VoiceOver: the row's name.
     var label = ""
+    /// On for some of the layers it stands for and off for others: the pill
+    /// rests in the middle.
+    var mixed = false
     let toggle: () -> Void
 
     @State private var hovering = false
@@ -146,9 +149,9 @@ struct PillToggle: View {
     var body: some View {
         let thumb = Theme.track - inset * 2
         Button(action: toggle) {
-            ZStack(alignment: isOn ? .trailing : .leading) {
+            ZStack(alignment: mixed ? .center : isOn ? .trailing : .leading) {
                 RoundedRectangle(cornerRadius: Theme.radiusTrack)
-                    .fill(isOn ? (hovering ? Theme.chosenHover : Theme.chosen) : Theme.canvas)
+                    .fill(isOn || mixed ? (hovering ? Theme.chosenHover : Theme.chosen) : Theme.canvas)
                     .overlay(RoundedRectangle(cornerRadius: Theme.radiusTrack)
                         .strokeBorder(hovering ? Theme.edgeHover : Theme.edge, lineWidth: Theme.hairline))
                 RoundedRectangle(cornerRadius: Theme.radiusTrack - 1)
@@ -159,18 +162,20 @@ struct PillToggle: View {
             }
             .frame(width: width, height: Theme.track)
             .animation(.easeOut(duration: 0.16), value: isOn)
+            .animation(.easeOut(duration: 0.16), value: mixed)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .accessibilityLabel(label)
-        .accessibilityValue(isOn ? "On" : "Off")
+        .accessibilityValue(mixed ? "Mixed" : isOn ? "On" : "Off")
     }
 }
 
 struct ToggleRow: View {
     let label: String
     let isOn: Bool
+    var mixed = false
     let toggle: () -> Void
 
     var body: some View {
@@ -178,8 +183,9 @@ struct ToggleRow: View {
             Text(label)
                 .font(ThemeFont.label)
                 .foregroundStyle(Theme.textSecondary)
+                .lineLimit(1)
             Spacer(minLength: 0)
-            PillToggle(isOn: isOn, label: label, toggle: toggle)
+            PillToggle(isOn: isOn, label: label, mixed: mixed, toggle: toggle)
         }
         .frame(height: Theme.panelRow + 4)
     }
@@ -191,23 +197,20 @@ struct ToggleRow: View {
 struct CheckRow: View {
     let label: String
     let isOn: Bool
-    /// On for some of the layers it stands for and off for others: a dash.
-    var mixed = false
     let toggle: () -> Void
 
     @State private var hovering = false
 
     var body: some View {
-        let filled = isOn || mixed
         Button(action: toggle) {
             HStack(spacing: Theme.space8) {
                 RoundedRectangle(cornerRadius: Theme.radiusSwatchMark + 1)
-                    .fill(filled ? Theme.textPrimary : .clear)
+                    .fill(isOn ? Theme.textPrimary : .clear)
                     .overlay(RoundedRectangle(cornerRadius: Theme.radiusSwatchMark + 1)
-                        .strokeBorder(filled ? .clear : hovering ? Theme.edgeHover : Theme.textTertiary, lineWidth: Theme.hairline))
+                        .strokeBorder(isOn ? .clear : hovering ? Theme.edgeHover : Theme.textTertiary, lineWidth: Theme.hairline))
                     .overlay {
-                        if filled {
-                            IconView(mixed ? .minus : .check, size: Theme.checkbox - 2, lineWidth: Theme.checkStroke)
+                        if isOn {
+                            IconView(.check, size: Theme.checkbox - 2, lineWidth: Theme.checkStroke)
                                 .foregroundStyle(Theme.canvas)
                         }
                     }

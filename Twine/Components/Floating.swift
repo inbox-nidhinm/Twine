@@ -68,23 +68,70 @@ struct PopupCard<Accessory: View, Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     var body: some View {
+        CardChrome(width: width, header: {
+            Text(title)
+                .font(ThemeFont.labelStrong)
+                .foregroundStyle(Theme.textPrimary)
+            Spacer(minLength: 0)
+            accessory()
+        }, content: content)
+    }
+}
+
+/// A raised card's parts: a header row over a ruled line, then its content,
+/// on a floating panel. `PopupCard` puts a title in the header; a card with
+/// pages puts `CardTab`s there instead, as Figma's type settings do.
+struct CardChrome<Header: View, Content: View>: View {
+    var width: CGFloat = Theme.panelWidth
+    /// From the card's edge to the header's first thing. Tabs sit further
+    /// out, so their words line up with the content under them.
+    var headerInset: CGFloat = Theme.panelPad
+    @ViewBuilder var header: () -> Header
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: Theme.space8) {
-                Text(title)
-                    .font(ThemeFont.labelStrong)
-                    .foregroundStyle(Theme.textPrimary)
-                Spacer(minLength: 0)
-                accessory()
-            }
-            .padding(.horizontal, Theme.panelPad)
-            .frame(height: Theme.cardHeader)
-            .overlay(alignment: .bottom) { Rectangle().fill(Theme.border).frame(height: Theme.hairline) }
+            HStack(spacing: Theme.space8) { header() }
+                .padding(.leading, headerInset)
+                .padding(.trailing, Theme.panelPad)
+                .frame(height: Theme.cardHeader)
+                .overlay(alignment: .bottom) { Rectangle().fill(Theme.border).frame(height: Theme.hairline) }
 
             VStack(alignment: .leading, spacing: Theme.space8) { content() }
                 .padding(Theme.panelPad)
         }
         .frame(width: width)
         .floatingPanel()
+    }
+}
+
+/// One page's name in a card's header: grey, and white on a raised ground
+/// while its page shows. Not a segmented switch: just the words, as
+/// Figma's type settings name their pages.
+struct CardTab: View {
+    let title: String
+    let isOn: Bool
+    let action: () -> Void
+
+    @State private var hovering = false
+
+    /// How far a tab's ground reaches past its words.
+    static let pad = Theme.space8
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(isOn ? ThemeFont.labelStrong : ThemeFont.label)
+                .foregroundStyle(isOn || hovering ? Theme.textPrimary : Theme.textSecondary)
+                .padding(.horizontal, Self.pad)
+                .frame(height: Theme.control)
+                .background(RoundedRectangle(cornerRadius: Theme.radiusControl)
+                    .fill(isOn ? Theme.panelRaised : hovering ? Theme.rowHover : .clear))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
