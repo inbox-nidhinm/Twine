@@ -369,7 +369,6 @@ public enum Theme {
     public static let onboardingPad: CGFloat = 24
     public static let onboardingTitle: CGFloat = 21
     public static let onboardingButton: CGFloat = 28
-    public static let onboardingRow: CGFloat = 30
     public static let onboardingFolderRow: CGFloat = 34
     /// The size the onboarding's artwork is drawn at, in its own pixels, and
     /// the folder's name in it: its type size and its baseline from the top,

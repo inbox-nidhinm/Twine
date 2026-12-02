@@ -13,11 +13,9 @@ final class OnboardingState {
     static let shared = OnboardingState()
 
     var isShowing: Bool
-    /// 0 the introduction, 1 the folder, 2 the features.
+    /// 0 the introduction, 1 the folder. A third page of five features
+    /// went on 2 December 2026 (the user's request).
     var page = 0
-    /// The feature the last page is showing. It opens on the first, so there
-    /// is always something beside the list.
-    var feature = OnboardingFeature.allCases[0]
     /// How many times the folder page's video has been asked to play since
     /// the card came up: once when the page first lands, and again each time
     /// the folder changes (the user's choice, 3 October 2026; it used to wait
@@ -41,7 +39,6 @@ final class OnboardingState {
 
     func show() {
         page = 0
-        feature = OnboardingFeature.allCases[0]
         folderPlays = 0
         folderPageLanded = false
         isShowing = true
@@ -55,46 +52,6 @@ final class OnboardingState {
     }
 }
 
-/// The five things the last page shows, each with its own artwork.
-enum OnboardingFeature: String, CaseIterable, Identifiable {
-    case actions, presets, figma, text, export
-
-    var id: String { rawValue }
-
-    var label: String {
-        switch self {
-        case .actions: "Animate with actions"
-        case .presets: "Presets in one click"
-        case .figma: "Paste from Figma"
-        case .text: "Text letter by letter"
-        case .export: "Export up to 4K"
-        }
-    }
-
-    var title: String {
-        switch self {
-        case .actions: "Move, scale, fade and more: every action is a bar on the timeline to drag and stretch."
-        case .presets: "Bring layers on and off with presets, then tune each one in the inspector."
-        case .figma: "Copy frames in Figma with the Twine plugin and paste them in, fills and effects kept."
-        case .text: "Animate words a letter, a word or a line at a time."
-        case .export: "Export movies with their sound, or stills, at any size up to 4K."
-        }
-    }
-
-    var icon: Icon {
-        switch self {
-        case .actions: .move
-        case .presets: .presets
-        case .figma: .frame
-        case .text: .text
-        case .export: .export
-        }
-    }
-
-    /// The artwork's file name in the app's resources (see `OnboardingArt`).
-    var art: String { "onboarding-\(rawValue)" }
-}
-
 /// The card itself, laid out as Flip's: the app's panel down the left with a
 /// sentence, the page's one control and the buttons, artwork filling the
 /// right. The pages turn like leaves of a book.
@@ -105,7 +62,6 @@ struct OnboardingView: View {
     private let state = OnboardingState.shared
     @State private var leaf: Double = 0
     @State private var turning = false
-    @State private var hovered: OnboardingFeature?
     @State private var folderHover = false
     @State private var folder = Creations.folder
     @State private var keys: Any?
@@ -154,11 +110,7 @@ struct OnboardingView: View {
 
             Spacer(minLength: 20)
 
-            switch state.page {
-            case 1: folderRow
-            case 2: featureList
-            default: EmptyView()
-            }
+            if state.page == 1 { folderRow }
 
             HStack(spacing: Theme.space8) {
                 OnboardingButton(label: Self.buttons[state.page], filled: true, action: advance)
@@ -191,8 +143,7 @@ struct OnboardingView: View {
             }
             .frame(height: Theme.onboardingFolderRow)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // Bled out past the text, as the feature rows are, so both pages
-            // put their control's left edge where the buttons start.
+            // Bled out past the text, so the path starts where the buttons do.
             .background(RoundedRectangle(cornerRadius: Theme.radiusControl)
                 .fill(folderHover ? Theme.panelHover : Theme.panelRaised)
                 .padding(.horizontal, -Theme.space8))
@@ -201,39 +152,6 @@ struct OnboardingView: View {
         .buttonStyle(.plain)
         .onHover { folderHover = $0 }
         .help("Choose where Twine keeps your projects")
-    }
-
-    /// The five features. Clicking one changes the artwork and the sentence;
-    /// going straight for the button is a fine way through too.
-    private var featureList: some View {
-        VStack(alignment: .leading, spacing: Theme.space2) {
-            ForEach(OnboardingFeature.allCases) { item in
-                Button {
-                    withAnimation(.easeOut(duration: 0.2)) { state.feature = item }
-                } label: {
-                    HStack(spacing: Theme.space8) {
-                        IconView(item.icon, size: Theme.iconRow)
-                        Text(item.label)
-                            .font(ThemeFont.label)
-                            .lineLimit(1)
-                        Spacer(minLength: 0)
-                    }
-                    .foregroundStyle(item == state.feature ? Theme.textPrimary : Theme.textSecondary)
-                    .frame(height: Theme.onboardingRow)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: Theme.radiusControl)
-                        .fill(item == state.feature ? Theme.rowSelected : hovered == item ? Theme.rowHover : .clear)
-                        .padding(.horizontal, -Theme.space8))
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                // Guarded, since moving down the list delivers the next row's
-                // true before the last row's false.
-                .onHover { inside in
-                    if inside { hovered = item } else if hovered == item { hovered = nil }
-                }
-            }
-        }
     }
 
     // MARK: The right page
@@ -245,12 +163,8 @@ struct OnboardingView: View {
             // The folder's name is whichever was chosen, so the app writes it.
             // Its video fills the folder: it plays as the page first lands,
             // and again whenever the folder changes.
-            case 1: OnboardingArt(name: "onboarding-folder", caption: folder.lastPathComponent,
-                                  plays: state.folderPlays)
-            default:
-                OnboardingArt(name: state.feature.art)
-                    .id(state.feature)
-                    .transition(.opacity)
+            default: OnboardingArt(name: "onboarding-folder", caption: folder.lastPathComponent,
+                                   plays: state.folderPlays)
             }
         }
         .clipped()
@@ -331,16 +245,14 @@ struct OnboardingView: View {
 
     // MARK: The words
 
-    private var title: String {
-        state.page == Self.buttons.count - 1 ? state.feature.title : Self.titles[state.page]
-    }
+    private var title: String { Self.titles[state.page] }
 
     private static let titles = [
         "Twine, a motion design tool where layers move by actions, not keyframes.",
         "Choose a folder to keep your projects in. Twine saves them as you work.",
     ]
 
-    private static let buttons = ["Get started", "Continue", "Start animating"]
+    private static let buttons = ["Get started", "Start animating"]
 
     /// `~/Documents/Twine Creations` rather than the whole way from the root.
     private static func shortPath(_ url: URL) -> String {
