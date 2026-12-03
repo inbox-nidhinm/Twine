@@ -16,7 +16,11 @@ import MotionModel
 ///   sharp when zoomed or scaled; the spacing's floor of 2.5 pixels is still
 ///   counted in the layer's own points, as Figma counts it, so the number of
 ///   lines never changes with the zoom. Only the edges' softening follows
-///   the real pixels.
+///   the real pixels, and each line is drawn as wide as carries the ink
+///   Figma's softer one would (`matchedWidth`, `crossedWidth`), so the tone
+///   is Figma's at any zoom: compared on the same photo on 3 December 2026,
+///   the two match at 1x once Figma's own resampling is allowed for, and
+///   without this a 2x picture had lighter highlights and darker shadows.
 /// - The picture is the layer drawn by Twine itself (`GlassBehind`, through
 ///   `CARenderer`): Core Animation on screen will not run a filter of ours
 ///   (a custom Core Image filter set on a window's layer is never called,
@@ -231,7 +235,68 @@ final class HatchingPass {
       return U.extra.z > 0.5 ? 1.0 - d : d;
     }
 
-    static float lineInk(constant Uniforms& U, float2 q, float ang, float d, float seed, float sp, float aa) {
+    // A line's share of ink across its row when its edges are softened over
+    // `a` (both in rows): the softened profile summed from the line's middle
+    // to halfway to the next.
+    static float coverG(float t) {
+      return t <= 0.0 ? 0.0 : t >= 1.0 ? t - 0.5 : t * t * t - 0.5 * t * t * t * t;
+    }
+
+    static float cover(float hw, float a) {
+      return 4.0 * a * (coverG((hw + a) / (2.0 * a)) - coverG((hw + a - 0.5) / (2.0 * a)));
+    }
+
+    // The half width that, softened over `a`, carries as much ink as `hw`
+    // softened over Figma's `af`: lines stay sharp at any zoom and the tone
+    // stays Figma's, where a sharper edge alone thins the faint lines and
+    // opens the dark ones' gaps (3 December 2026, against Figma's render).
+    static float matchedWidth(float hw, float a, float af) {
+      if (abs(a - af) < 0.0001) { return hw; }
+      float target = cover(hw, af);
+      float lo = -a;
+      float hi = 0.5 + a;
+      for (int i = 0; i < 10; i = i + 1) {
+        float mid = 0.5 * (lo + hi);
+        if (cover(mid, a) < target) { lo = mid; } else { hi = mid; }
+      }
+      return 0.5 * (lo + hi);
+    }
+
+    // Where the darker of two softened lines shows, as the crossing lines are
+    // drawn: the share of ink left, the two sets taken as falling anywhere
+    // on each other. Each line's ink is above level t across the share of its
+    // row nearer than hw + a - 2a s, s the softening's inverse at t; these
+    // are the inverses at sixteen levels.
+    constant float levels[16] = { 0.105866, 0.189097, 0.250000, 0.302178, 0.349634, 0.394257, 0.437169, 0.479155,
+                                  0.520845, 0.562831, 0.605743, 0.650366, 0.697822, 0.750000, 0.810903, 0.894134 };
+
+    static float both(float h1, float h2, float a) {
+      float miss = 0.0;
+      for (int i = 0; i < 16; i = i + 1) {
+        float s = 2.0 * a * levels[i];
+        miss = miss + (1.0 - clamp((h1 + a - s) * 2.0, 0.0, 1.0)) * (1.0 - clamp((h2 + a - s) * 2.0, 0.0, 1.0));
+      }
+      return 1.0 - miss / 16.0;
+    }
+
+    // The crossing lines' half width that, over the first lines at `h1`,
+    // leaves as much ink as the two at Figma's widths `f1` and `f2` softened
+    // over `af`: sharper lines overlap less, so crossed shadows would darken.
+    static float crossedWidth(float f1, float f2, float h1, float a, float af) {
+      if (abs(a - af) < 0.0001) { return f2; }
+      float target = both(f1, f2, af);
+      float lo = -a;
+      float hi = 0.5 + a;
+      for (int i = 0; i < 10; i = i + 1) {
+        float mid = 0.5 * (lo + hi);
+        if (both(h1, mid, a) < target) { lo = mid; } else { hi = mid; }
+      }
+      return 0.5 * (lo + hi);
+    }
+
+    // A line's distance from the middle of its row, in rows, and the half
+    // width Figma draws it at.
+    static float2 lineAt(constant Uniforms& U, float2 q, float ang, float d, float seed, float sp) {
       float ca = cos(ang);
       float sa = sin(ang);
       float a = -q.x * sa + q.y * ca;
@@ -241,8 +306,7 @@ final class HatchingPass {
       float dist = abs(u - floor(u) - 0.5) + (vnoise(q / 1.1 + float2(seed, 0.0)) - 0.5) * 0.22 * U.hand.z;
       float wmod = 0.7 + 0.6 * vnoise(float2(a / (sp * 2.5), row * 7.7 + seed + 40.0));
       // line weight scales every line; darkest line caps how wide the darkest can grow
-      float hw = 0.5 * min(U.extra.x, d * wmod * U.size.z);
-      return sstep(hw + aa, hw - aa, dist);
+      return float2(dist, 0.5 * min(U.extra.x, d * wmod * U.size.z));
     }
 
     fragment float4 hatchFragment(VOut in [[stage_in]], constant Uniforms& U [[buffer(0)]],
@@ -294,15 +358,22 @@ final class HatchingPass {
       float m = sstep(0.45, 0.75, vnoise(float2(q.x / (sp * 2.2), 0.5))) * U.extra.y;
       d = mix(d, dv, m);
 
-      // Edges softened over 0.9 of the picture's own pixels.
-      float aa = 0.9 / (sp * pxPer * U.size.w);
+      // Edges softened over 0.9 of the picture's own pixels, each line as
+      // wide as it would be softened over 0.9 of the layer's own points.
+      float aaF = 0.9 / (sp * pxPer);
+      float aa = aaF / U.size.w;
       float t1 = U.lines.y * M_PI_F / 180.0;
       float t2 = U.lines.z * M_PI_F / 180.0;
-      float k1 = lineInk(U, q, t1, d, 0.0, sp, aa);
+      float2 line1 = lineAt(U, q, t1, d, 0.0, sp);
+      float h1 = matchedWidth(line1.y, aa, aaF);
+      float k1 = sstep(h1 + aa, h1 - aa, line1.x);
       float crossFrom = U.lines.w;
       float d2 = crossFrom < 0.999 ? max(0.0, (d - crossFrom) / max(1.0 - crossFrom, 0.001)) : 0.0;
-      float k2 = lineInk(U, q, t2, d2, 91.0, sp, aa);
-      k1 = d2 > 0.0 ? max(k1, k2) : k1;
+      if (d2 > 0.0) {
+        float2 line2 = lineAt(U, q, t2, d2, 91.0, sp);
+        float h2 = crossedWidth(line1.y, line2.y, h1, aa, aaF);
+        k1 = max(k1, sstep(h2 + aa, h2 - aa, line2.x));
+      }
 
       // paper tooth: fine fibres plus coarser mottling; dark strokes press harder and skip less
       float tooth = 0.55 * vnoise(q / 1.3) + 0.3 * vnoise(float2(q.x / 3.5 + 50.0, q.y / 9.0 + 50.0)) + 0.15 * vnoise(q / 20.0);

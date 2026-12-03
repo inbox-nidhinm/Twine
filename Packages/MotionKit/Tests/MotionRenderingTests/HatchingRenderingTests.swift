@@ -97,8 +97,10 @@ import MotionEvaluation
     /// twice the size has twice the pixels, not twice the lines.
     @Test func theSameLinesAtAnySize() throws {
         guard HatchingPass.isAvailable else { return }
-        let small = try card(Hatching(), name: "small")
-        let large = try card(Hatching(), scale: 2, name: "large")
+        // One set of lines, uncrossed: crossed, the black is a grid of paper
+        // holes, which a larger picture shows apart and a smaller blurs.
+        let small = try card(Hatching(crossFrom: 1), name: "small")
+        let large = try card(Hatching(crossFrom: 1), scale: 2, name: "large")
         let a = lines(small, row: 70, from: 20, to: 380)
         let b = lines(large, row: 140, from: 40, to: 760)
         #expect(a > 10)
@@ -106,6 +108,37 @@ import MotionEvaluation
         // And the large one is sharp: its lines are solid ink in the middle.
         let row = (40..<760).map { pixel(large, $0, 140) }
         #expect(row.filter { $0.r + $0.g + $0.b < 3 * 40 }.count > 40)
+    }
+
+    /// The average brightness of a box of pixels, 0 to 255.
+    private func tone(_ image: CGImage, _ box: CGRect) -> Double {
+        let c = CGContext(data: nil, width: Int(box.width), height: Int(box.height), bitsPerComponent: 8, bytesPerRow: 0,
+                          space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        c.draw(image.cropping(to: box)!, in: CGRect(origin: .zero, size: box.size))
+        let p = c.data!.assumingMemoryBound(to: UInt8.self)
+        var sum = 0.0
+        for y in 0..<Int(box.height) {
+            for x in 0..<Int(box.width) {
+                let i = y * c.bytesPerRow + x * 4
+                sum += 0.299 * Double(p[i]) + 0.587 * Double(p[i + 1]) + 0.114 * Double(p[i + 2])
+            }
+        }
+        return sum / Double(box.width * box.height)
+    }
+
+    /// Lines are sharper in a larger picture but carry the same ink, so the
+    /// tone is Figma's at any zoom: the faint lines over white do not thin
+    /// away, and the crossed shadows do not darken (3 December 2026, after
+    /// comparing with Figma's own render).
+    @Test func theSameToneAtAnySize() throws {
+        guard HatchingPass.isAvailable else { return }
+        let small = try card(Hatching(), name: "small")
+        let large = try card(Hatching(), scale: 2, name: "large")
+        for box in [CGRect(x: 20, y: 20, width: 360, height: 110), CGRect(x: 20, y: 170, width: 360, height: 110)] {
+            let a = tone(small, box)
+            let b = tone(large, CGRect(x: box.minX * 2, y: box.minY * 2, width: box.width * 2, height: box.height * 2))
+            #expect(abs(a - b) < 2.5, "\(a) at 1x, \(b) at 2x")
+        }
     }
 
     /// The hatching turns with the layer: turned half round, the black half
