@@ -7,12 +7,21 @@ import Foundation
 /// and break on the paper's tooth. Every setting is Figma's, under Figma's
 /// name, in Figma's order and range.
 ///
-/// Lengths are measured on the layer as if it were 1,400 wide, so the
-/// look follows the layer: a layer moved, turned or scaled shows the same
-/// hatching, and one resized keeps its number of lines across.
+/// The lines are a fixed size: their gap is in the layer's own pixels, so
+/// a small picture and a large one show the same lines, and the paper's
+/// grain and the lines' rough edges keep to the gap. This is where Twine
+/// differs from Figma, whose Lines across counts lines over the layer's
+/// width (3 December 2026, the user's choice: their Figma layers looked
+/// the same at any size only because Figma's floor of 2.5 pixels between
+/// lines held them, which stops working on wide pictures; a layer 786
+/// wide with a gap of 2.5 draws exactly as Figma's does). The softening
+/// and local contrast are measured on the layer as if it were 1,400 wide,
+/// as Figma's are, since they act on the picture. A layer moved, turned or
+/// scaled shows the same hatching.
 public struct Hatching: AnimatableValue {
-    /// Lines across the layer's width (Figma's Lines across).
-    public var density: Double
+    /// The gap from one line to the next, in the layer's own pixels; 2.5
+    /// is Figma's closest.
+    public var gap: Double
     /// How thick every line is drawn (Line weight).
     public var weight: Double
     /// Degrees: the first lines' direction (Angle).
@@ -49,14 +58,14 @@ public struct Hatching: AnimatableValue {
     /// 0 to 1: how much of the hatching shows over the layer (Amount).
     public var amount: Double
 
-    /// Figma's own starting values.
-    public init(density: Double = 175, weight: Double = 1, angle: Double = 58, crossFrom: Double = 0.62,
+    /// Figma's own starting values, and lines 2.5 pixels apart.
+    public init(gap: Double = 2.5, weight: Double = 1, angle: Double = 58, crossFrom: Double = 0.62,
                 crossAngle: Double = -32, darkest: Double = 0.68, wobble: Double = 0.6, rough: Double = 0.7,
                 tooth: Double = 0.5, haze: Double = 0.08, soft: Double = 0.009, contrast: Double = 1.3,
                 brightness: Double = 0, local: Double = 0.8, drag: Double = 0,
                 paper: RGBA = RGBA(0.914, 0.875, 0.816), ink: RGBA = RGBA(0.114, 0.106, 0.094),
                 invert: Bool = false, amount: Double = 1) {
-        self.density = density
+        self.gap = gap
         self.weight = weight
         self.angle = angle
         self.crossFrom = crossFrom
@@ -98,7 +107,7 @@ public struct Hatching: AnimatableValue {
 
     /// Every number setting, in Figma's order, with its range.
     public static let settings: [Setting] = [
-        Setting(\.density, "Lines across", 40...600, 1),
+        Setting(\.gap, "Line gap", 2.5...40, 0.1),
         Setting(\.weight, "Line weight", 0.25...3, 0.01),
         Setting(\.angle, "Angle", -90...90, 1, isAngle: true),
         Setting(\.crossFrom, "Cross-hatch from", 0...1, 0.01),
@@ -137,7 +146,7 @@ public struct Hatching: AnimatableValue {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case density, weight, angle, crossFrom, crossAngle, darkest, wobble, rough, tooth, haze, soft, contrast,
+        case gap, weight, angle, crossFrom, crossAngle, darkest, wobble, rough, tooth, haze, soft, contrast,
              brightness, local, drag, paper, ink, invert, amount
     }
 
@@ -147,7 +156,7 @@ public struct Hatching: AnimatableValue {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let d = Hatching()
         func n(_ key: CodingKeys, _ fallback: Double) throws -> Double { try c.decodeIfPresent(Double.self, forKey: key) ?? fallback }
-        self.init(density: try n(.density, d.density), weight: try n(.weight, d.weight), angle: try n(.angle, d.angle),
+        self.init(gap: try n(.gap, d.gap), weight: try n(.weight, d.weight), angle: try n(.angle, d.angle),
                   crossFrom: try n(.crossFrom, d.crossFrom), crossAngle: try n(.crossAngle, d.crossAngle),
                   darkest: try n(.darkest, d.darkest), wobble: try n(.wobble, d.wobble), rough: try n(.rough, d.rough),
                   tooth: try n(.tooth, d.tooth), haze: try n(.haze, d.haze), soft: try n(.soft, d.soft),

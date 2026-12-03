@@ -9,8 +9,8 @@ import MotionEvaluation
 
 /// The Charcoal Hatching effect drawn off screen, as exports are: dark parts
 /// of the layer become lines of ink on paper and light parts plain paper,
-/// the picture the right way up, the same number of lines whatever the
-/// export's size, and a group hatched with its children. `TWINE_HATCH_OUT=folder`
+/// the picture the right way up, lines of one size whatever the export's
+/// size or the layer's, and a group hatched with its children. `TWINE_HATCH_OUT=folder`
 /// writes each picture there to look at.
 @Suite struct HatchingRenderingTests {
     private struct Pixel: Equatable { var r: Int, g: Int, b: Int, a: Int }
@@ -27,15 +27,16 @@ import MotionEvaluation
     private func isInk(_ p: Pixel) -> Bool { p.r + p.g + p.b < 3 * 90 }
     private func isPaper(_ p: Pixel) -> Bool { p.r > 200 && p.g > 190 && p.b > 170 && p.r > p.b + 10 }
 
-    /// A 400 by 300 card, black over its top half and white below, hatched
-    /// with `hatching` (none when nil), drawn `scale` times over.
-    private func card(_ hatching: Hatching?, scale: Int = 1, turn: Double = 0, grouped: Bool = false,
+    /// A 400 by 300 card (`size` times that), black over its top half and
+    /// white below, hatched with `hatching` (none when nil), drawn `scale`
+    /// times over.
+    private func card(_ hatching: Hatching?, scale: Int = 1, size: Double = 1, turn: Double = 0, grouped: Bool = false,
                       name: String) throws -> CGImage {
         let stops = [GradientStop(position: 0, color: .black), GradientStop(position: 0.5, color: .black),
                      GradientStop(position: 0.5, color: .white), GradientStop(position: 1, color: .white)]
         let fill = Fill(paint: .linearGradient(Gradient(stops: stops, start: Vec2(0.5, 0), end: Vec2(0.5, 1))))
         var card = Layer(name: "Card", content: .shape(ShapeContent(geometry: .rectangle(cornerRadii: .zero), fills: [fill])),
-                         size: Size2(400, 300), position: Vec2(200, 150))
+                         size: Size2(400 * size, 300 * size), position: Vec2(200 * size, 150 * size))
         card.transform.rotation = turn
         var top = card
         if grouped {
@@ -44,9 +45,10 @@ import MotionEvaluation
                         position: Vec2(200, 150))
         }
         if let hatching { top.effects = [Effect(kind: .hatching(hatching))] }
-        let project = Project(composition: Composition(width: 400, height: 300, background: Background(color: .white)),
+        let k = Int(size)
+        let project = Project(composition: Composition(width: 400 * k, height: 300 * k, background: Background(color: .white)),
                               layers: [top])
-        let renderer = try #require(OffscreenRenderer(pixelWidth: 400 * scale, pixelHeight: 300 * scale))
+        let renderer = try #require(OffscreenRenderer(pixelWidth: 400 * k * scale, pixelHeight: 300 * k * scale))
         let image = try #require(renderer.image(of: evaluate(project, at: 0)))
         if let folder = ProcessInfo.processInfo.environment["TWINE_HATCH_OUT"],
            let destination = CGImageDestinationCreateWithURL(URL(fileURLWithPath: folder).appendingPathComponent(name + ".png") as CFURL,
@@ -93,8 +95,7 @@ import MotionEvaluation
         }
     }
 
-    /// Lines are counted across the layer, as Figma counts them: an export
-    /// twice the size has twice the pixels, not twice the lines.
+    /// An export twice the size has twice the pixels, not twice the lines.
     @Test func theSameLinesAtAnySize() throws {
         guard HatchingPass.isAvailable else { return }
         // One set of lines, uncrossed: crossed, the black is a grid of paper
@@ -124,6 +125,22 @@ import MotionEvaluation
             }
         }
         return sum / Double(box.width * box.height)
+    }
+
+    /// The lines are a fixed size, not a count across the layer as Figma's
+    /// are: a layer twice as large shows lines as far apart as a small one,
+    /// so twice as many (the user's choice, 3 December 2026).
+    @Test func theSameLinesOnAnyLayer() throws {
+        guard HatchingPass.isAvailable else { return }
+        let small = try card(Hatching(crossFrom: 1), name: "small-layer")
+        let large = try card(Hatching(crossFrom: 1), size: 2, name: "large-layer")
+        let a = lines(small, row: 70, from: 20, to: 380)
+        let b = lines(large, row: 70, from: 20, to: 380)
+        #expect(a > 10)
+        #expect(abs(a - b) <= max(2, a / 8), "\(a) lines on the small layer, \(b) over as many pixels of the large")
+        // A wider gap draws fewer lines.
+        let wide = try card(Hatching(gap: 8, crossFrom: 1), name: "wide-gap")
+        #expect(lines(wide, row: 70, from: 20, to: 380) < a / 2)
     }
 
     /// Lines are sharper in a larger picture but carry the same ink, so the

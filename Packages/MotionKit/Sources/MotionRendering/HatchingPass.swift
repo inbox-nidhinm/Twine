@@ -9,13 +9,15 @@ import MotionModel
 ///
 /// The shader is Figma's, written again in Metal line for line from the
 /// WGSL of the Trupeer library's "Charcoal Hatching" (version 018cd66, 30
-/// October 2026), so the two draw the same. Two things differ, both for the
-/// look to hold wherever the layer is drawn:
+/// October 2026), so the two draw the same but for three things, all for
+/// the look to hold wherever the layer is drawn:
+/// - The lines are a fixed size: `Hatching.gap` in the layer's own points,
+///   where Figma counts lines across the width, with the grain and rough
+///   edges kept to the gap (see `Hatching`).
 /// - Figma draws an effect at about the layer's own size. Twine draws it at
 ///   the pixels the layer covers on screen or in the export, so lines stay
-///   sharp when zoomed or scaled; the spacing's floor of 2.5 pixels is still
-///   counted in the layer's own points, as Figma counts it, so the number of
-///   lines never changes with the zoom. Only the edges' softening follows
+///   sharp when zoomed or scaled; the gap is counted in the layer's own
+///   points, so the lines never change with the zoom. Only the edges' softening follows
 ///   the real pixels, and each line is drawn as wide as carries the ink
 ///   Figma's softer one would (`matchedWidth`, `crossedWidth`), so the tone
 ///   is Figma's at any zoom: compared on the same photo on 3 December 2026,
@@ -136,7 +138,7 @@ final class HatchingPass {
     }
 
     static func uniforms(_ h: Hatching, layout: CGSize, pixelsPerPoint: Double) -> Uniforms {
-        Uniforms(lines: SIMD4(Float(h.density), Float(h.angle), Float(h.crossAngle), Float(h.crossFrom)),
+        Uniforms(lines: SIMD4(Float(h.gap), Float(h.angle), Float(h.crossAngle), Float(h.crossFrom)),
                  hand: SIMD4(Float(h.wobble), Float(h.tooth), Float(h.rough), Float(h.soft)),
                  tone: SIMD4(Float(h.contrast), Float(h.brightness), Float(h.local), Float(h.haze)),
                  extra: SIMD4(Float(h.darkest), Float(h.drag), h.invert ? 1 : 0, Float(h.amount)),
@@ -175,7 +177,7 @@ final class HatchingPass {
     using namespace metal;
 
     struct Uniforms {
-      float4 lines;   // density, angle, cross angle, cross from
+      float4 lines;   // gap (the layer's own points), angle, cross angle, cross from
       float4 hand;    // wobble, tooth, rough, soft
       float4 tone;    // contrast, brightness, local, haze
       float4 extra;   // darkest, drag, invert, amount
@@ -297,13 +299,14 @@ final class HatchingPass {
     // A line's distance from the middle of its row, in rows, and the half
     // width Figma draws it at.
     static float2 lineAt(constant Uniforms& U, float2 q, float ang, float d, float seed, float sp) {
+      float2 qt = q * (4.456 / sp);
       float ca = cos(ang);
       float sa = sin(ang);
       float a = -q.x * sa + q.y * ca;
       float u = (q.x * ca + q.y * sa) / sp;
       float row = floor(u);
       u = u + U.hand.x * (vnoise(float2(a / (sp * 7.0), row * 3.1 + seed)) - 0.5) * 0.45;
-      float dist = abs(u - floor(u) - 0.5) + (vnoise(q / 1.1 + float2(seed, 0.0)) - 0.5) * 0.22 * U.hand.z;
+      float dist = abs(u - floor(u) - 0.5) + (vnoise(qt / 1.1 + float2(seed, 0.0)) - 0.5) * 0.22 * U.hand.z;
       float wmod = 0.7 + 0.6 * vnoise(float2(a / (sp * 2.5), row * 7.7 + seed + 40.0));
       // line weight scales every line; darkest line caps how wide the darkest can grow
       return float2(dist, 0.5 * min(U.extra.x, d * wmod * U.size.z));
@@ -345,9 +348,13 @@ final class HatchingPass {
       l = clamp(l + U.tone.z * (l - blurred), 0.0, 1.0);
       float d = toDark(U, l);
 
-      // Line spacing comes from lines across, but never closer than 2.5 of the
-      // layer's own points, as Figma has it at the layer's own size.
-      float sp = max(1400.0 / max(U.lines.x, 1.0), 2.5 / pxPer);
+      // The gap between lines is in the layer's own points, never under 2.5
+      // (Figma's floor), so every layer shows lines of one size. The paper's
+      // grain and the lines' rough edges keep to the gap, sized as Figma's
+      // are on the user's 786-wide coast photo at its floor (4.456 units a
+      // line), so that one draws exactly as in Figma: `qt` measures them.
+      float sp = max(U.lines.x, 2.5) / pxPer;
+      float2 qt = q * (4.456 / sp);
 
       // drag: a vertical smear in streaky columns
       float vacc = 0.0;
@@ -376,11 +383,11 @@ final class HatchingPass {
       }
 
       // paper tooth: fine fibres plus coarser mottling; dark strokes press harder and skip less
-      float tooth = 0.55 * vnoise(q / 1.3) + 0.3 * vnoise(float2(q.x / 3.5 + 50.0, q.y / 9.0 + 50.0)) + 0.15 * vnoise(q / 20.0);
+      float tooth = 0.55 * vnoise(qt / 1.3) + 0.3 * vnoise(float2(qt.x / 3.5 + 50.0, qt.y / 9.0 + 50.0)) + 0.15 * vnoise(qt / 20.0);
       float grainT = U.hand.y;
       float held = sstep(grainT - 0.22, grainT + 0.12, tooth + 0.38 * d);
       float inkAmt = clamp(max(k1 * held, U.tone.w * d * d * (0.3 + 0.7 * tooth)), 0.0, 1.0);
-      float fib = 0.965 + 0.05 * vnoise(float2(q.x / 2.0, q.y / 6.0)) + 0.02 * vnoise(q / 40.0);
+      float fib = 0.965 + 0.05 * vnoise(float2(qt.x / 2.0, qt.y / 6.0)) + 0.02 * vnoise(qt / 40.0);
       float3 col = U.paper.rgb * fib * (1.0 - inkAmt) + U.ink.rgb * inkAmt;
 
       // premultiplied: keep the layer's own alpha

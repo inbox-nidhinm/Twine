@@ -2,7 +2,7 @@ import SwiftUI
 import MotionModel
 import Theme
 
-/// Charcoal Hatching's rows in the Effects section: the lines across and
+/// Charcoal Hatching's rows in the Effects section: the gap between lines and
 /// how much shows, then the paper and ink, with every other setting in a
 /// card behind the settings button, as a stroke's are.
 struct HatchingRows<Eye: View>: View {
@@ -19,10 +19,10 @@ struct HatchingRows<Eye: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.space8) {
             HStack(spacing: Theme.space8) {
-                UnitField(unit: "Lines", value: hatching.density, decimals: 0, step: 1) { v in
-                    HatchingEdit.commit(controller, ids, index) { $0.density = HatchingEdit.held(v, \.density) }
+                UnitField(unit: "Gap", value: hatching.gap, decimals: 1, step: 0.1) { v in
+                    HatchingEdit.commit(controller, ids, index) { $0.gap = HatchingEdit.held(v, \.gap) }
                 }
-                .help("Lines across the layer's width")
+                .help("Line gap: pixels from one line to the next, the same on every layer whatever its size")
                 UnitField(value: hatching.amount * 100, decimals: 0, suffix: "%", accepts: { $0 >= 0 && $0 <= 100 }) { v in
                     HatchingEdit.commit(controller, ids, index) { $0.amount = v / 100 }
                 }
@@ -91,7 +91,7 @@ private struct HatchingSettings: View {
     var body: some View {
         if let h = hatching {
             VStack(alignment: .leading, spacing: Theme.space12) {
-                group("Lines", h, [\.density, \.weight, \.angle, \.crossFrom, \.crossAngle, \.darkest])
+                group("Lines", h, [\.gap, \.weight, \.angle, \.crossFrom, \.crossAngle, \.darkest])
                 group("Charcoal", h, [\.wobble, \.rough, \.tooth, \.haze])
                 group("Tone", h, [\.soft, \.contrast, \.brightness, \.local, \.drag])
                 VStack(alignment: .leading, spacing: Theme.space6) {
@@ -191,7 +191,7 @@ enum HatchingEdit {
     }
 
     static let help: [String: String] = [
-        "Lines across": "Lines across the layer's width",
+        "Line gap": "Pixels from one line to the next, the same on every layer whatever its size",
         "Line weight": "How thick every line is drawn",
         "Angle": "Which way the lines run",
         "Cross-hatch from": "How dark a place must be before a second set of lines crosses it. 1 is never.",
