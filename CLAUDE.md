@@ -77,7 +77,7 @@ Everything else is in `docs/decisions/`, one file a topic. **Before working on a
 | `docs/decisions/inspector.md` | The layer inspector, Several layers selected, The inspector's grid, Dragging numbers, Arrow keys in number fields, Fields, Colour picking, Selection colours |
 | `docs/decisions/app.md` | The window's size, One window, Home folders, Search, Settings, Onboarding, Opening card, The window chrome, Focus, Saving, Menus |
 | `docs/decisions/import-and-ai.md` | AI apps through MCP, The Figma plugin, SVG import |
-| `docs/decisions/media-and-export.md` | Media, GIF and WebM, Export, Lottie |
+| `docs/decisions/media-and-export.md` | Media, Reading video, GIF and WebM, Export, Lottie |
 | `docs/decisions/timeline.md` | Timeline |
 
 ## Performance
@@ -104,6 +104,14 @@ What keeps it fast, and must stay so: the canvas, the inspector's scene, the exp
 On 24 November 2026 (the audit's speed items, v0.2.60), measured in the large scene: cached evaluate with one mask 1.5 ms (6.0 before; 1.4 with none), and in the app, playback with a Scale action selected 60 fps (45 before) and a scrub step 9.8 ms (21 before). What keeps that so: masks are resolved from what the walk records (`maskPlaces`: the mask's layer, parent and 3D space), never from `allLayers` or an index of the project, and a mask's place over a masked layer needs only the two of them, as they share a parent; `updateMasks` reads layers by place and looks up nodes only for masked ones; the timeline makes its rows again only when their `RowSource` (project, folds, selection filter) changes, not when the playhead moves, and `AudioPreview.follow` gathers clips only when the project changed; the canvas asks for a scene at another moment (a selected action's end) through `moment(at:)`, kept while project and moment are the same and evaluated through the canvas's cache; a live zoom sets `holdsTextScale`, so texts keep their pictures until the zoom has rested 0.2 s, and `textZoom` may go below 1 to hold a text's picture to `TextImage.maxSide`. Still open: texts off screen get full-zoom pictures too, so memory at high zoom in text-heavy projects is only partly held.
 
 On 25 November 2026 (the audit's remaining speed items, v0.2.65), `LargeProjectTimings/bulk`: adding 20,000 actions in one command 5 ms (435 before), changing them 6 ms (437), moving 2,000 layers out of their frames 13 ms (455). What keeps that so: `insertActions`, `updateActions` and `updateLayers` of more than eight check against ids gathered once (`Project.layerIDs`, a dictionary of the actions' places) and change the tree in one walk (`replaceLayers`, `removeLayers`, `insertLayers` in `LayerTree`), where a few still go one by one; `moveLayers` always does, and `Arrangement.move` of many (`moveMany`) works from one `parents` map, each group's place worked out once and the actions grouped by layer once. `BulkEditTests` hold the two roads to the same result. `OffscreenRenderer.draw` has an autorelease pool a frame, at no cost in time.
+
+On 4 December 2026 (the launch video stress test, v0.2.99): a third scene, `launchProject` in `Tests/MotionExportTests/LaunchVideoBenchmark.swift`, shaped like a product video: 40 seconds at 60 fps, hatched 1080p clips and photos moving and resizing, titles and shapes moving in. It needs a folder holding `photo1.jpg`, `photo2.jpg`, `clip1.mp4` and `clip2.mp4`:
+
+```bash
+cd Packages/MotionKit && TWINE_BENCH=1 TWINE_BENCH_MEDIA=folder swift test -c release --filter LaunchVideoBenchmark
+```
+
+`parts` prints a 4K frame's cost and the memory for each of its four parts (`TWINE_BENCH_OUT=path.twine` writes the project to open in the app, `TWINE_BENCH_PLAIN=1` leaves the hatching off), and `export` writes the whole 4K movie (`TWINE_BENCH_MOVIE=path` keeps it). Release: 20, 17, 13 and 18 ms a frame (10, 13, 9 and 10 plain), memory 320 to 470 MB; the export 44 s for 2,400 frames, peak 749 MB; in the app (`perfplay 9 FROM`) 42 to 57 fps. Before, a frame was 230 to 920 ms. What keeps that so: `MediaLibrary` keeps up to four readers a file, so a clip shown at two moments is not sent back and forth; a clip or a hatched layer with no opacity is neither read nor hatched. See `docs/decisions/media-and-export.md` (Reading video) and `look.md` (Charcoal Hatching).
 
 ## Shortcuts card
 

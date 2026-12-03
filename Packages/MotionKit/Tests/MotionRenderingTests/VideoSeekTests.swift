@@ -2,6 +2,8 @@ import Foundation
 import Testing
 import AVFoundation
 import CoreGraphics
+import MotionModel
+import MotionEvaluation
 @testable import MotionRendering
 
 /// A 16 by 16 movie of plain colours, one a frame, each starting at its own
@@ -82,5 +84,69 @@ private let red: (UInt8, UInt8, UInt8) = (255, 0, 0), green: (UInt8, UInt8, UInt
         #expect(colour(frames.frame(at: 3.15)) == "blue")
         // And back again.
         #expect(colour(frames.frame(at: 1.0)) == "red")
+    }
+    /// One file shown at two moments at once (a clip used by two layers, or
+    /// one playing while another waits on its first frame) is read by two
+    /// readers, each going on from where it is: with one, each draw sent it
+    /// back and forth, a new decoder and a seek every time (4 December 2026:
+    /// 200 to 900 ms a frame in the launch benchmark's export).
+    @Test func oneFileAtTwoMomentsIsNotReadAgainOnEveryDraw() async throws {
+        let frames = (0..<40).map { (time: Double($0) * 0.1, color: $0 < 20 ? red : green) }
+        let url = try await movie(frames, end: 4)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let id = UUID()
+        let library = MediaLibrary { $0 == id ? url : nil }
+        #expect(colour(library.videoFrame(id, at: 0.05)) == "red")
+        #expect(colour(library.videoFrame(id, at: 2.55)) == "green")
+        let started = library.restarts(of: id)
+        for k in 1..<10 {
+            #expect(colour(library.videoFrame(id, at: 0.05 + Double(k) * 0.1)) == "red")
+            #expect(colour(library.videoFrame(id, at: 2.55 + Double(k) * 0.1)) == "green")
+        }
+        #expect(library.readers(of: id) == 2)
+        #expect(library.restarts(of: id) == started)
+        // Two layers at the same moment share one.
+        #expect(colour(library.videoFrame(id, at: 0.95)) == "red")
+        #expect(library.readers(of: id) == 2)
+    }
+
+    /// More moments than there are readers, asked for backwards so none can
+    /// read on to the next, still shows the right frames, with no more than
+    /// the most readers open.
+    @Test func moreMomentsThanReadersStillShowsTheRightFrames() async throws {
+        let frames = (0..<40).map { (time: Double($0) * 0.1, color: [red, green, blue][$0 / 5 % 3]) }
+        let url = try await movie(frames, end: 4)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let id = UUID()
+        let library = MediaLibrary { $0 == id ? url : nil }
+        for _ in 0..<3 {
+            for k in (0..<7).reversed() {
+                let want = ["red", "green", "blue"][k % 3]
+                #expect(colour(library.videoFrame(id, at: Double(k) * 0.5 + 0.25)) == want)
+            }
+        }
+        #expect(library.readers(of: id) == MediaLibrary.mostReaders)
+    }
+    /// A clip faded right out is not read: one waiting off stage for its
+    /// turn costs no decoding, and is read again once it shows.
+    @Test func aClipAtNoOpacityIsNotRead() throws {
+        final class Counting: MediaProvider {
+            var asked: [Double] = []
+            func image(_ mediaID: UUID) -> CGImage? { nil }
+            func videoFrame(_ mediaID: UUID, at time: Double) -> CGImage? { asked.append(time); return nil }
+        }
+        var clip = Layer(name: "Clip", content: .video(VideoContent(mediaID: UUID())), size: Size2(64, 64), position: Vec2(32, 32))
+        clip.opacity = 0
+        let fade = Action(target: clip.id, start: 1, duration: 0, easing: .linear, spec: .opacity(OpacityAction(end: 1)))
+        let project = Project(composition: Composition(width: 64, height: 64, duration: 3), layers: [clip], actions: [fade])
+        let media = Counting()
+        let renderer = try #require(OffscreenRenderer(pixelWidth: 64, pixelHeight: 64))
+        renderer.media = media
+        _ = renderer.image(of: evaluate(project, at: 0.5))
+        #expect(media.asked.isEmpty)
+        _ = renderer.image(of: evaluate(project, at: 2))
+        #expect(media.asked.count == 1)
+        _ = renderer.image(of: evaluate(project, at: 0.5))
+        #expect(media.asked.count == 1)
     }
 }

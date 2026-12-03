@@ -389,8 +389,17 @@ enum SelfTest {
             case "perfplay":
                 // Plays for n[0] seconds and reports how often the playhead
                 // actually moved (frames shown) and the longest gap.
-                controller.editor.time = 0
+                // `perfplay S FROM` starts FROM seconds in; the whole app's
+                // memory, as Activity Monitor counts it, is logged after.
+                controller.editor.time = n.count > 1 ? n[1] : 0
                 controller.togglePlay()
+                func megabytes() -> Int {
+                    var info = task_vm_info_data_t()
+                    var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+                    let ok = withUnsafeMutablePointer(to: &info) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                        task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) } }
+                    return ok == KERN_SUCCESS ? Int(info.phys_footprint / 1_048_576) : 0
+                }
                 var stamps: [CFTimeInterval] = []
                 var last = controller.editor.time
                 let began = CACurrentMediaTime()
@@ -403,8 +412,8 @@ enum SelfTest {
                         let gaps = zip(stamps.dropFirst(), stamps).map { ($0 - $1) * 1000 }.sorted()
                         let fps = Double(stamps.count) / n[0]
                         let p95 = gaps.isEmpty ? 0 : gaps[Int(Double(gaps.count) * 0.95)]
-                        log(String(format: "PERF play fps=%.1f median=%.1fms p95=%.1fms worst=%.1fms", fps,
-                                   gaps.isEmpty ? 0 : gaps[gaps.count / 2], p95, gaps.last ?? 0))
+                        log(String(format: "PERF play fps=%.1f median=%.1fms p95=%.1fms worst=%.1fms memory=%dMB", fps,
+                                   gaps.isEmpty ? 0 : gaps[gaps.count / 2], p95, gaps.last ?? 0, megabytes()))
                         next()
                     }
                 }

@@ -174,4 +174,28 @@ import MotionEvaluation
         #expect((20..<380).map { pixel(image, $0, 250) }.filter(isInk).isEmpty)
         #expect(lines(image, row: 70, from: 20, to: 380) > 10)
     }
+    /// A hatched layer faded right out draws nothing and keeps no pictures,
+    /// and is hatched again when it fades back in: a clip waiting off stage
+    /// costs nothing (4 December 2026).
+    @Test func fadedOutIsNotHatchedAndComesBack() throws {
+        guard HatchingPass.isAvailable else { return }
+        let fill = Fill(paint: .solid(.black))
+        var card = Layer(name: "Card", content: .shape(ShapeContent(geometry: .rectangle(cornerRadii: .zero), fills: [fill])),
+                         size: Size2(400, 300), position: Vec2(200, 150))
+        card.effects = [Effect(kind: .hatching(Hatching()))]
+        card.opacity = 0
+        let fade = Action(target: card.id, start: 1, duration: 1, easing: .linear, spec: .opacity(OpacityAction(end: 1)))
+        let project = Project(composition: Composition(width: 400, height: 300, duration: 3, background: Background(color: .white)),
+                              layers: [card], actions: [fade])
+        let renderer = try #require(OffscreenRenderer(pixelWidth: 400, pixelHeight: 300))
+        let out = try #require(renderer.image(of: evaluate(project, at: 0)))
+        #expect(pixel(out, 200, 150) == Pixel(r: 255, g: 255, b: 255, a: 255))
+        #expect(renderer.renderer.hatchedLayers == 0)
+        let back = try #require(renderer.image(of: evaluate(project, at: 2.5)))
+        #expect(lines(back, row: 150, from: 20, to: 380) > 10)
+        #expect(renderer.renderer.hatchedLayers == 1)
+        let gone = try #require(renderer.image(of: evaluate(project, at: 0)))
+        #expect(pixel(gone, 200, 150) == Pixel(r: 255, g: 255, b: 255, a: 255))
+        #expect(renderer.renderer.hatchedLayers == 0)
+    }
 }

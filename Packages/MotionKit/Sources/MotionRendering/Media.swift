@@ -20,7 +20,23 @@ public protocol MediaProvider: AnyObject {
 public final class MediaLibrary: MediaProvider {
     private let locate: (UUID) -> URL?
     private var images: [UUID: CGImage?] = [:]
-    private var videos: [UUID: VideoFrames?] = [:]
+    /// Each video file's readers: one for each moment of it being shown at
+    /// once, up to `mostReaders`. Empty for a file that could not be opened.
+    private var videos: [UUID: [Reader]] = [:]
+    private var asked = 0
+
+    private struct Reader {
+        let frames: VideoFrames
+        /// When it was last read from, in requests counted by `asked`.
+        var used: Int
+    }
+
+    /// The most readers one file is given. Layers showing the same file at
+    /// more moments than this share, and read slowly, as all did with one.
+    static let mostReaders = 4
+    /// A reader no layer has read from for this many requests, of any file,
+    /// is closed: its decoder and frames take memory.
+    static let idleRequests = 600
 
     /// `locate` finds a file by its media id, or nil if it is missing.
     public init(locate: @escaping (UUID) -> URL?) {
@@ -34,10 +50,50 @@ public final class MediaLibrary: MediaProvider {
         return loaded
     }
 
+    /// One reader a file was the rule until 4 December 2026: two layers
+    /// showing one clip at different moments (the clip used twice, or one
+    /// layer playing while another waits on its first frame) each sent the
+    /// reader to their own moment on every draw, a new decoder and a seek
+    /// each time, 200 to 900 ms a frame in a 4K export of the launch
+    /// benchmark. Now each request goes to the reader that already holds
+    /// that moment or can read on to it soonest, and a new one is opened
+    /// when none can.
     public func videoFrame(_ mediaID: UUID, at time: Double) -> CGImage? {
-        if videos[mediaID] == nil { videos[mediaID] = .some(locate(mediaID).flatMap(VideoFrames.init)) }
-        return videos[mediaID]??.frame(at: time)
+        asked += 1
+        var readers = videos[mediaID] ?? []
+        if videos[mediaID] == nil {
+            if let first = locate(mediaID).flatMap(VideoFrames.init) { readers = [Reader(frames: first, used: asked)] }
+            videos[mediaID] = readers
+        }
+        guard !readers.isEmpty else { return nil }
+        var best: (index: Int, wait: Double)?
+        for (i, reader) in readers.enumerated() {
+            guard let wait = reader.frames.wait(for: time), wait < best?.wait ?? .infinity else { continue }
+            best = (i, wait)
+        }
+        // One that has not started yet (the file's first) costs what a new
+        // one would, and is here already.
+        var index = best?.index ?? readers.firstIndex { $0.frames.restarts == 0 }
+        if index == nil, readers.count < Self.mostReaders, let url = locate(mediaID), let made = VideoFrames(url) {
+            readers.append(Reader(frames: made, used: asked))
+            index = readers.count - 1
+        }
+        // None can read on and there is no room for another: the one left
+        // alone longest starts again from there.
+        let chosen = index ?? readers.indices.min { readers[$0].used < readers[$1].used }!
+        readers[chosen].used = asked
+        let frames = readers[chosen].frames
+        // Every layer showing a video asks once a draw, so a reader left
+        // this long has no layer any more.
+        readers.removeAll { $0.frames !== frames && asked - $0.used > Self.idleRequests }
+        videos[mediaID] = readers
+        return frames.frame(at: time)
     }
+
+    /// How many readers a file has open, and how many times they have
+    /// started reading between them. For the tests.
+    func readers(of mediaID: UUID) -> Int { videos[mediaID]?.count ?? 0 }
+    func restarts(of mediaID: UUID) -> Int { (videos[mediaID] ?? []).reduce(0) { $0 + $1.frames.restarts } }
 
     /// Forgets a file, as when it has just been imported under an id that
     /// was missing before.
@@ -148,6 +204,18 @@ final class VideoFrames {
         }
         done.wait()
         return box.value
+    }
+
+    /// How far the reader must read on to show the frame at `requested`: 0
+    /// when it holds it, nil when it would have to start again (the moment
+    /// is behind it, far ahead, or it has not started).
+    func wait(for requested: Double) -> Double? {
+        let t = min(max(requested, 0), max(duration - 1e-3, 0))
+        let nothingEarlier = currentIsFirst && settledOnFirst && t >= readFrom - 1e-6
+        if let current, current.time <= t + 1e-6 || nothingEarlier, pending.map({ $0.time > t + 1e-6 }) ?? false { return 0 }
+        guard reader != nil, let position = current?.time else { return nil }
+        if (t + 1e-6 < position && !nothingEarlier) || t > position + 2 { return nil }
+        return max(t - position, 0)
     }
 
     func frame(at requested: Double) -> CGImage? {

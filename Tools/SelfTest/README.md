@@ -72,7 +72,7 @@ Separate steps with `;`. Prefix a mouse or key step with held keys: `shift+`, `c
 | `preset ID`, `split`, `sample T` | Adds a preset by its id (`slide-in`, `shake`, a Text one as `text-letters-rise`...), as the picker does; Split into Actions on the selected bars; logs the selected layers' position and opacity at time T |
 | `cursor` | Logs which of the app's pointers is current |
 | `perfpreview S` | The export panel's preview playing for S seconds (open the panel first with `call exportmovie`) |
-| `perfplay S`, `perfscrub N`, `perfdrag N`, `perfdragat X Y N`, `perfselect N` | Timings (`PERF` lines): playback frame rate, seek, canvas drag, drag at a point, select |
+| `perfplay S [FROM]`, `perfscrub N`, `perfdrag N`, `perfdragat X Y N`, `perfselect N` | Timings (`PERF` lines): playback frame rate (from FROM seconds in, with the app's memory after), seek, canvas drag, drag at a point, select |
 | `clicksample X Y`, `addsample move` | Samples the playhead after a click, or after adding an action |
 
 ## Profiling

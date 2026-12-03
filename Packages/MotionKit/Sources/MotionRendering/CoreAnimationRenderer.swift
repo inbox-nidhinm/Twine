@@ -229,6 +229,9 @@ public final class CoreAnimationRenderer: SceneRenderer {
     /// Whether the scene last rendered has a hatched layer.
     public var hasHatching: Bool { !hatchIndices.isEmpty }
 
+    /// How many layers are holding hatched pictures. For the tests.
+    var hatchedLayers: Int { hatchers.count }
+
     /// Draws each hatched layer (`ResolvedLayer.hatching`) by itself,
     /// upright in its own points, children and all, then runs the Charcoal
     /// Hatching shader over that picture and hands the result to the layer,
@@ -245,6 +248,15 @@ public final class CoreAnimationRenderer: SceneRenderer {
             let layer = scene.layers[i]
             guard let node = nodes[layer.id], let hatching = layer.hatching.hatching,
                   layer.size.width > 0, layer.size.height > 0 else { continue }
+            // Faded right out, as a clip waiting off stage is: nothing of it
+            // shows, so nothing is drawn and its pictures are let go (some
+            // 130 MB for a full frame at 4K). Without this every hatched
+            // layer in a project was hatched on every frame of an export,
+            // and a hatched video decoded, wherever the timeline was.
+            if Self.isFadedOut(layer, in: scene) {
+                shown.append((node, nil, layer.size))
+                continue
+            }
             let hatcher = hatchers[layer.id] ?? Hatcher()
             kept[layer.id] = hatcher
             let side = max(layer.size.width, layer.size.height)
@@ -283,6 +295,17 @@ public final class CoreAnimationRenderer: SceneRenderer {
         CATransaction.setDisableActions(true)
         for (node, surface, size) in shown { node.showHatching(surface, size: size) }
         CATransaction.commit()
+    }
+
+    /// Whether the layer, or a group holding it, is at no opacity at all.
+    static func isFadedOut(_ layer: ResolvedLayer, in scene: ResolvedScene) -> Bool {
+        if layer.opacity <= 0 { return true }
+        var up = layer.parentID
+        while let id = up, let parent = scene.layer(id) {
+            if parent.opacity <= 0 { return true }
+            up = parent.parentID
+        }
+        return false
     }
 
     /// The layer at `index` and everything inside it, as a scene of their
@@ -846,7 +869,10 @@ final class Node {
             updateText(text, size: layer.size)
         case .video(let id, let time, let fit):
             if !signature.isEmpty { clearPaint() }
-            updateMedia(media?.videoFrame(id, at: time), size: layer.size, fit: fit)
+            // A clip faded right out is not read: its frame would be decoded
+            // and made a picture for nothing to show (a clip waiting off
+            // stage for its turn, or after it). It is read when it shows.
+            if layer.opacity > 0 { updateMedia(media?.videoFrame(id, at: time), size: layer.size, fit: fit) }
         }
         if case .text = layer.content {} else if !textLayers.isEmpty { clearText() }
         switch layer.content {
