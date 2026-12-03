@@ -507,6 +507,13 @@ enum SelfTest {
                 mouse(.leftMouseDown, n[0], n[1])
                 log(String(format: "PERF press %.1f ms", (CACurrentMediaTime() - pressed) * 1000))
                 let began = CACurrentMediaTime()
+                // The whole app's processor time, every thread's, so work
+                // handed to other threads (drawing off screen) is counted.
+                func processor() -> Double {
+                    var u = rusage(); getrusage(RUSAGE_SELF, &u)
+                    return Double(u.ru_utime.tv_sec + u.ru_stime.tv_sec) + Double(u.ru_utime.tv_usec + u.ru_stime.tv_usec) / 1e6
+                }
+                let cpuBegan = processor()
                 var k = 0
                 var worst = 0.0
                 var lastT = began
@@ -516,7 +523,8 @@ enum SelfTest {
                     lastT = now
                     guard k < Int(n[2]) else {
                         mouse(.leftMouseUp, n[0] + Double(k), n[1])
-                        log(String(format: "PERF dragat %.1f ms per step, worst %.1f ms", (now - began) / n[2] * 1000, worst * 1000))
+                        log(String(format: "PERF dragat %.1f ms per step, worst %.1f ms, processor %.1f ms per step",
+                                   (now - began) / n[2] * 1000, worst * 1000, (processor() - cpuBegan) / n[2] * 1000))
                         next(); return
                     }
                     k += 1
@@ -794,6 +802,11 @@ enum SelfTest {
             case "effect":
                 // Adds a drop or inner shadow, as the Effects menu does, with
                 // an offset and colour to see: effect inner|drop DX DY BLUR HEX.
+                // `effect hatching` adds Charcoal Hatching as it starts.
+                if parts[1] == "hatching" {
+                    controller.editSelection { $0.effects.append(Effect(kind: .hatching(Hatching()))) }
+                    break
+                }
                 let shadow = DropShadow(color: RGBA(hex: parts[5]) ?? .black, offset: Vec2(n[0], n[1]), blur: n[2], opacity: 1)
                 controller.editSelection { $0.effects.append(Effect(kind: parts[1] == "inner" ? .innerShadow(shadow) : .dropShadow(shadow))) }
             case "tree":

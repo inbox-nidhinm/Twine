@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 297
+    static let pushes = 298
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -42,6 +42,8 @@ enum VersionHistory {
     static let builds: [Build] = [
         .init(date: "3 December 2026", title: "Charcoal Hatching", features: [
             "Charcoal Hatching, the Figma shader of that name, as an effect: the layer drawn again as charcoal lines on warm paper, thicker where it is dark, crossed in the shadows, wobbling and breaking on the paper's grain. Add it from the Effects menu on any layer, a photo, a video, a shape or a whole frame. Its row has the gap between lines, how much shows, and the paper and ink; its settings button opens every one of Figma's settings in four groups (Lines, Charcoal, Tone and Colour), Chalk on ink among them. Its lines are a fixed size, set by that gap rather than Figma's lines across, so a small picture and a full-frame one show the same lines and grain. The hatching follows the layer: moved, turned or scaled it shows the same lines, resized its lines keep their size, and it stays sharp however far you zoom while keeping Figma's tone. It looks the same on the canvas, in the export preview and in every export; a Lottie leaves it out.",
+        ], fixes: [
+            "Resizing a hatched layer, or dragging one of its settings, no longer loads the processor as it did: a step of the drag costs about half what it did, and less than half zoomed in. While you drag, the hatching is drawn a little softer and at most 25 times a second, and sharp again the moment you pause or let go. The shader itself does its heavy work on a quarter of the pixels on a Retina screen.",
         ]),
         .init(date: "26 November 2026", title: "Interface polish", features: [
             "A Grain switch in Settings, under Appearance: off, the panels, the canvas's surround, Home and the export screen are flat, without Flip's fine speckle. It changes the open window at once and is remembered.",

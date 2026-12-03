@@ -200,7 +200,34 @@ public final class CoreAnimationRenderer: SceneRenderer {
         let picture = GlassBehind()
         let pass = HatchingPass()
         var pixelsPerPoint: Double?
+        /// What it last drew, to tell a layer being resized or retuned.
+        var size: Size2?
+        var hatching: Hatching?
+        var isDraft = false
+        /// The picture it last handed over, and when it was drawn.
+        var shown: IOSurface?
+        var drawnAt: CFTimeInterval = 0
     }
+
+    /// The least time between two draft drawings of one layer's hatching.
+    /// Between them the last picture is stretched to the layer's new size,
+    /// a few pixels' difference: each drawing is a trip to another thread
+    /// and two waits on the graphics chip, about 8 ms whatever the size,
+    /// and a drag sends a step for every move of the mouse.
+    private static let draftInterval: CFTimeInterval = 0.04
+
+    /// While set, a hatched layer whose size or settings change is drawn at
+    /// half the pixels a point (never under one), and stays so until this
+    /// is cleared and the scene rendered again. For a drag on the canvas or
+    /// in a field, each step of which hatches the layer afresh: on a large
+    /// Retina picture that is some six million pixels a step, and the
+    /// processor waits on the graphics chip for each (3 December 2026: a
+    /// resize step 11 ms against 3 plain). Layers only moved, turned or
+    /// scaled keep their pictures as they are. Never set for exports.
+    public var draftsHatching = false
+
+    /// Whether the scene last rendered has a hatched layer.
+    public var hasHatching: Bool { !hatchIndices.isEmpty }
 
     /// Draws each hatched layer (`ResolvedLayer.hatching`) by itself,
     /// upright in its own points, children and all, then runs the Charcoal
@@ -225,6 +252,18 @@ public final class CoreAnimationRenderer: SceneRenderer {
             if holdsTextScale, let held = hatcher.pixelsPerPoint { perPoint = held }
             perPoint = max(min(perPoint, Double(GlassBehind.largestSide) / side), 0.05)
             hatcher.pixelsPerPoint = perPoint
+            let changed = hatcher.size != nil && (hatcher.size != layer.size || hatcher.hatching != hatching)
+            hatcher.isDraft = draftsHatching && (changed || hatcher.isDraft)
+            let now = CACurrentMediaTime()
+            if hatcher.isDraft, changed, hatcher.shown != nil, now - hatcher.drawnAt < Self.draftInterval {
+                // Too soon after the last: the picture it has, at the new size.
+                shown.append((node, hatcher.shown, layer.size))
+                continue
+            }
+            if hatcher.isDraft { perPoint = max(perPoint / 2, min(perPoint, 1)) }
+            if changed || hatcher.size == nil { hatcher.drawnAt = now }
+            hatcher.size = layer.size
+            hatcher.hatching = hatching
             let width = max(Int((layer.size.width * perPoint).rounded(.up)), 1)
             let height = max(Int((layer.size.height * perPoint).rounded(.up)), 1)
             let alone = ResolvedScene(time: 0, size: layer.size, background: nil, layers: Self.alone(i, in: scene),
@@ -236,6 +275,7 @@ public final class CoreAnimationRenderer: SceneRenderer {
                 surface = hatcher.pass.draw(drawn, generation: hatcher.picture.generation, hatching: hatching,
                                             layout: layer.size.cg, pixelsPerPoint: Double(width) / layer.size.width)
             }
+            hatcher.shown = surface
             shown.append((node, surface, layer.size))
         }
         hatchers = kept

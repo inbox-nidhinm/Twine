@@ -29,6 +29,9 @@ import MotionModel
 ///   3 December 2026), so the effect is drawn off screen everywhere and the
 ///   canvas and exports show the same picture.
 ///
+/// The shader runs in two steps: the layer's tone, small, then the lines
+/// from it at full size (see `draw`).
+///
 /// Pictures are `IOSurface`s, two or more drawn into in turn, as
 /// `GlassBehind`'s are, so the screen never shows one half drawn.
 final class HatchingPass {
@@ -36,26 +39,38 @@ final class HatchingPass {
     private static let queue = device?.makeCommandQueue()
     /// Built once, the first time any layer is hatched. Nil without a GPU or
     /// when the shader fails to build, and then hatched layers draw plain.
-    nonisolated(unsafe) private static var builtPipeline: MTLRenderPipelineState??
+    nonisolated(unsafe) private static var builtPipeline: Pipelines??
     private static let lock = NSLock()
+
+    /// The two steps: the layer's tone, then the lines drawn from it.
+    private struct Pipelines {
+        var tone: MTLRenderPipelineState
+        var lines: MTLRenderPipelineState
+    }
+
+    /// The tone step's picture, kept while its size holds.
+    private var tone: MTLTexture?
 
     private var surfaces: [(surface: IOSurface, texture: MTLTexture)] = []
     private var shown = 0
     private var last: Key?
 
-    private static var pipeline: MTLRenderPipelineState? {
+    private static var pipeline: Pipelines? {
         lock.lock()
         defer { lock.unlock() }
         if let builtPipeline { return builtPipeline }
-        var made: MTLRenderPipelineState?
+        var made: Pipelines?
         if let device {
             do {
                 let library = try device.makeLibrary(source: source, options: nil)
-                let descriptor = MTLRenderPipelineDescriptor()
-                descriptor.vertexFunction = library.makeFunction(name: "hatchVertex")
-                descriptor.fragmentFunction = library.makeFunction(name: "hatchFragment")
-                descriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
-                made = try device.makeRenderPipelineState(descriptor: descriptor)
+                func state(_ fragment: String, _ format: MTLPixelFormat) throws -> MTLRenderPipelineState {
+                    let descriptor = MTLRenderPipelineDescriptor()
+                    descriptor.vertexFunction = library.makeFunction(name: "hatchVertex")
+                    descriptor.fragmentFunction = library.makeFunction(name: fragment)
+                    descriptor.colorAttachments[0].pixelFormat = format
+                    return try device.makeRenderPipelineState(descriptor: descriptor)
+                }
+                made = Pipelines(tone: try state("hatchTone", .rg16Float), lines: try state("hatchFragment", .bgra8Unorm))
             } catch {
                 made = nil
             }
@@ -95,18 +110,38 @@ final class HatchingPass {
               let next = freeSurface(width: width, height: height),
               let buffer = queue.makeCommandBuffer() else { return nil }
 
+        // The tone at no more than a pixel a point of the layer, as Figma
+        // draws the whole effect: it is the dear step (some seventy reads of
+        // the picture a pixel), and soft by its nature, so a zoomed or Retina
+        // picture's four or more times the pixels buy nothing there.
+        let toneWidth = min(width, max(Int(layout.width.rounded(.up)), 1))
+        let toneHeight = min(height, max(Int(layout.height.rounded(.up)), 1))
+        if tone?.width != toneWidth || tone?.height != toneHeight {
+            let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rg16Float, width: toneWidth, height: toneHeight,
+                                                             mipmapped: false)
+            d.usage = [.renderTarget, .shaderRead]
+            d.storageMode = .private
+            tone = device.makeTexture(descriptor: d)
+        }
+        guard let tone else { return nil }
+
         var u = Self.uniforms(hatching, layout: layout, pixelsPerPoint: pixelsPerPoint)
-        let pass = MTLRenderPassDescriptor()
-        pass.colorAttachments[0].texture = surfaces[next].texture
-        pass.colorAttachments[0].loadAction = .dontCare
-        pass.colorAttachments[0].storeAction = .store
-        guard let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return nil }
-        encoder.setRenderPipelineState(pipeline)
-        encoder.setFragmentBytes(&u, length: MemoryLayout<Uniforms>.stride, index: 0)
-        encoder.setFragmentTexture(source, index: 0)
-        encoder.setFragmentSamplerState(sampler, index: 0)
-        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-        encoder.endEncoding()
+        func step(_ state: MTLRenderPipelineState, into target: MTLTexture, reading textures: [MTLTexture]) -> Bool {
+            let pass = MTLRenderPassDescriptor()
+            pass.colorAttachments[0].texture = target
+            pass.colorAttachments[0].loadAction = .dontCare
+            pass.colorAttachments[0].storeAction = .store
+            guard let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return false }
+            encoder.setRenderPipelineState(state)
+            encoder.setFragmentBytes(&u, length: MemoryLayout<Uniforms>.stride, index: 0)
+            for (i, texture) in textures.enumerated() { encoder.setFragmentTexture(texture, index: i) }
+            encoder.setFragmentSamplerState(sampler, index: 0)
+            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+            encoder.endEncoding()
+            return true
+        }
+        guard step(pipeline.tone, into: tone, reading: [source]),
+              step(pipeline.lines, into: surfaces[next].texture, reading: [source, tone]) else { return nil }
         buffer.commit()
         // Whole before the screen is handed it.
         buffer.waitUntilCompleted()
@@ -268,17 +303,16 @@ final class HatchingPass {
     // drawn: the share of ink left, the two sets taken as falling anywhere
     // on each other. Each line's ink is above level t across the share of its
     // row nearer than hw + a - 2a s, s the softening's inverse at t; these
-    // are the inverses at sixteen levels.
-    constant float levels[16] = { 0.105866, 0.189097, 0.250000, 0.302178, 0.349634, 0.394257, 0.437169, 0.479155,
-                                  0.520845, 0.562831, 0.605743, 0.650366, 0.697822, 0.750000, 0.810903, 0.894134 };
+    // are the inverses at eight levels.
+    constant float levels[8] = { 0.152273, 0.276851, 0.372218, 0.458236, 0.541764, 0.627782, 0.723149, 0.847727 };
 
     static float both(float h1, float h2, float a) {
       float miss = 0.0;
-      for (int i = 0; i < 16; i = i + 1) {
+      for (int i = 0; i < 8; i = i + 1) {
         float s = 2.0 * a * levels[i];
         miss = miss + (1.0 - clamp((h1 + a - s) * 2.0, 0.0, 1.0)) * (1.0 - clamp((h2 + a - s) * 2.0, 0.0, 1.0));
       }
-      return 1.0 - miss / 16.0;
+      return 1.0 - miss / 8.0;
     }
 
     // The crossing lines' half width that, over the first lines at `h1`,
@@ -289,7 +323,7 @@ final class HatchingPass {
       float target = both(f1, f2, af);
       float lo = -a;
       float hi = 0.5 + a;
-      for (int i = 0; i < 10; i = i + 1) {
+      for (int i = 0; i < 7; i = i + 1) {
         float mid = 0.5 * (lo + hi);
         if (both(h1, mid, a) < target) { lo = mid; } else { hi = mid; }
       }
@@ -312,16 +346,15 @@ final class HatchingPass {
       return float2(dist, 0.5 * min(U.extra.x, d * wmod * U.size.z));
     }
 
-    fragment float4 hatchFragment(VOut in [[stage_in]], constant Uniforms& U [[buffer(0)]],
-                                  texture2d<float> inputTex [[texture(0)]], sampler samp [[sampler(0)]]) {
+    // The first step: how light the layer is at each place once softened and
+    // its local contrast drawn out (r), and smeared down its column for drag
+    // (g). Drawn small, a pixel a point of the layer at most.
+    fragment float4 hatchTone(VOut in [[stage_in]], constant Uniforms& U [[buffer(0)]],
+                              texture2d<float> inputTex [[texture(0)]], sampler samp [[sampler(0)]]) {
       float2 uv = in.uv;
-      float4 src = inputTex.sample(samp, uv, level(0.0));
       float2 res = max(U.size.xy, float2(1.0));
-      // Everything is measured on a layer about 1400 units wide, so the look holds at any zoom.
+      // Measured on a layer about 1400 units wide, so the look holds at any zoom.
       float2 refs = float2(1400.0, 1400.0 * res.y / res.x);
-      float2 q = uv * refs;
-      // Points of the layer's own a reference unit, as Figma's pixels were.
-      float pxPer = res.x / 1400.0;
 
       // soft focus: two rings of taps around the pixel
       float sigma = max(U.hand.w * 1400.0 / 1.7, 0.01);
@@ -346,7 +379,32 @@ final class HatchingPass {
       }
       float blurred = bacc / 24.0;
       l = clamp(l + U.tone.z * (l - blurred), 0.0, 1.0);
-      float d = toDark(U, l);
+
+      // drag: a vertical smear, only read when it is asked for
+      float smeared = l;
+      if (U.extra.y > 0.0) {
+        float vacc = 0.0;
+        for (int k = -4; k <= 4; k = k + 1) {
+          vacc = vacc + lumAt(inputTex, samp, uv + float2(0.0, float(k) * 0.03 * refs.y) / refs);
+        }
+        smeared = vacc / 9.0;
+      }
+      return float4(l, smeared, 0.0, 1.0);
+    }
+
+    // The second step: the lines, grain and colours, at the picture's own pixels.
+    fragment float4 hatchFragment(VOut in [[stage_in]], constant Uniforms& U [[buffer(0)]],
+                                  texture2d<float> inputTex [[texture(0)]], texture2d<float> toneTex [[texture(1)]],
+                                  sampler samp [[sampler(0)]]) {
+      float2 uv = in.uv;
+      float4 src = inputTex.sample(samp, uv, level(0.0));
+      float2 tone = toneTex.sample(samp, uv, level(0.0)).rg;
+      float2 res = max(U.size.xy, float2(1.0));
+      float2 refs = float2(1400.0, 1400.0 * res.y / res.x);
+      float2 q = uv * refs;
+      // Points of the layer's own a reference unit, as Figma's pixels were.
+      float pxPer = res.x / 1400.0;
+      float d = toDark(U, tone.r);
 
       // The gap between lines is in the layer's own points, never under 2.5
       // (Figma's floor), so every layer shows lines of one size. The paper's
@@ -357,11 +415,7 @@ final class HatchingPass {
       float2 qt = q * (4.456 / sp);
 
       // drag: a vertical smear in streaky columns
-      float vacc = 0.0;
-      for (int k = -4; k <= 4; k = k + 1) {
-        vacc = vacc + lumAt(inputTex, samp, uv + float2(0.0, float(k) * 0.03 * refs.y) / refs);
-      }
-      float dv = toDark(U, vacc / 9.0);
+      float dv = toDark(U, tone.g);
       float m = sstep(0.45, 0.75, vnoise(float2(q.x / (sp * 2.2), 0.5))) * U.extra.y;
       d = mix(d, dv, m);
 

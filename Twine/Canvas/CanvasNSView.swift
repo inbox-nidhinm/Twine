@@ -194,6 +194,7 @@ final class CanvasNSView: NSView {
             hasFitted = false
         }
         if renderer.media == nil { renderer.media = controller?.media }
+        draftHatching()
         renderer.render(scene)
         checker.isHidden = scene.background != nil
         // Typing stops when its layer goes, is deselected, or the mode changes.
@@ -362,6 +363,26 @@ final class CanvasNSView: NSView {
         redrawSoon()
     }
     private var textSettle: Timer?
+
+    /// During a drag (on the canvas, or of a number in the inspector) a
+    /// hatched layer that is resized or retuned is drawn in draft
+    /// (`CoreAnimationRenderer.draftsHatching`), and sharp again once the
+    /// drag has rested 0.2 s or ended.
+    private func draftHatching() {
+        guard renderer.hasHatching, controller?.store.isChanging == true else { return }
+        renderer.draftsHatching = true
+        hatchSettle?.invalidate()
+        let timer = Timer(timeInterval: 0.2, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.renderer.draftsHatching = false
+                self.redrawSoon()
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        hatchSettle = timer
+    }
+    private var hatchSettle: Timer?
 
     /// Draws the scene again at the new scale, once, a turn later: a zoom
     /// changes nothing in the project, so nothing else redraws, and glass
