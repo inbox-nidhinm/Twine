@@ -113,7 +113,7 @@ extension TwineAgent {
         AgentTool("import_media", "Brings files in as layers: pictures (as picture-filled rectangles), videos, sounds and SVGs (as editable layers).",
                   schema(["paths": array(string("A file path"), "The files"), "x": number("Centre"), "y": number("Centre")],
                          required: ["paths"])),
-        AgentTool("export", "Exports the project and waits for the file. Movies and Lotties take the whole timeline unless start and end are given; lottie is vector JSON (blur, shadows, glass, video and 3D left out), dotlottie the same zipped; png is one frame, the design unless time is given.",
+        AgentTool("export", "Exports the project and waits for the file. Movies and Lotties take the whole timeline unless start and end are given; lottie is vector JSON (blur, shadows, glass, hatching, video and 3D left out), dotlottie the same zipped; png is one frame, the design unless time is given.",
                   schema(["format": enumeration(["mp4", "hevc", "hevc-alpha", "prores", "prores4444", "gif", "webm", "lottie", "dotlottie", "png"], "The kind of file"),
                           "path": string("The file to write, or a folder to put it in; the export folder from Settings when left out. A file of the same kind there is replaced"),
                           "scale": number("1 is the composition's size"), "fps": number("Frames a second"),

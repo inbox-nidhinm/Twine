@@ -29,6 +29,7 @@ extension Project {
             for effect in effects {
                 switch effect.kind {
                 case .dropShadow(let s), .innerShadow(let s): add(s.color)
+                case .hatching(let h): add(h.paper); add(h.ink)
                 case .layerBlur, .backgroundBlur, .glass: break
                 }
             }

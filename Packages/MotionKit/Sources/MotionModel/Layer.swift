@@ -589,11 +589,14 @@ public enum EffectKind: Sendable, Equatable {
     /// Figma's Glass: what is behind bends at the shape's edge. Shapes and
     /// frames only.
     case glass(Glass)
+    /// The Charcoal Hatching shader: the layer drawn again as charcoal
+    /// lines on paper. Any layer.
+    case hatching(Hatching)
 }
 
 extension EffectKind: Codable {
-    private enum Kind: String, Codable { case dropShadow, innerShadow, layerBlur, backgroundBlur, glass }
-    private enum CodingKeys: String, CodingKey { case type, shadow, blur, glass }
+    private enum Kind: String, Codable { case dropShadow, innerShadow, layerBlur, backgroundBlur, glass, hatching }
+    private enum CodingKeys: String, CodingKey { case type, shadow, blur, glass, hatching }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -603,6 +606,7 @@ extension EffectKind: Codable {
         case .layerBlur: self = .layerBlur(try c.decode(LayerBlur.self, forKey: .blur))
         case .backgroundBlur: self = .backgroundBlur(try c.decode(BackgroundBlur.self, forKey: .blur))
         case .glass: self = .glass(try c.decode(Glass.self, forKey: .glass))
+        case .hatching: self = .hatching(try c.decode(Hatching.self, forKey: .hatching))
         }
     }
 
@@ -614,6 +618,7 @@ extension EffectKind: Codable {
         case .layerBlur(let v): try c.encode(Kind.layerBlur, forKey: .type); try c.encode(v, forKey: .blur)
         case .backgroundBlur(let v): try c.encode(Kind.backgroundBlur, forKey: .type); try c.encode(v, forKey: .blur)
         case .glass(let v): try c.encode(Kind.glass, forKey: .type); try c.encode(v, forKey: .glass)
+        case .hatching(let v): try c.encode(Kind.hatching, forKey: .type); try c.encode(v, forKey: .hatching)
         }
     }
 }

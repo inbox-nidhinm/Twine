@@ -103,7 +103,7 @@ public enum SelectionColors {
                 switch effect.kind {
                 case .dropShadow(let s), .innerShadow(let s):
                     add(s.color, at: .shadow(layer: id, id: effect.id), drawn: effect.isEnabled)
-                case .layerBlur, .backgroundBlur, .glass: break
+                case .layerBlur, .backgroundBlur, .glass, .hatching: break
                 }
             }
             // Front first, as the layers panel lists them.
@@ -203,7 +203,7 @@ public enum SelectionColors {
                     case .innerShadow(var s):
                         s.color = recolor(s.color)
                         l.effects[i].kind = .innerShadow(s)
-                    case .layerBlur, .backgroundBlur, .glass: break
+                    case .layerBlur, .backgroundBlur, .glass, .hatching: break
                     }
                 }
                 if found { changedLayers.insert(layer) }

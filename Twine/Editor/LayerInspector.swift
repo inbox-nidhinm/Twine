@@ -1351,9 +1351,9 @@ struct EffectsSection: View {
         VStack(alignment: .leading, spacing: Theme.space8) {
             HeaderRow(title: "Effects") {
                 IconButton(icon: .plus, help: isMixed ? "Replace the different effects with one"
-                                              : canHoldSpace ? "Add a shadow, a blur, glass, 3D, a skew, a tilt or a bend"
-                                              : others.isEmpty ? "Add a shadow, a blur, glass, a skew, a tilt or a bend"
-                                              : "Add a shadow, a blur or glass") {
+                                              : canHoldSpace ? "Add a shadow, a blur, glass, hatching, 3D, a skew, a tilt or a bend"
+                                              : others.isEmpty ? "Add a shadow, a blur, glass, hatching, a skew, a tilt or a bend"
+                                              : "Add a shadow, a blur, glass or hatching") {
                     var entries: [MenuEntry] = [.item("Drop Shadow", icon: .shadow) { add(.dropShadow(DropShadow())) }]
                     // These follow a shape's outline, so only shapes and
                     // frames have them.
@@ -1369,6 +1369,7 @@ struct EffectsSection: View {
                     if everyone.allSatisfy({ $0.look?.geometry.isClosed == true }) {
                         entries.append(.item("Glass", icon: .glass) { add(.glass(Glass())) })
                     }
+                    entries.append(.item("Charcoal Hatching", icon: .filter) { add(.hatching(Hatching())) })
                     let addsSpace = canHoldSpace && !showsSpace
                     if addsSpace || (canWarp && !(showsSkew && showsTilt && showsBend)) {
                         entries.append(.separator)
@@ -1549,6 +1550,10 @@ struct EffectsSection: View {
                 .rowButton { eyeButton(effect, index) }
             case .glass(let g):
                 glassRows(g, effect: effect, index: index)
+            case .hatching(let h):
+                HatchingRows(hatching: h, controller: controller, ids: ids, index: index) {
+                    eyeButton(effect, index)
+                }
             }
         }
     }
@@ -1643,6 +1648,7 @@ extension Effect {
         case .layerBlur: return "Layer Blur"
         case .backgroundBlur: return "Background Blur"
         case .glass: return "Glass"
+        case .hatching: return "Charcoal Hatching"
         }
     }
 
@@ -1654,6 +1660,7 @@ extension Effect {
         case .layerBlur: return .layerBlur
         case .backgroundBlur: return .backgroundBlur
         case .glass: return .glass
+        case .hatching: return .filter
         }
     }
 }

@@ -336,6 +336,13 @@ final class CanvasNSView: NSView {
     /// made zooming a project with hundreds of texts stutter.
     private func updateContentsScale(live: Bool = false) {
         let backing = window?.backingScaleFactor ?? 2
+        // Hatching is drawn no finer than the screen shows it, zoomed out
+        // too, where everything else keeps a pixel a point at the least.
+        let shown = backing * min(zoom, 8)
+        if abs((renderer.screenScale ?? 0) - shown) > 0.01 {
+            renderer.screenScale = shown
+            if !live { redrawSoon() }
+        }
         let wanted = backing * min(max(zoom, 1), 8)
         guard abs(renderer.contentsScale - wanted) > 0.01 else { return }
         if live {

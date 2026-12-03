@@ -18,7 +18,8 @@ import MotionEvaluation
 /// is an `IOSurface`, so it goes to the screen without a copy; there are two,
 /// drawn into in turn, so the screen never shows one half drawn and always
 /// sees a new picture as new. A scene drawn as it was last time is not drawn
-/// again.
+/// again. The Charcoal Hatching effect uses it too, for the picture of the
+/// layer it hatches (`CoreAnimationRenderer.drawHatching`).
 final class GlassBehind {
     private static let device = MTLCreateSystemDefaultDevice()
     private static let queue = device?.makeCommandQueue()
@@ -29,6 +30,9 @@ final class GlassBehind {
     private var surfaces: [(surface: IOSurface, texture: MTLTexture)] = []
     private var shown = 0
     private var last: (scene: ResolvedScene, transform: Projective, width: Int, height: Int, scale: CGFloat)?
+    /// How many pictures have been drawn, so what reads them can tell a new
+    /// one from the last, which comes back when nothing changed.
+    private(set) var generation = 0
 
     /// The longest side a picture is drawn at; bigger glass is drawn coarser.
     static let largestSide = 4096
@@ -54,6 +58,12 @@ final class GlassBehind {
         // work on the calling thread: a pan's redraw, inside the canvas's
         // layout transaction, flushed nothing, and the picture came out
         // drawn at its old size, magnified, the rest black (21 October 2026).
+        // Already on it: a hatched layer inside a hatched layer is drawn by
+        // the outer one's renderer, here. Waiting on the queue from itself
+        // would never end.
+        if DispatchQueue.getSpecific(key: Self.onWork) != nil {
+            return drawHere(scene, transform: transform, width: width, height: height, contentsScale: contentsScale, media: media)
+        }
         let job = Job { self.drawHere(scene, transform: transform, width: width, height: height,
                                       contentsScale: contentsScale, media: media) }
         let done = DispatchSemaphore(value: 0)
@@ -64,7 +74,12 @@ final class GlassBehind {
         done.wait()
         return job.result
     }
-    private static let work = DispatchQueue(label: "Twine.GlassBehind", qos: .userInteractive)
+    private static let work: DispatchQueue = {
+        let queue = DispatchQueue(label: "Twine.GlassBehind", qos: .userInteractive)
+        queue.setSpecific(key: onWork, value: ())
+        return queue
+    }()
+    private static let onWork = DispatchSpecificKey<Void>()
 
     /// The drawing and its picture, carried to the queue and back. The
     /// caller waits while the queue runs it, so only one of them ever
@@ -118,6 +133,7 @@ final class GlassBehind {
             fence.waitUntilCompleted()
         }
         shown = next
+        generation += 1
         return surfaces[shown].surface
     }
 
@@ -139,7 +155,7 @@ final class GlassBehind {
         return surfaces.isEmpty ? nil : (shown + 1) % surfaces.count
     }
 
-    private static func makeSurface(width: Int, height: Int) -> (surface: IOSurface, texture: MTLTexture)? {
+    static func makeSurface(width: Int, height: Int) -> (surface: IOSurface, texture: MTLTexture)? {
         guard let device else { return nil }
         // Metal takes a surface's rows only on whole steps of 16 bytes (a
         // 2,254 pixel wide picture, zoomed in, stopped the app); 64 suits

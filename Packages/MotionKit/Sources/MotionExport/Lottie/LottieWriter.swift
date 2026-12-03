@@ -14,6 +14,7 @@ public enum LottieOmission: String, CaseIterable, Sendable {
     case blur = "Blur"
     case backgroundBlur = "Background blur"
     case glass = "Glass"
+    case hatching = "Charcoal hatching"
     case motionBlur = "Motion blur"
     case pageCurls = "Page curls"
     case depth = "3D, tilt and bend"

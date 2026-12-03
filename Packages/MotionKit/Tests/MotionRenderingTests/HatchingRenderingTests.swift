@@ -1,0 +1,127 @@
+import Foundation
+import Testing
+import CoreGraphics
+import ImageIO
+import UniformTypeIdentifiers
+import MotionModel
+import MotionEvaluation
+@testable import MotionRendering
+
+/// The Charcoal Hatching effect drawn off screen, as exports are: dark parts
+/// of the layer become lines of ink on paper and light parts plain paper,
+/// the picture the right way up, the same number of lines whatever the
+/// export's size, and a group hatched with its children. `TWINE_HATCH_OUT=folder`
+/// writes each picture there to look at.
+@Suite struct HatchingRenderingTests {
+    private struct Pixel: Equatable { var r: Int, g: Int, b: Int, a: Int }
+
+    private func pixel(_ image: CGImage, _ x: Int, _ y: Int) -> Pixel {
+        var bytes = [UInt8](repeating: 0, count: 4)
+        let context = CGContext(data: &bytes, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        context.draw(image, in: CGRect(x: -x, y: y - image.height + 1, width: image.width, height: image.height))
+        return Pixel(r: Int(bytes[0]), g: Int(bytes[1]), b: Int(bytes[2]), a: Int(bytes[3]))
+    }
+
+    private func isInk(_ p: Pixel) -> Bool { p.r + p.g + p.b < 3 * 90 }
+    private func isPaper(_ p: Pixel) -> Bool { p.r > 200 && p.g > 190 && p.b > 170 && p.r > p.b + 10 }
+
+    /// A 400 by 300 card, black over its top half and white below, hatched
+    /// with `hatching` (none when nil), drawn `scale` times over.
+    private func card(_ hatching: Hatching?, scale: Int = 1, turn: Double = 0, grouped: Bool = false,
+                      name: String) throws -> CGImage {
+        let stops = [GradientStop(position: 0, color: .black), GradientStop(position: 0.5, color: .black),
+                     GradientStop(position: 0.5, color: .white), GradientStop(position: 1, color: .white)]
+        let fill = Fill(paint: .linearGradient(Gradient(stops: stops, start: Vec2(0.5, 0), end: Vec2(0.5, 1))))
+        var card = Layer(name: "Card", content: .shape(ShapeContent(geometry: .rectangle(cornerRadii: .zero), fills: [fill])),
+                         size: Size2(400, 300), position: Vec2(200, 150))
+        card.transform.rotation = turn
+        var top = card
+        if grouped {
+            card.transform.position = Vec2(200, 150)
+            top = Layer(name: "Group", content: .group(GroupContent(children: [card])), size: Size2(400, 300),
+                        position: Vec2(200, 150))
+        }
+        if let hatching { top.effects = [Effect(kind: .hatching(hatching))] }
+        let project = Project(composition: Composition(width: 400, height: 300, background: Background(color: .white)),
+                              layers: [top])
+        let renderer = try #require(OffscreenRenderer(pixelWidth: 400 * scale, pixelHeight: 300 * scale))
+        let image = try #require(renderer.image(of: evaluate(project, at: 0)))
+        if let folder = ProcessInfo.processInfo.environment["TWINE_HATCH_OUT"],
+           let destination = CGImageDestinationCreateWithURL(URL(fileURLWithPath: folder).appendingPathComponent(name + ".png") as CFURL,
+                                                             UTType.png.identifier as CFString, 1, nil) {
+            CGImageDestinationAddImage(destination, image, nil)
+            CGImageDestinationFinalize(destination)
+        }
+        return image
+    }
+
+    /// How many lines of ink a run of pixels crosses: each change from
+    /// paper to ink.
+    private func lines(_ image: CGImage, row y: Int, from x0: Int, to x1: Int, step: Int = 1) -> Int {
+        var count = 0, wasInk = false
+        for x in stride(from: x0, to: x1, by: step) {
+            let ink = isInk(pixel(image, x, y))
+            if ink && !wasInk { count += 1 }
+            wasInk = ink
+        }
+        return count
+    }
+
+    @Test func darkBecomesLinesAndLightBecomesPaper() throws {
+        guard HatchingPass.isAvailable else { return }
+        let image = try card(Hatching(), name: "card")
+        // Below, the white half is paper, crossed only by Figma's faint
+        // hairlines where the lines would be.
+        let light = (20..<380).map { pixel(image, $0, 250) }
+        #expect(light.filter(isPaper).count > light.count * 3 / 4)
+        #expect(light.filter(isInk).isEmpty)
+        // Above, the black half is crossed with lines of ink, paper between.
+        let row = (20..<380).map { pixel(image, $0, 70) }
+        #expect(row.filter(isInk).count > 60)
+        #expect(row.filter(isPaper).count + row.filter { !isInk($0) }.count > 20)
+        #expect(lines(image, row: 70, from: 20, to: 380) > 10)
+    }
+
+    @Test func plainWithoutHatchingOrWithNone() throws {
+        guard HatchingPass.isAvailable else { return }
+        for h in [nil, Hatching(amount: 0)] {
+            let image = try card(h, name: "plain")
+            #expect(pixel(image, 200, 70) == Pixel(r: 0, g: 0, b: 0, a: 255))
+            #expect(pixel(image, 200, 250) == Pixel(r: 255, g: 255, b: 255, a: 255))
+        }
+    }
+
+    /// Lines are counted across the layer, as Figma counts them: an export
+    /// twice the size has twice the pixels, not twice the lines.
+    @Test func theSameLinesAtAnySize() throws {
+        guard HatchingPass.isAvailable else { return }
+        let small = try card(Hatching(), name: "small")
+        let large = try card(Hatching(), scale: 2, name: "large")
+        let a = lines(small, row: 70, from: 20, to: 380)
+        let b = lines(large, row: 140, from: 40, to: 760)
+        #expect(a > 10)
+        #expect(abs(a - b) <= max(2, a / 8), "\(a) lines at 1x, \(b) at 2x")
+        // And the large one is sharp: its lines are solid ink in the middle.
+        let row = (40..<760).map { pixel(large, $0, 140) }
+        #expect(row.filter { $0.r + $0.g + $0.b < 3 * 40 }.count > 40)
+    }
+
+    /// The hatching turns with the layer: turned half round, the black half
+    /// is at the bottom, and is the one hatched.
+    @Test func turnsWithTheLayer() throws {
+        guard HatchingPass.isAvailable else { return }
+        let image = try card(Hatching(), turn: 180, name: "turned")
+        #expect((20..<380).map { pixel(image, $0, 70) }.filter(isInk).isEmpty)
+        #expect(lines(image, row: 230, from: 20, to: 380) > 10)
+    }
+
+    /// A group is hatched with everything in it, as one picture.
+    @Test func hatchesAGroupWithItsChildren() throws {
+        guard HatchingPass.isAvailable else { return }
+        let image = try card(Hatching(), grouped: true, name: "group")
+        #expect((20..<380).map { pixel(image, $0, 250) }.filter(isInk).isEmpty)
+        #expect(lines(image, row: 70, from: 20, to: 380) > 10)
+    }
+}

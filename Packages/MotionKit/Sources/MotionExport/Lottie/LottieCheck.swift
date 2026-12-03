@@ -15,6 +15,7 @@ struct LottieOmissions {
         if layer.blur > 0 { found.insert(.blur) }
         if layer.backgroundBlur != nil { found.insert(.backgroundBlur) }
         if layer.glass != .none { found.insert(.glass) }
+        if layer.hatching != .none { found.insert(.hatching) }
         if layer.curl != .none { found.insert(.pageCurls) }
         if layer.motion != .none { found.insert(.motionBlur) }
         if layer.placed != .none || layer.warp.tilt.isTilted || layer.warp.bend != .zero { found.insert(.depth) }

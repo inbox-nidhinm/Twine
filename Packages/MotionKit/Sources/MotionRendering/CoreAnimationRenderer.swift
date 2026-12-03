@@ -74,6 +74,10 @@ public final class CoreAnimationRenderer: SceneRenderer {
         }
     }
     private var behinds: [UUID: GlassBehind] = [:]
+    /// Where each hatched layer is in the scene's `layers`, in order.
+    private var hatchIndices: [Int] = []
+    /// Each hatched layer's drawer and shader, kept while it stays hatched.
+    private var hatchers: [UUID: Hatcher] = [:]
 
     /// Where image and video layers get their pictures. Without one they draw
     /// as a grey box, as they do when a file is missing.
@@ -88,6 +92,11 @@ public final class CoreAnimationRenderer: SceneRenderer {
         }
     }
 
+    /// On screen, how many of the screen's pixels a composition point
+    /// covers, which zoomed out is fewer than `contentsScale`: hatching is
+    /// drawn no finer than that, as finer costs time and shows nothing
+    /// more. Nil off screen, where hatching is drawn at `contentsScale`.
+    public var screenScale: CGFloat?
     /// While set, a change of `contentsScale` leaves texts with the pictures
     /// they have, stretched; cleared, they are drawn again at the scale now.
     /// For a pinch on the canvas, whose every step is a new scale: drawing
@@ -113,6 +122,7 @@ public final class CoreAnimationRenderer: SceneRenderer {
     public func render(_ scene: ResolvedScene) {
         renderTree(scene)
         if drawsGlassBehind, !glassIndices.isEmpty { drawGlassBehind(scene) } else if !behinds.isEmpty { behinds = [:] }
+        if !hatchIndices.isEmpty { drawHatching(scene) } else if !hatchers.isEmpty { hatchers = [:] }
     }
 
     /// Draws, for each glass, a picture of the glass over the layers drawn
@@ -184,6 +194,95 @@ public final class CoreAnimationRenderer: SceneRenderer {
         CATransaction.commit()
     }
 
+    /// A hatched layer's drawer, the shader run over its picture, and the
+    /// pixels a point it was last drawn at.
+    private final class Hatcher {
+        let picture = GlassBehind()
+        let pass = HatchingPass()
+        var pixelsPerPoint: Double?
+    }
+
+    /// Draws each hatched layer (`ResolvedLayer.hatching`) by itself,
+    /// upright in its own points, children and all, then runs the Charcoal
+    /// Hatching shader over that picture and hands the result to the layer,
+    /// which shows it in place of what it draws. Drawn at the pixels a point
+    /// the layer covers (the canvas's or the export's, times every scale
+    /// on the way), so the lines stay sharp however far it is zoomed or
+    /// scaled, and no bigger than `GlassBehind.largestSide`. While a pinch
+    /// holds texts (`holdsTextScale`), hatching keeps the scale it had, and
+    /// is drawn again when the pinch settles.
+    private func drawHatching(_ scene: ResolvedScene) {
+        var kept: [UUID: Hatcher] = [:]
+        var shown: [(Node, IOSurface?, Size2)] = []
+        for i in hatchIndices where i < scene.layers.count {
+            let layer = scene.layers[i]
+            guard let node = nodes[layer.id], let hatching = layer.hatching.hatching,
+                  layer.size.width > 0, layer.size.height > 0 else { continue }
+            let hatcher = hatchers[layer.id] ?? Hatcher()
+            kept[layer.id] = hatcher
+            let side = max(layer.size.width, layer.size.height)
+            var perPoint = Double(min(node.pixelScale, screenScale ?? node.pixelScale)) * Double(Self.stretch(of: layer, in: scene))
+            if holdsTextScale, let held = hatcher.pixelsPerPoint { perPoint = held }
+            perPoint = max(min(perPoint, Double(GlassBehind.largestSide) / side), 0.05)
+            hatcher.pixelsPerPoint = perPoint
+            let width = max(Int((layer.size.width * perPoint).rounded(.up)), 1)
+            let height = max(Int((layer.size.height * perPoint).rounded(.up)), 1)
+            let alone = ResolvedScene(time: 0, size: layer.size, background: nil, layers: Self.alone(i, in: scene),
+                                      masks: scene.masks)
+            let toPicture = Projective(.scale(Vec2(Double(width) / layer.size.width, Double(height) / layer.size.height)))
+            var surface: IOSurface?
+            if let drawn = hatcher.picture.draw(alone, transform: toPicture, width: width, height: height,
+                                                contentsScale: CGFloat(perPoint), media: media) {
+                surface = hatcher.pass.draw(drawn, generation: hatcher.picture.generation, hatching: hatching,
+                                            layout: layer.size.cg, pixelsPerPoint: Double(width) / layer.size.width)
+            }
+            shown.append((node, surface, layer.size))
+        }
+        hatchers = kept
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for (node, surface, size) in shown { node.showHatching(surface, size: size) }
+        CATransaction.commit()
+    }
+
+    /// The layer at `index` and everything inside it, as a scene of their
+    /// own: the layer upright at the origin with nothing done to it as a
+    /// whole (no move, turn, scale, fade, blend, blur, mask or shadow,
+    /// which are done to the hatched picture instead), its children as they
+    /// are. Glass and background blur under hatching have nothing behind
+    /// them to show.
+    static func alone(_ index: Int, in scene: ResolvedScene) -> [ResolvedLayer] {
+        var bare = scene.layers[index]
+        let id = bare.id
+        bare.parentID = nil
+        bare.position = bare.anchor
+        bare.scale = Vec2(1, 1)
+        bare.rotation = 0
+        bare.warp = .none
+        bare.placed = .none
+        bare.zIndex = 0
+        bare.opacity = 1
+        bare.blendMode = .normal
+        bare.blur = 0
+        bare.mask = nil
+        bare.reveal = .none
+        bare.curl = .none
+        bare.motion = .none
+        bare.shadows = []
+        bare.backgroundBlur = nil
+        bare.glass = .none
+        bare.hatching = .none
+        var layers = [bare]
+        var inside: Set<UUID> = [id]
+        let all = scene.layers
+        for j in all.indices.dropFirst(index + 1) {
+            guard let parent = all[j].parentID, inside.contains(parent) else { continue }
+            inside.insert(all[j].id)
+            layers.append(all[j])
+        }
+        return layers
+    }
+
     /// `layer` as only its glass: no fills, strokes, shadows, blurs, mask,
     /// fade or blend, and no light, which the layer itself draws over its
     /// fills. Drawn last over what is behind it by a picture's renderer,
@@ -252,6 +351,7 @@ public final class CoreAnimationRenderer: SceneRenderer {
         // themselves need looking at.
         var sameTree = layers.count == drawn.count
         var glassAt: [Int] = []
+        var hatchAt: [Int] = []
         for i in layers.indices {
             let id = layers[i].id
             let node: Node
@@ -273,8 +373,10 @@ public final class CoreAnimationRenderer: SceneRenderer {
             if case .spread = layers[i].motion { node.setMotionZoom(Self.stretch(of: layers[i], in: scene)) }
             node.update(layers[i], media: media)
             if layers[i].glass != .none { glassAt.append(i) }
+            if layers[i].hatching != .none { hatchAt.append(i) }
         }
         glassIndices = glassAt
+        hatchIndices = hatchAt
         glassScene = glassAt.isEmpty ? nil : scene
 
         if !sameTree {
@@ -530,7 +632,14 @@ final class Node {
     /// What the layer draws into: inside the copies once there are any.
     private var root: CALayer { motionCopies?.body ?? container }
     /// Where the layer's own sublayers go: inside the reveal once there is one.
-    private var host: CALayer { revealContent ?? root }
+    private var host: CALayer { shade?.content ?? revealContent ?? root }
+    /// Made the first time the layer is hatched: everything it draws, hidden
+    /// once the hatched picture of it shows, and that picture (see
+    /// `CoreAnimationRenderer.drawHatching`). Its drop shadows stay outside,
+    /// cast as ever.
+    private var shade: (content: CALayer, picture: CALayer)?
+    /// The sublayers the shade's holder last had.
+    private var shadeArranged: [CALayer] = []
 
     init(scale: CGFloat) {
         self.scale = scale
@@ -666,6 +775,7 @@ final class Node {
             container.filters = filters.isEmpty ? nil : filters
         }
         updateReveal(layer.reveal, size: layer.size)
+        updateShade(layer.hatching != .none && !ignoresBlend)
 
         switch layer.content {
         case .shape(let shape):
@@ -714,12 +824,13 @@ final class Node {
     private func arrange(fills: Int, middle: CALayer?) {
         // What is built, in counts: when none of it changed since the last
         // time, neither did the order, which is most frames.
-        let shape = [paintLayers.count, fills, shadowLayers.count, innerShadowLayers.count, backdropShown ? 1 : 0,
+        let shape = [paintLayers.count, fills, shadowLayers.count, innerShadowLayers.count, shade == nil ? 0 : 1, backdropShown ? 1 : 0,
                      glassShown ? 1 : 0, middle == nil ? 0 : 1, rebuilds]
         if shape == arrangedShape { return }
         arrangedShape = shape
         let roots = paintLayers.map(\.root)
-        var wanted: [CALayer] = shadowLayers.map(\.layer)
+        var wanted: [CALayer] = shade == nil ? shadowLayers.map(\.layer) : []
+        if let shade { placeShade(shade, shadows: shadowLayers.map(\.layer)) }
         if backdropShown, let backdrop { wanted.append(backdrop) }
         if glassShown, let glass { wanted += glass.underFills }
         wanted += roots.prefix(fills)
@@ -836,6 +947,60 @@ final class Node {
 
     func showGlassBehind(_ surface: IOSurface?, area: CGRect, toLocal: Projective) {
         glass?.show(surface, area: area, toLocal: toLocal)
+    }
+
+    /// Wraps what the layer draws in the shade while it is hatched, and
+    /// unwraps it once it is not, so a layer that was hatched draws exactly
+    /// as one that never was.
+    private func updateShade(_ hatched: Bool) {
+        let parent = revealContent ?? root
+        if hatched, shade == nil {
+            let content = CALayer(), picture = CALayer()
+            for l in [content, picture] {
+                l.anchorPoint = .zero
+                l.actions = Self.noActions
+            }
+            content.sublayers = parent.sublayers
+            // Hidden only once there is a picture to show instead.
+            parent.sublayers = [content, picture]
+            shade = (content, picture)
+            shadeArranged = [content, picture]
+            arranged = content.sublayers ?? []
+            arrangedShape = []
+        } else if !hatched, let shade {
+            let shadows = shadowLayers.map(\.layer)
+            parent.sublayers = (shadeArranged.filter { l in shadows.contains { $0 === l } }) + (shade.content.sublayers ?? [])
+            self.shade = nil
+            shadeArranged = []
+            arranged = parent.sublayers ?? []
+            arrangedShape = []
+        }
+    }
+
+    /// The shade's holder: drop shadows, then what the layer draws (hidden),
+    /// then the hatched picture.
+    private func placeShade(_ shade: (content: CALayer, picture: CALayer), shadows: [CALayer]) {
+        let wanted = shadows + [shade.content, shade.picture]
+        guard shadeArranged.count != wanted.count || !zip(shadeArranged, wanted).allSatisfy({ $0 === $1 }) else { return }
+        (revealContent ?? root).sublayers = wanted
+        shadeArranged = wanted
+    }
+
+    /// Shows the hatched picture over the layer's box, or the layer as it is
+    /// when there is none (no GPU).
+    func showHatching(_ surface: IOSurface?, size: Size2) {
+        guard let shade else { return }
+        if (shade.picture.contents as AnyObject?) !== surface { shade.picture.contents = surface }
+        let bounds = CGRect(origin: .zero, size: size.cg)
+        if shade.picture.bounds != bounds { shade.picture.bounds = bounds }
+        if shade.picture.position != .zero { shade.picture.position = .zero }
+        // Off screen the tree runs y up, so the picture, drawn top row
+        // first, is turned over, as glass's is.
+        let flip = flipsContents ? CATransform3DMakeAffineTransform(CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: size.height))
+                                 : CATransform3DIdentity
+        if !CATransform3DEqualToTransform(shade.picture.transform, flip) { shade.picture.transform = flip }
+        let hides = surface != nil
+        if shade.content.isHidden != hides { shade.content.isHidden = hides }
     }
 
     private func updateGlass(_ state: GlassState, shape: ResolvedShape, size: Size2) {

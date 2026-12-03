@@ -145,6 +145,7 @@ extension EffectKind {
         case .layerBlur: return "layerBlur"
         case .backgroundBlur: return "backgroundBlur"
         case .glass: return "glass"
+        case .hatching: return "hatching"
         }
     }
 }

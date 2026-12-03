@@ -246,6 +246,7 @@ public struct LayerState: Sendable, Equatable {
             case .layerBlur(let b): layerBlur = b.radius
             case .backgroundBlur(let b): backgroundBlur = b
             case .glass(let g): glass = GlassState(g)
+            case .hatching: break
             }
         }
     }

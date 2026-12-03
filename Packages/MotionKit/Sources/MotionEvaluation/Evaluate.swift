@@ -499,7 +499,7 @@ private func resolve(_ layer: Layer, state: LayerState, parent: UUID?, pictures:
         case .innerShadow(let s):
             if layer.look != nil { shown(drivenInner ? s : state.innerShadow.shadow).map { innerShadows.append($0) } }
             drivenInner = true
-        case .layerBlur, .backgroundBlur, .glass:
+        case .layerBlur, .backgroundBlur, .glass, .hatching:
             break
         }
     }
@@ -537,6 +537,14 @@ private func resolve(_ layer: Layer, state: LayerState, parent: UUID?, pictures:
     if layer.look != nil, case .glass(let g) = state.glass {
         let held = g.held
         if held.isVisible { resolved.glass = .glass(held) }
+    }
+    // The first hatching counts. Any layer may have it: it draws over all
+    // the layer draws, children and all.
+    for effect in layer.effects where effect.isEnabled {
+        guard case .hatching(let h) = effect.kind else { continue }
+        let held = h.held
+        if held.isVisible { resolved.hatching = .hatching(held) }
+        break
     }
     if state.curl.isGone { resolved.opacity = 0 } else { resolved.curl = state.curl }
     return resolved

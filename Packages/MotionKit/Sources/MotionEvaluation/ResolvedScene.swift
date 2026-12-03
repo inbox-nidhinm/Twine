@@ -160,6 +160,9 @@ public struct ResolvedLayer: Sendable, Equatable, Identifiable {
     /// Shapes and frames only: the glass that bends what is behind the
     /// layer, held to its ranges, or `.none`.
     public var glass: GlassState = .none
+    /// The Charcoal Hatching shader over all the layer draws, held to its
+    /// ranges, or `.none`.
+    public var hatching: HatchingState = .none
     /// A page curl, or `.none`; never curled right off, which `resolve`
     /// makes a fade to nothing.
     public var curl: Curl = .none
@@ -509,5 +512,17 @@ extension ResolvedScene {
         }
         add(nil)
         return out
+    }
+}
+
+/// A layer's first Charcoal Hatching, kept out of line as `GlassState` is:
+/// most layers have none, and every layer is copied many times a frame.
+public enum HatchingState: Sendable, Equatable {
+    case none
+    indirect case hatching(Hatching)
+
+    public var hatching: Hatching? {
+        if case .hatching(let h) = self { return h }
+        return nil
     }
 }
