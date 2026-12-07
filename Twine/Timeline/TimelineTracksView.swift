@@ -1124,6 +1124,7 @@ extension ActionKind {
         case .resize: return .resize
         case .visibility: return .eye
         case .zIndex: return .zIndex
+        case .posterizeTime: return .stopwatch
         case .color: return .color
         case .stroke: return .stroke
         case .trim: return .trim

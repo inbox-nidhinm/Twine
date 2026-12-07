@@ -69,13 +69,3 @@ public struct PosterizeTime: Codable, Sendable, Equatable {
         self.init(rate: try c.decodeIfPresent(Double.self, forKey: .rate) ?? 12)
     }
 }
-
-extension Layer {
-    /// The layer's first Posterize Time switched on, if any.
-    public var posterizeTime: PosterizeTime? {
-        for effect in effects where effect.isEnabled {
-            if case .posterizeTime(let p) = effect.kind { return p.held }
-        }
-        return nil
-    }
-}

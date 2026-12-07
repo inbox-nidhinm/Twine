@@ -829,12 +829,6 @@ enum SelfTest {
                     controller.editSelection { $0.effects.append(Effect(kind: .hatching(Hatching()))) }
                     break
                 }
-                // `effect posterize RATE` adds Posterize Time at RATE frames a second.
-                if parts[1] == "posterize" {
-                    let rate = parts.count > 2 ? Double(parts[2]) ?? 12 : 12
-                    controller.editSelection { $0.effects.append(Effect(kind: .posterizeTime(PosterizeTime(rate: rate)))) }
-                    break
-                }
                 let shadow = DropShadow(color: RGBA(hex: parts[5]) ?? .black, offset: Vec2(n[0], n[1]), blur: n[2], opacity: 1)
                 controller.editSelection { $0.effects.append(Effect(kind: parts[1] == "inner" ? .innerShadow(shadow) : .dropShadow(shadow))) }
             case "tree":

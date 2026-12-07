@@ -913,8 +913,9 @@ final class EditorController {
                                frameRate: frameRate, rowOrder: 0, mediaLength: asset(ofLayer: layer.id)?.duration,
                                duration: AppSettings.shared.actionDuration, easing: AppSettings.shared.newActionEasing)
         }.map { action in
-            // Dashes flow steadily, from the playhead to the end of the scene.
-            guard action.spec.kind == .dash else { return action }
+            // Dashes flow steadily, and Posterize Time steps, from the
+            // playhead to the end of the scene.
+            guard action.spec.kind == .dash || action.spec.kind == .posterizeTime else { return action }
             var a = action
             a.easing = .linear
             a.duration = max(frameRate.snapped(project.composition.duration - a.start), a.duration)
@@ -997,7 +998,10 @@ final class EditorController {
         // last click had been on the canvas or in the inspector.
         editor.focus = .timeline
         editor.reveal(added)
-        guard let last = added.max(by: { $0.end < $1.end }), last.end > editor.time else { return }
+        // A Posterize Time bar runs to the end of the scene and shows only
+        // in how other actions play: gliding there would lose the place.
+        guard let last = added.filter({ $0.spec.kind != .posterizeTime }).max(by: { $0.end < $1.end }),
+              last.end > editor.time else { return }
         stop()
         glide(to: last.end, over: min(last.end - editor.time, 1), eased: false)
     }

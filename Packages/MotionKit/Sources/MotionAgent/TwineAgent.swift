@@ -550,7 +550,7 @@ public final class TwineAgent {
             var action = ActionFactory.make(kind, for: layer, at: start, state: tracks.state(of: layer, at: start),
                                             frameRate: rate, rowOrder: 0, mediaLength: mediaLength,
                                             duration: duration ?? host.newAction.duration, easing: easing)
-            if kind == .dash, duration == nil {
+            if kind == .dash || kind == .posterizeTime, duration == nil {
                 action.easing = .linear
                 action.duration = max(rate.snapped(p.composition.duration - action.start), action.duration)
             }

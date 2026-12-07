@@ -1,6 +1,6 @@
 # Posterise Time: the plan
 
-Built on 7 December 2026 (v0.3.02), the same day it was planned. What was built, and why, is in `docs/decisions/look.md` (Posterize Time); this file is the plan as written, with the user's answers below. The name in the app is After Effects' spelling, Posterize Time.
+Built on 7 December 2026 (v0.3.02) as a layer effect, as planned here, and made an action in Animate on 8 December 2026 (the user's call: it is a motion effect), which also lets it cover part of the timeline. What was built, and why, is in `docs/decisions/actions.md` (Posterize Time); this file is the first plan as written, with the user's answers below. The name in the app is After Effects' spelling, Posterize Time.
 
 ## What it is
 

@@ -36,7 +36,6 @@ enum AgentCatalog {
                 "Layers are stored back to front: the last child is in front. Outlines list them front first, as the layers panel does.",
                 "Fills are a list drawn bottom first; the last is the top fill. A text's colour is content.text.color. A text box is always the size of its words; give it a width to wrap.",
                 "A frame is a group with a look (fills, strokes, corner radii) that clips its children by default. A plain group has no size of its own.",
-                "A posterizeTime effect makes a layer, and everything inside it, move at its own lower frame rate (rate, frames a second), holding each pose until the next step, counted from 0 s; other layers stay smooth. Rates that divide the composition's frame rate step evenly.",
             ]),
             "types": ["rectangle", "ellipse", "polygon", "star", "line", "path", "text", "frame", "group", "picture", "video", "audio", "template"],
             "blend_modes": .array(BlendMode.allCases.map { .string($0.rawValue) }),
@@ -44,8 +43,6 @@ enum AgentCatalog {
             "example_text": (try? JSONValue.encoding(text)) ?? .null,
             "example_frame": (try? JSONValue.encoding(frame)) ?? .null,
             "example_drop_shadow_effect": (try? JSONValue.encoding(Effect(kind: .dropShadow(DropShadow(color: .black, offset: Vec2(0, 8), blur: 24, opacity: 0.3))))) ?? .null,
-            // Steps the layer, and all inside it, at its own frame rate.
-            "example_posterize_time_effect": (try? JSONValue.encoding(Effect(kind: .posterizeTime(PosterizeTime(rate: 12))))) ?? .null,
         ]
     }
 
@@ -87,6 +84,7 @@ enum AgentCatalog {
             "values is the action's own settings, as in each kind's example below. mode \"by\" adds to the value at the start (Scale By multiplies); \"to\" is an absolute end. initial, when given, is the value it starts from, and on the first action of a property it holds from 0 s (an entrance).",
             "A layer is shown until a visibility action hides it. On one property of one layer, actions take over from each other in start order.",
             "zIndex: a whole number, every layer at 0 until one sets it. From its start, the layer is drawn in front of the layers beside it in its group or frame with a lower number, behind those with a higher one; the same number keeps the layers' own order, which it never changes. Instant, like visibility. Not offered in a frame in 3D, where Z decides.",
+            "posterizeTime: rate, frames a second. While its bar runs, the layer and everything inside it hold each pose and jump to the next at that rate, counted from 0 s; before and after the bar it moves smoothly. It has no easing. With no duration given it runs from its start to the end of the composition.",
             "move: end is pixels (by) or the anchor's place in the parent (to). scale: 1 is 100%. rotate: degrees clockwise. opacity: 0 to 1. resize: pixels. color: a paint. layerBlur: Figma's blur units.",
         ]
         var list: [JSONValue] = []

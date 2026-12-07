@@ -146,7 +146,6 @@ extension EffectKind {
         case .backgroundBlur: return "backgroundBlur"
         case .glass: return "glass"
         case .hatching: return "hatching"
-        case .posterizeTime: return "posterizeTime"
         }
     }
 }

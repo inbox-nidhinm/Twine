@@ -27,7 +27,8 @@ public enum ActionFactory {
     /// for layers with sound: always a sound, and a video when `hasSound`
     /// says its file has a sound track (see `kinds(for:in:)`).
     public static func kinds(for layer: Layer, hasSound: Bool = false) -> [ActionKind] {
-        let transform: [ActionKind] = [.move, .scale, .rotate, .skew, .tilt, .depth, .bend, .opacity, .resize, .visibility, .zIndex]
+        let transform: [ActionKind] = [.move, .scale, .rotate, .skew, .tilt, .depth, .bend, .opacity, .resize, .visibility, .zIndex,
+                                       .posterizeTime]
         switch layer.content {
         case .audio:
             // Sound has nothing to move or fade; it plays, louder or softer.
@@ -223,6 +224,10 @@ public enum ActionFactory {
             // Fades the sound out, or in to its own level when it is silent.
             let level = state.volume ?? 1
             spec = .volume(VolumeAction(end: level > 0.01 ? 0 : 1))
+        case .posterizeTime:
+            // The even rate nearest 12 fps; the caller runs it to the end of
+            // the scene.
+            spec = .posterizeTime(.standard(for: frameRate))
         case .templateSetting:
             // Its first setting, a good way towards the further end of its
             // range, so the change shows.

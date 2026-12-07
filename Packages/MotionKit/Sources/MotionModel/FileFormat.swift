@@ -38,8 +38,10 @@ public enum ProjectFormat {
     /// added the Charcoal Hatching effect (December 2026), which an older
     /// Twine cannot read; nothing older needs changing. 13 added the
     /// Posterize Time effect (December 2026), which an older Twine cannot
-    /// read; nothing older needs changing.
-    public static let currentVersion = 13
+    /// read; nothing older needs changing. 14 made Posterize Time an action
+    /// (December 2026): an older Twine cannot read it, and each layer's
+    /// effect becomes a bar over the whole composition (`PosterizeMigration`).
+    public static let currentVersion = 14
     /// Files older than this are refused with a plain message rather than
     /// migrated: nothing made before actions carries over meaningfully.
     public static let oldestReadableVersion = 2
@@ -137,7 +139,7 @@ public struct FormatMigrator: Sendable {
     }
 
     /// Version 2 is the oldest format still read.
-    public static let standard = FormatMigrator(steps: [2: PictureMigration.step, 3: { _ in }, 4: { _ in }, 5: { _ in }, 6: { _ in }, 7: { _ in }, 8: { _ in }, 9: { _ in }, 10: { _ in }, 11: { _ in }, 12: { _ in }])
+    public static let standard = FormatMigrator(steps: [2: PictureMigration.step, 3: { _ in }, 4: { _ in }, 5: { _ in }, 6: { _ in }, 7: { _ in }, 8: { _ in }, 9: { _ in }, 10: { _ in }, 11: { _ in }, 12: { _ in }, 13: PosterizeMigration.step])
 
     public func migrate(_ data: Data, from old: Int, to new: Int) throws -> Data {
         guard var object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
@@ -199,5 +201,59 @@ enum PictureMigration {
         guard let object = try JSONSerialization.jsonObject(with: encoded) as? [String: Any] else { return layer }
         layer["content"] = ["type": "shape", "shape": object]
         return layer
+    }
+}
+
+/// Format 13 to 14: Posterize Time was a layer effect for a day (7 December
+/// 2026) and is now an action. Each one becomes a Posterize Time bar on its
+/// layer over the whole composition, at its rate, switched on or off as the
+/// effect was; the effect goes. The first of a layer's effects counted, so
+/// the bars are ranked to let the first win, as the later row does.
+enum PosterizeMigration {
+    static let step: FormatMigrator.Step = { document in
+        guard var project = document["project"] as? [String: Any] else { return }
+        let length = (project["composition"] as? [String: Any])?["duration"] as? Double ?? 5
+        var actions = project["actions"] as? [[String: Any]] ?? []
+        var lastRow: [String: Int] = [:]
+        for action in actions {
+            guard let target = action["targetLayerID"] as? String else { continue }
+            lastRow[target] = max(lastRow[target] ?? -1, action["rowOrder"] as? Int ?? 0)
+        }
+        func convert(_ layers: [[String: Any]]) -> [[String: Any]] {
+            layers.map { layer in
+                var l = layer
+                if let effects = l["effects"] as? [[String: Any]] {
+                    var posterizes: [(rate: Double, on: Bool)] = []
+                    l["effects"] = effects.filter { effect in
+                        guard let kind = effect["kind"] as? [String: Any], kind["type"] as? String == "posterizeTime" else { return true }
+                        let rate = (kind["posterizeTime"] as? [String: Any])?["rate"] as? Double ?? 12
+                        posterizes.append((rate, effect["isEnabled"] as? Bool ?? true))
+                        return false
+                    }
+                    if let id = l["id"] as? String, let target = UUID(uuidString: id) {
+                        for p in posterizes.reversed() {
+                            let row = (lastRow[id] ?? -1) + 1
+                            lastRow[id] = row
+                            let action = Action(target: target, start: 0, duration: length, easing: .linear, isEnabled: p.on,
+                                                rowOrder: row, spec: .posterizeTime(PosterizeTime(rate: p.rate)))
+                            if let data = try? JSONEncoder().encode(action),
+                               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                                actions.append(object)
+                            }
+                        }
+                    }
+                }
+                if var content = l["content"] as? [String: Any], var group = content["group"] as? [String: Any],
+                   let children = group["children"] as? [[String: Any]] {
+                    group["children"] = convert(children)
+                    content["group"] = group
+                    l["content"] = content
+                }
+                return l
+            }
+        }
+        project["layers"] = convert(project["layers"] as? [[String: Any]] ?? [])
+        project["actions"] = actions
+        document["project"] = project
     }
 }

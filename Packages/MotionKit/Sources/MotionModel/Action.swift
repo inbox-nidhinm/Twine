@@ -100,6 +100,9 @@ public enum ActionSpec: Sendable, Equatable {
     /// One of a template frame's settings moving over its bar.
     case templateSetting(TemplateSettingAction)
     case dash(DashAction)
+    /// While its bar runs, the layer and everything inside it move at the
+    /// action's own lower frame rate (see `PosterizeTime`).
+    case posterizeTime(PosterizeTime)
     /// A ready-made animation on one bar: several properties at once, with
     /// the settings its preset offers. See `PresetAction`.
     case preset(PresetAction)
@@ -139,6 +142,7 @@ public enum ActionSpec: Sendable, Equatable {
         case .template: return .template
         case .templateSetting: return .templateSetting
         case .dash: return .dash
+        case .posterizeTime: return .posterizeTime
         case .preset: return .preset
         }
     }
@@ -153,6 +157,7 @@ public enum ActionKind: String, Codable, Sendable, CaseIterable {
     case play, volume
     case skew, tilt
     case depth, bend, camera
+    case posterizeTime
     /// Added with its template, never from Add Action.
     case template
     /// A template frame's setting, offered on template frames only.
@@ -193,6 +198,7 @@ public enum ActionKind: String, Codable, Sendable, CaseIterable {
         case .depth: return "Depth"
         case .bend: return "Bend"
         case .camera: return "Camera"
+        case .posterizeTime: return "Posterize Time"
         case .template: return "Template"
         case .templateSetting: return "Template Setting"
         case .preset: return "Preset"
@@ -202,7 +208,7 @@ public enum ActionKind: String, Codable, Sendable, CaseIterable {
     /// The group it is listed under when adding an action.
     public var category: ActionCategory {
         switch self {
-        case .move, .scale, .rotate, .opacity, .resize, .visibility, .zIndex, .skew, .tilt, .depth, .bend: return .transform
+        case .move, .scale, .rotate, .opacity, .resize, .visibility, .zIndex, .skew, .tilt, .depth, .bend, .posterizeTime: return .transform
         case .camera, .template, .templateSetting: return .space
         case .color, .stroke, .trim, .dash, .cornerRadius, .shadow, .innerShadow: return .style
         case .layerBlur, .backgroundBlur, .glass: return .blur
@@ -978,6 +984,7 @@ extension ActionSpec: Codable {
         case type, move, scale, rotate, opacity, resize, visibility, zIndex
         case color, stroke, trim, dash, cornerRadius, shadow, innerShadow, layerBlur, backgroundBlur, glass
         case letterSpacing, lineHeight, counter, changeText, arc, star, path, play, volume, skew, tilt, depth, bend, camera, template, templateSetting, preset
+        case posterizeTime
     }
 
     public init(from decoder: Decoder) throws {
@@ -1017,6 +1024,7 @@ extension ActionSpec: Codable {
         case .template: self = .template(try c.decode(TemplatePlay.self, forKey: .template))
         case .templateSetting: self = .templateSetting(try c.decode(TemplateSettingAction.self, forKey: .templateSetting))
         case .preset: self = .preset(try c.decode(PresetAction.self, forKey: .preset))
+        case .posterizeTime: self = .posterizeTime(try c.decode(PosterizeTime.self, forKey: .posterizeTime))
         }
     }
 
@@ -1058,6 +1066,7 @@ extension ActionSpec: Codable {
         case .template(let v): try c.encode(v, forKey: .template)
         case .templateSetting(let v): try c.encode(v, forKey: .templateSetting)
         case .preset(let v): try c.encode(v, forKey: .preset)
+        case .posterizeTime(let v): try c.encode(v, forKey: .posterizeTime)
         }
     }
 }

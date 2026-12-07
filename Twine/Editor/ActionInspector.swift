@@ -34,9 +34,10 @@ struct ActionInspector: View {
             HeaderRow(title: actions.count == 1 ? first.name : sameKind ? kindName : "Actions") {}
             VStack(alignment: .leading, spacing: Theme.space10) {
                 TimingFields(controller: controller, actions: actions)
-                // A Play runs at the clip's own speed, and a shake keeps its
-                // jolts' own easing, so neither has any.
-                if actions.contains(where: { !$0.isInstant && $0.spec.kind != .play
+                // A Play runs at the clip's own speed, a shake keeps its
+                // jolts' own easing, and Posterize Time steps at one rate,
+                // so none has any.
+                if actions.contains(where: { !$0.isInstant && $0.spec.kind != .play && $0.spec.kind != .posterizeTime
                                              && $0.preset.map { PresetRecipe.usesEasing($0.preset) } ?? true }) {
                     EasingFields(controller: controller, actions: actions)
                 }
@@ -616,6 +617,7 @@ private struct ValueFields: View {
             case .resize(let r): resize(r)
             case .visibility(let v): visibility(v)
             case .zIndex(let z): zIndex(z)
+            case .posterizeTime(let p): posterize(p)
             case .skew(let k): skew(k)
             case .tilt(let t): tilt(t)
             case .depth(let d): depth(d)
@@ -1139,6 +1141,17 @@ private struct ValueFields: View {
             }
         }
         .help("From its start, the layer is drawn in front of the layers beside it with a lower number and behind those with a higher one. Every layer is at 0; the same number keeps the layers panel's order.")
+    }
+
+    // MARK: Posterize Time
+
+    private func posterize(_ p: PosterizeTime) -> some View {
+        PosterizeRateFields(posterize: p, frameRate: controller.frameRate) { rate in
+            controller.editActions("Posterize Time") { a in
+                guard case .posterizeTime = a.spec else { return }
+                a.spec = .posterizeTime(PosterizeTime(rate: rate).held)
+            }
+        }
     }
 
     // MARK: Shared

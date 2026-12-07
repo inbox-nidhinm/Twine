@@ -27,6 +27,9 @@ public enum Channel: String, Hashable, Sendable, CaseIterable {
     case curl
     /// How far the first stroke's dashes have travelled.
     case dash
+    /// The layer's own clock, which a Posterize Time steps. Read by the
+    /// scene's walk (`ActionTracks.posterize`), never part of `LayerState`.
+    case time
 }
 
 extension ActionKind {
@@ -64,6 +67,7 @@ extension ActionKind {
         case .camera: return .camera
         case .template: return .template
         case .templateSetting: return .templateSetting
+        case .posterizeTime: return .time
         // A preset reaches several; `ActionTracks` asks its recipe which.
         case .preset: return .position
         }
@@ -246,7 +250,7 @@ public struct LayerState: Sendable, Equatable {
             case .layerBlur(let b): layerBlur = b.radius
             case .backgroundBlur(let b): backgroundBlur = b
             case .glass(let g): glass = GlassState(g)
-            case .hatching, .posterizeTime: break
+            case .hatching: break
             }
         }
     }
@@ -381,6 +385,10 @@ public struct ActionTracks: Sendable {
     /// Actions with motion blur on, by layer, with the moving channels each
     /// drives. A text preset's letters blur through `TextAnimation` instead.
     private var blurs: [UUID: [BlurRun]] = [:]
+    /// Posterize Time bars by layer, in start order. Kept apart from the
+    /// channels: they change no property, only the moment the layer, and
+    /// all inside it, is read at, so a layer with only these is as designed.
+    private var posterizes: [UUID: [Action]] = [:]
 
     private struct BlurRun: Sendable {
         let start: Double
@@ -396,6 +404,10 @@ public struct ActionTracks: Sendable {
         // In presets, which show their layer as a Show does (rule 10).
         var entrances: [UUID: [Action]] = [:]
         for action in actions where action.isEnabled {
+            if case .posterizeTime = action.spec {
+                if !action.isInstant { posterizes[action.targetLayerID, default: []].append(action) }
+                continue
+            }
             if case .preset(let p) = action.spec, p.preset.entering == true, !p.preset.isSound {
                 entrances[action.targetLayerID, default: []].append(action)
             }
@@ -440,6 +452,20 @@ public struct ActionTracks: Sendable {
         for (layer, list) in textPresets {
             textPresets[layer] = list.sorted { Self.order($0.action, $1.action) }
         }
+        for (layer, list) in posterizes {
+            posterizes[layer] = list.sorted(by: Self.order)
+        }
+    }
+
+    /// The Posterize Time in force on `layer` at `time`, with its bar's start:
+    /// of the bars whose run holds `time` (start included, end not), the
+    /// latest to have started. Nil when none does, as in a scene without any.
+    public func posterize(of layer: UUID, at time: Double) -> (posterize: PosterizeTime, start: Double)? {
+        guard !posterizes.isEmpty, let list = posterizes[layer] else { return nil }
+        for action in list.reversed() where action.start <= time && time < action.end {
+            if case .posterizeTime(let p) = action.spec { return (p.held, action.start) }
+        }
+        return nil
     }
 
     /// How a text layer's letters, words or lines move at `time`: the text
@@ -587,6 +613,7 @@ public struct ActionTracks: Sendable {
             case .curl:
                 state.curl = Curl(walk(state.curl.curl, steps(list, { _ in nil }, Self.curlPart), at: time))
             case .dash: state.dash = walk(state.dash, list.compactMap(Self.dashStep), at: time)
+            case .time: break
             case .size: state.size = walk(state.size, list.compactMap(Self.sizeStep), at: time)
             case .visibility: state.isShown = MotionEvaluation.walk(1, Self.visibilitySteps(list), at: time) > 0.5
             case .zIndex: state.zIndex = Int(MotionEvaluation.walk(0, list.compactMap(Self.zIndexStep), at: time).rounded())

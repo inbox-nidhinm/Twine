@@ -56,8 +56,9 @@ import MotionEvaluation
             #expect(evaluate(p, at: 0.5).layer(card.id) != evaluate(p, at: 5).layer(card.id), "\(kind) changes nothing")
         }
         for layer in layers {
-            // Volume is heard, not seen; it has a test of its own.
-            for kind in ActionFactory.kinds(for: layer) where kind != .volume {
+            // Volume is heard, not seen, and Posterize Time only changes how
+            // other actions play; each has a test of its own.
+            for kind in ActionFactory.kinds(for: layer) where kind != .volume && kind != .posterizeTime {
                 let a = ActionFactory.make(kind, for: layer, at: 1, state: LayerState(design: layer),
                                            frameRate: .fps60, rowOrder: 0)
                 let p = Project(layers: [layer], actions: [a])
@@ -65,6 +66,18 @@ import MotionEvaluation
                 #expect(before != after, "\(kind) on \(layer.name) changes nothing")
             }
         }
+    }
+
+    /// Posterize Time is offered on everything that draws, at the even rate
+    /// nearest 12 fps, and never on a sound.
+    @Test func posterizeTimeStartsAtAnEvenRate() {
+        let audio = Layer(name: "A", content: .audio(AudioContent(mediaID: UUID())), size: Size2(0, 0), position: .zero)
+        #expect(!ActionFactory.kinds(for: audio).contains(.posterizeTime))
+        #expect(ActionFactory.kinds(for: LayerFactory.text(at: .zero, name: "T")).contains(.posterizeTime))
+        #expect(make(.posterizeTime).spec == .posterizeTime(PosterizeTime(rate: 12)))
+        let pal = ActionFactory.make(.posterizeTime, for: square, at: 0, state: LayerState(design: square), frameRate: .fps25, rowOrder: 0)
+        #expect(pal.spec == .posterizeTime(PosterizeTime(rate: 12.5)))
+        #expect(make(.posterizeTime).name == "Posterize Time" && !make(.posterizeTime).canMotionBlur)
     }
 
     @Test func resizeGrowsFromTheCurrentSize() {
@@ -90,7 +103,7 @@ import MotionEvaluation
         let audio = Layer(name: "A", content: .audio(AudioContent(mediaID: UUID())), size: Size2(0, 0), position: .zero)
         // A filled rectangle with no stroke: everything but Stroke and Trim.
         #expect(ActionFactory.kinds(for: square) == [.move, .scale, .rotate, .skew, .tilt, .depth, .bend, .opacity, .resize, .visibility,
-                                                     .zIndex, .color, .cornerRadius, .shadow, .innerShadow, .layerBlur, .backgroundBlur, .glass])
+                                                     .zIndex, .posterizeTime, .color, .cornerRadius, .shadow, .innerShadow, .layerBlur, .backgroundBlur, .glass])
         #expect(!ActionFactory.kinds(for: group).contains(.resize))
         // In a frame in 3D depth orders the layers, so Z-Index is not offered.
         let deep = Layer(name: "F", content: .group(GroupContent(children: [square], frame: FrameStyle(space: Space3D()))),

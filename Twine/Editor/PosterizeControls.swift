@@ -2,15 +2,14 @@ import SwiftUI
 import MotionModel
 import Theme
 
-/// Posterize Time's row in the Effects section: the rate, from the ones that
-/// step evenly on the composition's frames, or typed under Custom, as the
-/// composition's own frame rate is.
-struct PosterizeRows<Eye: View>: View {
+/// A Posterize Time action's rate in the action inspector: one of the rates
+/// that step evenly on the composition's frames, or typed under Custom, as
+/// the composition's own frame rate is.
+struct PosterizeRateFields: View {
     let posterize: PosterizeTime
     /// The composition's frame rate, which the even rates divide.
     let frameRate: FrameRate
     let set: (Double) -> Void
-    @ViewBuilder var eye: () -> Eye
 
     @State private var custom = false
 
@@ -18,18 +17,17 @@ struct PosterizeRows<Eye: View>: View {
     private var isEven: Bool { even.contains { abs($0 - posterize.rate) < 1e-6 } }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.space8) {
-            MenuField(value: custom ? "Custom" : "\(PosterizeTime.label(posterize.rate)) fps", entries: entries,
+        StackedRow(label: "Rate") {
+            MenuField(value: custom || !isEven ? "Custom" : "\(PosterizeTime.label(posterize.rate)) fps", entries: entries,
                       height: Theme.control)
-                .help("How many times a second the layer moves. Each of these holds every pose for the same number of the project's frames.")
-                .rowButton(eye)
-            if custom || !isEven {
-                UnitField(unit: "Custom", value: posterize.rate, decimals: 3, suffix: "fps",
-                          accepts: { PosterizeTime.rates.contains($0) }) { v in
-                    set(v)
-                }
-                .help("Frames a second, from 1 to 120. A rate that does not divide the project's holds some poses a frame longer than others.")
+        }
+        .help("How many times a second the layer moves while this runs. Each of these holds every pose for the same number of the project's frames.")
+        if custom || !isEven {
+            UnitField(unit: "Custom", value: posterize.rate, decimals: 3, suffix: "fps",
+                      accepts: { PosterizeTime.rates.contains($0) }) { v in
+                set(v)
             }
+            .help("Frames a second, from 1 to 120. A rate that does not divide the project's holds some poses a frame longer than others.")
         }
     }
 

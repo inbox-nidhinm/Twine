@@ -264,12 +264,14 @@ private func scene(of project: Project, at time: Double, tracks: ActionTracks, b
         // still ends the one before; it masks nothing (see below).
         var mask: UUID?
         for layer in layers {
-            // A posterised layer, and all inside it, is read at the start
-            // of the step the clock is in: it holds each pose until the next.
+            // While a Posterize Time bar runs, the layer, and all inside it,
+            // is read at the start of the step the clock is in, and holds
+            // each pose until the next. Steps count from 0 s, so layers at
+            // one rate jump together; the first starts with the bar.
             var time = clock
             var blur = blur
-            if let p = layer.posterizeTime {
-                time = p.stepped(clock)
+            if let (p, start) = tracks.posterize(of: layer.id, at: clock) {
+                time = max(p.stepped(clock), start)
                 blur = blur?.posterized(p)
             }
             if layer.isMask {
@@ -527,7 +529,7 @@ private func resolve(_ layer: Layer, state: LayerState, parent: UUID?, pictures:
         case .innerShadow(let s):
             if layer.look != nil { shown(drivenInner ? s : state.innerShadow.shadow).map { innerShadows.append($0) } }
             drivenInner = true
-        case .layerBlur, .backgroundBlur, .glass, .hatching, .posterizeTime:
+        case .layerBlur, .backgroundBlur, .glass, .hatching:
             break
         }
     }
