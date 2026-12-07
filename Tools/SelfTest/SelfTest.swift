@@ -303,6 +303,19 @@ enum SelfTest {
             case "split":
                 // Split into Actions, from the timeline's right-click menu.
                 controller.splitSelectedPresets()
+            case "drawn":
+                // The selected layers' x where the scene draws them at each
+                // of the composition's frames from F to G: what evaluation
+                // gives, posterising and all, unlike `sample`.
+                let rate = controller.project.composition.frameRate.perSecond
+                let from = Int(parts[1]) ?? 0, to = parts.count > 2 ? Int(parts[2]) ?? from : from
+                let ids = controller.selectedLayers.map(\.id)
+                for id in ids {
+                    let xs = (from...max(from, to)).map { f in
+                        evaluate(controller.project, at: Double(f) / rate).layer(id).map { String(format: "%.1f", $0.position.x) } ?? "-"
+                    }
+                    log("DRAWN \(controller.project.layer(withID: id)?.name ?? "?") frames \(from)-\(to): " + xs.joined(separator: " "))
+                }
             case "sample":
                 // The selected layers' position and opacity at a time, as the canvas shows them.
                 let t = Double(parts[1]) ?? 0
@@ -814,6 +827,12 @@ enum SelfTest {
                 // `effect hatching` adds Charcoal Hatching as it starts.
                 if parts[1] == "hatching" {
                     controller.editSelection { $0.effects.append(Effect(kind: .hatching(Hatching()))) }
+                    break
+                }
+                // `effect posterize RATE` adds Posterize Time at RATE frames a second.
+                if parts[1] == "posterize" {
+                    let rate = parts.count > 2 ? Double(parts[2]) ?? 12 : 12
+                    controller.editSelection { $0.effects.append(Effect(kind: .posterizeTime(PosterizeTime(rate: rate)))) }
                     break
                 }
                 let shadow = DropShadow(color: RGBA(hex: parts[5]) ?? .black, offset: Vec2(n[0], n[1]), blur: n[2], opacity: 1)

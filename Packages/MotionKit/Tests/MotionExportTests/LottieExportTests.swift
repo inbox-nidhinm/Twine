@@ -91,6 +91,18 @@ import ImageIO
         #expect(keys[1].holds)
     }
 
+    /// A posterised layer's steps (here 12 fps in 60) jump between held
+    /// values, so each jump holds until its frame rather than sliding
+    /// across it in a player that draws between frames.
+    @Test func stepsHold() {
+        let values = (0..<20).map { [Double($0 / 5) * 50] }
+        let keys = Series(values: values, tolerance: 0.01).keyframes()
+        for f in 0..<20 { #expect(value(keys, at: f) == values[f]) }
+        #expect(keys.filter(\.holds).map(\.frame) == [4, 9, 14])
+        // A steady move has no holds.
+        #expect(Series(values: (0..<60).map { [Double($0) * 2.5] }, tolerance: 0.01).keyframes().allSatisfy { !$0.holds })
+    }
+
     @Test func zipsAreReadable() throws {
         var zip = ZipWriter()
         let text = Data(String(repeating: "Twine ", count: 500).utf8)

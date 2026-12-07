@@ -78,6 +78,17 @@ struct Series {
             out.append(Keyframe(frame: i, value: start, holds: false))
             i = best
         }
+        // A jump in one frame between two held values (a posterised layer's
+        // step, an instant action) holds until the frame it changes, as
+        // exported: a line would slide across the frame in a player that
+        // draws between frames.
+        for k in out.indices.dropLast() where !out[k].holds {
+            let at = out[k].frame, next = out[k + 1].frame
+            guard next == at + 1, values[at] != values[next] else { continue }
+            if (at == 0 || values[at - 1] == values[at]) && (next + 1 >= n || values[next + 1] == values[next]) {
+                out[k].holds = true
+            }
+        }
         // A last run of one value needs no keyframe at its end: a player
         // holds the last keyframe's value.
         while out.count >= 2, out[out.count - 1].value == out[out.count - 2].value { out.removeLast() }

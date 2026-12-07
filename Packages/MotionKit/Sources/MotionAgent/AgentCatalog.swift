@@ -36,6 +36,7 @@ enum AgentCatalog {
                 "Layers are stored back to front: the last child is in front. Outlines list them front first, as the layers panel does.",
                 "Fills are a list drawn bottom first; the last is the top fill. A text's colour is content.text.color. A text box is always the size of its words; give it a width to wrap.",
                 "A frame is a group with a look (fills, strokes, corner radii) that clips its children by default. A plain group has no size of its own.",
+                "A posterizeTime effect makes a layer, and everything inside it, move at its own lower frame rate (rate, frames a second), holding each pose until the next step, counted from 0 s; other layers stay smooth. Rates that divide the composition's frame rate step evenly.",
             ]),
             "types": ["rectangle", "ellipse", "polygon", "star", "line", "path", "text", "frame", "group", "picture", "video", "audio", "template"],
             "blend_modes": .array(BlendMode.allCases.map { .string($0.rawValue) }),
@@ -43,6 +44,8 @@ enum AgentCatalog {
             "example_text": (try? JSONValue.encoding(text)) ?? .null,
             "example_frame": (try? JSONValue.encoding(frame)) ?? .null,
             "example_drop_shadow_effect": (try? JSONValue.encoding(Effect(kind: .dropShadow(DropShadow(color: .black, offset: Vec2(0, 8), blur: 24, opacity: 0.3))))) ?? .null,
+            // Steps the layer, and all inside it, at its own frame rate.
+            "example_posterize_time_effect": (try? JSONValue.encoding(Effect(kind: .posterizeTime(PosterizeTime(rate: 12))))) ?? .null,
         ]
     }
 

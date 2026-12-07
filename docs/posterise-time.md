@@ -1,6 +1,6 @@
 # Posterise Time: the plan
 
-Not built. Written on 7 December 2026 after the user asked whether Twine could do a posterised time effect (After Effects' Posterize Time) on chosen layers rather than on the whole video. The answer is yes, and it fits Twine's way of working out a frame with little new code. This file is the plan to build from; the open questions at the end are the user's to answer first.
+Built on 7 December 2026 (v0.3.02), the same day it was planned. What was built, and why, is in `docs/decisions/look.md` (Posterize Time); this file is the plan as written, with the user's answers below. The name in the app is After Effects' spelling, Posterize Time.
 
 ## What it is
 
@@ -52,12 +52,12 @@ The effect does not draw anything, so the renderer ignores it; only evaluation r
 
 Later, if wanted: a **Posterise action** to step a layer only for part of the timeline (choppy for the intro, smooth after), and to change the rate over time. Actions are the Twine way to make anything change over time, so this would sit beside the effect rather than replace it.
 
-## Open questions for the user
+## The user's answers
 
-1. **How the rate is picked.** Projects are 60 fps by default. A rate that divides the project's evenly (30, 20, 15, 12, 10, 6 at 60 fps) steps at a steady beat; one that does not (24 at 60 fps, 12 at 25 fps) holds poses for uneven counts of frames (2, 3, 2, 3), which reads as judder. Options: frames per second, offering the even ones; or animators' counting, "on twos", "on threes" (each pose held that many project frames), which is always even.
-2. **When the steps fall.** Counted from 0 s, so every layer at the same rate steps on the same beat (recommended), or from each layer's own first action.
-3. **Motion blur.** Off on posterised layers, since each held pose is still (recommended), or blurred across each jump, a look of its own.
-4. **The name.** "Posterize Time" as After Effects calls it, "Posterise Time", or something plainer such as "Stepped" or "Frame Rate".
+1. **Rate**: frames a second, the menu offering the even ones, Custom for any.
+2. **Steps**: counted from 0 s.
+3. **Motion blur**: smeared across each jump.
+4. **Name**: Posterize Time.
 
 ## Tests to write
 

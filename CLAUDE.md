@@ -71,7 +71,7 @@ Everything else is in `docs/decisions/`, one file a topic. **Before working on a
 | `docs/decisions/actions.md` | Action value rows, Turning along a path, Playback, Modes never share a control, Editing actions, Trim, dashes and dots, Style and Blur actions, Motion blur, Z-Index |
 | `docs/decisions/presets.md` | Presets, The 3D presets, Mask presets and reveals, The Flip group, Text presets, letter by letter |
 | `docs/decisions/space-and-templates.md` | Frames in 3D, Templates |
-| `docs/decisions/look.md` | Frames, Blend modes and shadows, Pictures are fills, Replace and cropping, Fills, strokes and effects are lists, Gradients, Copy and Paste Style, Arc and Star, Corner radius on any shape, Masks, Blur, Glass, Charcoal Hatching |
+| `docs/decisions/look.md` | Frames, Blend modes and shadows, Pictures are fills, Replace and cropping, Fills, strokes and effects are lists, Gradients, Copy and Paste Style, Arc and Star, Corner radius on any shape, Masks, Blur, Glass, Charcoal Hatching, Posterize Time |
 | `docs/decisions/text.md` | Text |
 | `docs/decisions/canvas.md` | The pen and point editing, Canvas, The tool bar, Canvas outlines, The anchor, Snapping and alignment |
 | `docs/decisions/inspector.md` | The layer inspector, Several layers selected, The inspector's grid, Dragging numbers, Arrow keys in number fields, Fields, Colour picking, Selection colours |

@@ -165,6 +165,12 @@ struct MotionContext {
         guard exact, case .spread = spread else { return spread }
         return .exact((0..<samples).map { placed(first + shutter * Double($0) / Double(samples - 1)) })
     }
+
+    /// For a layer posterised by `p`: a frame lasts a step, so the shutter
+    /// spreads across each jump from one pose to the next.
+    func posterized(_ p: PosterizeTime) -> MotionContext {
+        MotionContext(samples: samples, frame: max(frame, p.step), exact: exact)
+    }
 }
 
 /// The composition as designed, with no actions applied: what Design mode
@@ -208,11 +214,13 @@ private func scene(of project: Project, at time: Double, tracks: ActionTracks, b
     /// project for every layer, every frame, once any mask existed.
     var masked: [(index: Int, mask: UUID)] = []
     /// The mask layers the walk passed, in drawing order, each with its
-    /// parent and the 3D space it stands in: all that resolving one needs.
+    /// parent, the 3D space it stands in and the moment it is read at (its
+    /// own, when it or a group holding it is posterised): all that
+    /// resolving one needs.
     /// They used to be found afterwards from a copy of every layer and
     /// three indexes of the whole project, every frame, once any layer was
     /// a mask (6.0 ms a frame against 1.4 in the 5,050-layer scene).
-    var maskPlaces: [(layer: Layer, parent: UUID?, space: SpaceContext?)] = []
+    var maskPlaces: [(layer: Layer, parent: UUID?, space: SpaceContext?, time: Double)] = []
 
     func hasSoloedDescendant(_ layer: Layer) -> Bool {
         layer.children.contains { $0.isSoloed || hasSoloedDescendant($0) }
@@ -242,16 +250,27 @@ private func scene(of project: Project, at time: Double, tracks: ActionTracks, b
     }
 
     /// `space` is the 3D space of the frame whose children `layers` are,
-    /// if it is in 3D: each is placed in it as it is resolved.
-    func walk(_ layers: [Layer], parent: UUID?, soloedAbove: Bool, space: SpaceContext?) {
+    /// if it is in 3D: each is placed in it as it is resolved. `clock` is
+    /// the moment they are read at and `blur` their motion blur: the
+    /// scene's, or a posterised group's own, which its children step from.
+    func walk(_ layers: [Layer], parent: UUID?, soloedAbove: Bool, space: SpaceContext?,
+              clock: Double, blur: MotionContext?) {
         // The mask behind the layers so far in this list: each masks the
         // ones in front of it up to the next, as in Figma. A hidden mask
         // still ends the one before; it masks nothing (see below).
         var mask: UUID?
         for layer in layers {
+            // A posterised layer, and all inside it, is read at the start
+            // of the step the clock is in: it holds each pose until the next.
+            var time = clock
+            var blur = blur
+            if let p = layer.posterizeTime {
+                time = p.stepped(clock)
+                blur = blur?.posterized(p)
+            }
             if layer.isMask {
                 mask = layer.id
-                if layer.isVisible { maskPlaces.append((layer, parent, space)) }
+                if layer.isVisible { maskPlaces.append((layer, parent, space, time)) }
             }
             guard layer.isVisible, !maskSources.contains(layer.id) else { continue }
             let soloed = soloedAbove || layer.isSoloed
@@ -326,7 +345,8 @@ private func scene(of project: Project, at time: Double, tracks: ActionTracks, b
                 let made = TemplateCards.make(layer, setup.tuned(tuned), phase: loop, size: resolved.size, pictures: pictures,
                                               videos: clips)
                 let first = out.count
-                walk(made.cards, parent: layer.id, soloedAbove: soloed, space: SpaceContext(made.space, size: resolved.size))
+                walk(made.cards, parent: layer.id, soloedAbove: soloed, space: SpaceContext(made.space, size: resolved.size),
+                     clock: time, blur: blur)
                 // Videos in its cards play round with the scene.
                 if !clips.isEmpty {
                     for i in first..<out.count {
@@ -338,11 +358,11 @@ private func scene(of project: Project, at time: Double, tracks: ActionTracks, b
                 }
             } else if layer.isGroup {
                 walk(layer.children, parent: layer.id, soloedAbove: soloed,
-                     space: camera.map { SpaceContext($0, size: resolved.size) })
+                     space: camera.map { SpaceContext($0, size: resolved.size) }, clock: time, blur: blur)
             }
         }
     }
-    walk(project.layers, parent: nil, soloedAbove: false, space: nil)
+    walk(project.layers, parent: nil, soloedAbove: false, space: nil, clock: time, blur: blur)
 
     if !maskSources.isEmpty {
         // Each mask as it stands now, placed as the scene's own layers
@@ -352,10 +372,10 @@ private func scene(of project: Project, at time: Double, tracks: ActionTracks, b
         for place in maskPlaces {
             // A damaged file may repeat an id; the first place counts.
             guard projections[place.layer.id] == nil else { continue }
-            let state = tracks.state(of: place.layer, at: time)
+            let state = tracks.state(of: place.layer, at: place.time)
             guard state.isShown,
                   var source = resolve(place.layer, state: state, parent: place.parent, pictures: pictures,
-                                       animation: tracks.textAnimation(of: place.layer, at: time), time: time) else { continue }
+                                       animation: tracks.textAnimation(of: place.layer, at: place.time), time: place.time) else { continue }
             if let space = place.space {
                 space.place(&source, z: source.warp.z)
             } else if source.warp.bend != .zero || source.warp.z != 0 {
@@ -499,7 +519,7 @@ private func resolve(_ layer: Layer, state: LayerState, parent: UUID?, pictures:
         case .innerShadow(let s):
             if layer.look != nil { shown(drivenInner ? s : state.innerShadow.shadow).map { innerShadows.append($0) } }
             drivenInner = true
-        case .layerBlur, .backgroundBlur, .glass, .hatching:
+        case .layerBlur, .backgroundBlur, .glass, .hatching, .posterizeTime:
             break
         }
     }
