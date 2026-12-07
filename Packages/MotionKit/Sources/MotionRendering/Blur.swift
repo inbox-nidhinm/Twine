@@ -1,6 +1,7 @@
 import Foundation
 import QuartzCore
 import CoreImage
+import MotionModel
 
 /// Gaussian blur for layers and for what is behind them.
 ///
@@ -59,4 +60,39 @@ enum Compositing {
     static func add() -> Any? { plus }
 
     nonisolated(unsafe) private static let plus: Any? = PrivateFilter.make("plusL")
+}
+
+/// A Colour Roll's colour on a letter: Core Animation's private
+/// `colorMatrix` filter, mixing every colour towards the roll's by its
+/// strength and leaving coverage alone. Laying a solid over the glyphs
+/// instead counted each soft edge twice, so a pale letter had a dark rim.
+enum TextTint {
+    /// Core Animation's `CAColorMatrix`: four rows of five, each a colour
+    /// (or alpha) as red, green, blue and alpha times the row, plus the last.
+    private struct ColorMatrix {
+        var m: (Float, Float, Float, Float, Float, Float, Float, Float, Float, Float,
+                Float, Float, Float, Float, Float, Float, Float, Float, Float, Float)
+    }
+
+    static func filter(_ tint: RGBA) -> Any {
+        let k = Float(min(max(tint.a, 0), 1)), keep = 1 - k
+        let r = Float(tint.r) * k, g = Float(tint.g) * k, b = Float(tint.b) * k
+        // Colours are premultiplied, so the roll's colour comes in by alpha.
+        var matrix = ColorMatrix(m: (keep, 0, 0, r, 0,
+                                     0, keep, 0, g, 0,
+                                     0, 0, keep, b, 0,
+                                     0, 0, 0, 1, 0))
+        if let made = PrivateFilter.make("colorMatrix") {
+            made.setValue(NSValue(bytes: &matrix, objCType: "{CAColorMatrix=ffffffffffffffffffff}"), forKey: "inputColorMatrix")
+            return made
+        }
+        // Core Image's works on colours with coverage taken out.
+        return CIFilter(name: "CIColorMatrix", parameters: [
+            "inputRVector": CIVector(x: CGFloat(keep), y: 0, z: 0, w: 0),
+            "inputGVector": CIVector(x: 0, y: CGFloat(keep), z: 0, w: 0),
+            "inputBVector": CIVector(x: 0, y: 0, z: CGFloat(keep), w: 0),
+            "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1),
+            "inputBiasVector": CIVector(x: CGFloat(r), y: CGFloat(g), z: CGFloat(b), w: 0),
+        ]) as Any
+    }
 }

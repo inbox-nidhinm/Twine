@@ -47,6 +47,9 @@ public enum PresetEffect: Sendable, Equatable {
     /// Bend, in degrees each way, from `from` (nil carries on) to `to` (nil
     /// is its own).
     case bend(from: Vec2?, to: Vec2?)
+    /// The fill (a text's colour) from `from` (nil carries on) to `to`
+    /// (nil is its own).
+    case color(from: RGBA?, to: RGBA?)
 
     public var channel: Channel {
         switch self {
@@ -61,6 +64,7 @@ public enum PresetEffect: Sendable, Equatable {
         case .curl: .curl
         case .depth: .depth
         case .bend: .bend
+        case .color: .fill
         }
     }
 
@@ -73,6 +77,7 @@ public enum PresetEffect: Sendable, Equatable {
         case .blur(let from, _): from != nil
         case .reveal(let from, _): from != nil
         case .bend(let from, _): from != nil
+        case .color(let from, _): from != nil
         case .curl(_, let from, _): from > 0
         case .move(_, let entering), .rotate(_, let entering), .tilt(_, let entering), .turnPage(_, _, let entering),
              .turn(_, let entering), .depth(_, let entering): entering
@@ -129,6 +134,7 @@ public enum PresetRecipe {
         case .shake: PresetAction(preset: kind, distance: 12)
         case .wiggle: PresetAction(preset: kind, angle: 8)
         case .fadeIn, .fadeOut, .fadeSoundIn, .fadeSoundOut, .typewriterIn, .typewriterOut: PresetAction(preset: kind)
+        case .colorRollIn, .colorRollOut: PresetAction(preset: kind, color: rollColor)
         case .flipIn: PresetAction(preset: kind, direction: .top, angle: 90, fades: false)
         case .flipOut: PresetAction(preset: kind, direction: .bottom, angle: 90, fades: false)
         case .swingIn, .swingOut: PresetAction(preset: kind, direction: .top, fades: true)
@@ -141,6 +147,10 @@ public enum PresetRecipe {
         case .float: PresetAction(preset: kind, distance: 60, angle: 8)
         }
     }
+
+    /// The pale grey a Colour Roll's letters arrive in, as in the design it
+    /// was drawn from.
+    public static let rollColor = RGBA(0xA3 / 255.0, 0xA3 / 255.0, 0xA3 / 255.0, 1)
 
     /// Its own length, in seconds, which a new bar takes.
     public static func length(_ kind: PresetKind) -> Double {
@@ -179,6 +189,20 @@ public enum PresetRecipe {
     /// so the turns are spread over the whole bar (`TextAnimation`).
     public static func isInstant(_ kind: PresetKind) -> Bool {
         seconds(kind).parts.allSatisfy { $0.duration <= 0 }
+    }
+
+    /// For a Colour Roll, how many letters' turns each letter's roll lasts
+    /// (after it comes on, or before it goes). Its turns are spread evenly
+    /// so the last letter's roll ends with the bar, so the bar's length sets
+    /// the pace, as a Typewriter's does.
+    public static func rollTurns(_ kind: PresetKind) -> Double? {
+        kind == .colorRollIn || kind == .colorRollOut ? 2 : nil
+    }
+
+    /// Whether its letters take their turns evenly across the whole bar,
+    /// whatever the delay, which the inspector then leaves out.
+    public static func spreadsOverBar(_ kind: PresetKind) -> Bool {
+        isInstant(kind) || rollTurns(kind) != nil
     }
 
     /// The parts, as fractions of the bar.
@@ -260,6 +284,15 @@ public enum PresetRecipe {
             return (1, [part(.opacity(from: 0, to: nil), for: 0, easing: .default)])
         case .typewriterOut:
             return (1, [part(.opacity(from: nil, to: 0), for: 0, easing: .default)])
+        // On at once, as a Typewriter's letters, in its own colour, which
+        // then rolls into the text's.
+        case .colorRollIn:
+            return (1, [part(.opacity(from: 0, to: nil), for: 0, easing: .default),
+                        part(.color(from: s.color ?? own.color ?? rollColor, to: nil), for: 1)])
+        // Rolls into the colour, then off at once.
+        case .colorRollOut:
+            return (1, [part(.color(from: nil, to: s.color ?? own.color ?? rollColor), for: 1),
+                        part(.opacity(from: nil, to: 0), at: 1, for: 0, easing: .default)])
         case .fadeOut:
             return (0.4, [part(.opacity(from: nil, to: 0), for: 0.4)])
         case .slideIn:

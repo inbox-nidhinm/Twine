@@ -121,6 +121,8 @@ extension PresetKind {
         case .flyOut: .flyIn
         case .isoLiftIn: .isoLiftOut
         case .isoLiftOut: .isoLiftIn
+        case .colorRollIn: .colorRollOut
+        case .colorRollOut: .colorRollIn
         case .pulse, .bounce, .shake, .wiggle, .spin3D, .float: nil
         }
     }
@@ -128,7 +130,7 @@ extension PresetKind {
 
 /// A setting a preset shows in the inspector.
 public enum PresetControl: Sendable, Hashable {
-    case direction, distance, scale, angle, blur, fades, corner
+    case direction, distance, scale, angle, blur, fades, corner, color
 }
 
 public enum Presets {
@@ -166,6 +168,7 @@ public enum Presets {
         Preset(.shake, "Shake", .emphasis),
         Preset(.wiggle, "Wiggle", .emphasis),
         Preset(.typewriterIn, "Typewriter", .text, text: PresetAction(preset: .typewriterIn, unit: .letters), length: 1),
+        Preset(.colorRollIn, "Colour Roll", .text, text: PresetAction(preset: .colorRollIn, unit: .letters), length: 1.2),
         Preset(.slideIn, "Letters Rise", .text,
                text: PresetAction(preset: .slideIn, direction: .bottom, unit: .letters, delay: 0.03), length: 0.8),
         Preset(.scalePop, "Letters Pop", .text, text: PresetAction(preset: .scalePop, unit: .letters, delay: 0.03), length: 0.8),
@@ -221,6 +224,7 @@ public enum Presets {
         case .bounce, .shake: [.distance]
         case .wiggle: [.angle]
         case .fadeIn, .fadeOut, .fadeSoundIn, .fadeSoundOut, .typewriterIn, .typewriterOut: []
+        case .colorRollIn, .colorRollOut: [.color]
         case .flipIn, .flipOut: [.direction, .angle, .fades]
         case .swingIn, .swingOut: [.direction, .fades]
         case .foldIn, .foldOut: [.direction, .angle, .fades]
@@ -405,6 +409,9 @@ public enum Presets {
                     : .depth(DepthAction(mode: .by, end: by))
             case .bend(let from, let to):
                 spec = .bend(BendAction(mode: .to, initial: from, end: to ?? state.bend))
+            case .color(let from, let to):
+                let own = state.fill ?? .solid(from ?? to ?? PresetRecipe.rollColor)
+                spec = .color(ColorAction(initial: from.map(Paint.solid), end: to.map(Paint.solid) ?? own))
             case .reveal, .curl:
                 // Never reached: `splits` turns away any preset that clips or curls.
                 spec = .opacity(OpacityAction(end: ownOpacity))

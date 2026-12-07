@@ -663,6 +663,16 @@ final class LottieWriter {
         var opacity: Double
         /// A clip of its own, as a letter, word or line's Mask preset draws.
         var clip: (reveal: Reveal, size: Size2, toUnit: Affine)?
+        /// A Colour Roll's colour over it, its strength in its alpha.
+        var tint: RGBA? = nil
+
+        /// `color` with the tint laid over it, as the canvas draws it.
+        func tinted(_ color: RGBA) -> RGBA {
+            guard let tint else { return color }
+            let k = tint.a
+            return RGBA(color.r + (tint.r - color.r) * k, color.g + (tint.g - color.g) * k,
+                        color.b + (tint.b - color.b) * k, color.a)
+        }
     }
 
     /// The parts a text is drawn as at one frame: each letter, word or line
@@ -678,7 +688,8 @@ final class LottieWriter {
                 let shift = Self.revealShift(unit.reveal, size: Size2(unit.box.width, unit.box.height))
                 let placed = LottieGeometry.flat(unit.transform, over: Size2(unit.box.width, unit.box.height)) ?? .scale(.zero)
                 return Piece(key: key, transform: toUnit.then(shift).then(placed), opacity: unit.opacity,
-                             clip: unit.reveal == .none ? nil : (unit.reveal, Size2(unit.box.width, unit.box.height), toUnit.then(shift)))
+                             clip: unit.reveal == .none ? nil : (unit.reveal, Size2(unit.box.width, unit.box.height), toUnit.then(shift)),
+                             tint: unit.tint)
             }
         }
         var out: [Piece] = []
@@ -759,11 +770,11 @@ final class LottieWriter {
                       let piece = byFrame[f][key] else { return nil }
                 return (layer, t, piece, world)
             }
-            func frame(_ f: Int, paints: (ResolvedText) -> [Double]?) -> Frame? {
+            func frame(_ f: Int, paints: (ResolvedText, Piece) -> [Double]?) -> Frame? {
                 guard let (layer, t, piece, world) = at(f) else { return nil }
                 let shift = Self.revealShift(layer.reveal, size: layer.size)
                 var frame = Frame(transform: piece.transform.then(shift).then(world), opacity: layer.opacity * piece.opacity,
-                                  paths: [path], paints: paints(t).map { [$0] } ?? [])
+                                  paths: [path], paints: paints(t, piece).map { [$0] } ?? [])
                 if clipped.contains(key) {
                     frame.masks.append(piece.clip.map { Self.revealClip($0.reveal, size: $0.size, from: $0.toUnit) }
                         ?? Self.revealClip(.none, size: layer.size, from: .identity))
@@ -772,7 +783,10 @@ final class LottieWriter {
                 return frame
             }
             let fill = Plan(name: name, kind: .shape([Group(ops: [.solidFill], fillRule: .nonZero)]), masks: clips) { f in
-                frame(f) { t in t.showsFill ? [t.color.r, t.color.g, t.color.b, t.color.a * 100] : [0, 0, 0, 0] }
+                frame(f) { t, piece in
+                    let c = piece.tinted(t.color)
+                    return t.showsFill ? [c.r, c.g, c.b, c.a * 100] : [0, 0, 0, 0]
+                }
             }
             guard let stroke = first.stroke else {
                 out.append(fill)
@@ -781,9 +795,10 @@ final class LottieWriter {
             let op = PaintOp.stroke(cap: .butt, join: stroke.join, dashes: 0)
             let scale = stroke.alignment == .center ? 1.0 : 2.0
             let strokePlan = Plan(name: "\(name) stroke", kind: .shape([Group(ops: [op], fillRule: .nonZero)]), masks: clips) { f in
-                frame(f) { t in
+                frame(f) { t, piece in
                     let s = t.stroke ?? stroke
-                    return [s.color.r, s.color.g, s.color.b, (t.stroke == nil ? 0 : s.color.a) * 100, s.width * scale, 0]
+                    let c = piece.tinted(s.color)
+                    return [c.r, c.g, c.b, (t.stroke == nil ? 0 : c.a) * 100, s.width * scale, 0]
                 }
             }
             switch stroke.alignment {
@@ -791,7 +806,7 @@ final class LottieWriter {
                 out += [fill, strokePlan]
             case .inside, .outside:
                 let matte = Plan(name: "\(name) outline", kind: .shape([Group(ops: [.solidFill], fillRule: .nonZero)])) { f in
-                    var made = frame(f) { _ in [1, 1, 1, 100] }
+                    var made = frame(f) { _, _ in [1, 1, 1, 100] }
                     made?.masks = []
                     return made
                 }

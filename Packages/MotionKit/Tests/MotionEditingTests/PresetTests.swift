@@ -475,6 +475,75 @@ private func edgeOn(_ state: LayerState) -> Bool {
                 == [0, 0, 1, 1, 1])
     }
 
+    @Test func aColourRollTypesLettersOnInItsColourAndRollsThemIntoTheTexts() throws {
+        var content = TextContent(text: "abcde")
+        content.color = RGBA(0.1, 0.1, 0.1, 1)
+        let text = Layer(name: "T", content: .text(content), size: Size2(100, 40), position: .zero)
+        let preset = try #require(Presets.library.first { $0.name == "Colour Roll" })
+        var action = Presets.action(preset, for: text, at: 1, frameRate: .fps60)
+        guard case .preset(var set) = action.spec else { Issue.record("not a preset"); return }
+        #expect(action.name == "Colour Roll" && set.preset == .colorRollIn && near(action.duration, 1.2))
+        #expect(PresetRecipe.usesEasing(.colorRollIn) && PresetRecipe.spreadsOverBar(.colorRollIn))
+        #expect(Presets.controls(for: .colorRollIn) == [.color] && Presets.suits(preset, [text], in: Project()))
+        action.easing = .preset(.none, intensity: 0)
+        // Five letters, a sixth of the bar apart, each settling over the
+        // next two turns, so the last settles as the bar ends.
+        func letters(_ action: Action, at time: Double) -> [LayerState] {
+            ActionTracks([action]).textAnimation(of: text.id, at: 1)?.states(count: 5, at: time) ?? []
+        }
+        func strengths(at time: Double) -> [Double] {
+            letters(action, at: time).map { state in
+                guard state.opacity > 0 else { return -1 }
+                if case .solid(let c)? = state.fill { return (c.a * 100).rounded() / 100 }
+                return 0
+            }
+        }
+        #expect(strengths(at: 0.5) == [-1, -1, -1, -1, -1])
+        #expect(strengths(at: 1) == [1, -1, -1, -1, -1])
+        #expect(strengths(at: 1.1) == [0.75, -1, -1, -1, -1])
+        #expect(strengths(at: 1.3) == [0.25, 0.75, -1, -1, -1])
+        #expect(strengths(at: 1.5) == [0, 0.25, 0.75, -1, -1])
+        #expect(strengths(at: 1.9) == [0, 0, 0, 0.25, 0.75])
+        // Settled, every letter is at rest, so the text draws whole again.
+        #expect(letters(action, at: 2.2).allSatisfy { $0 == TextAnimation.rest })
+        // The colour over a letter is the preset's, whatever its strength.
+        if case .solid(let c)? = letters(action, at: 1.2)[0].fill {
+            #expect(near(c.r, PresetRecipe.rollColor.r) && near(c.b, PresetRecipe.rollColor.b))
+        } else {
+            Issue.record("no colour")
+        }
+        // Out rolls each into the colour, then takes it away two turns
+        // after it began, the last as the bar ends.
+        var out = action
+        set.preset = .colorRollOut
+        out.spec = .preset(set)
+        #expect(Presets.name(of: .colorRollOut) == "Colour Roll Out" && PresetKind.colorRollIn.reversed == .colorRollOut)
+        func outStrengths(at time: Double) -> [Double] {
+            letters(out, at: time).map { state in
+                guard state.opacity > 0 else { return -1 }
+                if case .solid(let c)? = state.fill { return (c.a * 100).rounded() / 100 }
+                return 0
+            }
+        }
+        #expect(outStrengths(at: 0.5) == [0, 0, 0, 0, 0])
+        #expect(outStrengths(at: 1.1) == [0.25, 0, 0, 0, 0])
+        #expect(outStrengths(at: 1.5) == [-1, 0.75, 0.25, 0, 0])
+        #expect(outStrengths(at: 2.3) == [-1, -1, -1, -1, -1])
+        set.preset = .colorRollIn
+        // A colour set by hand is the one the letters come on in.
+        set.color = RGBA(1, 0, 0, 1)
+        action.spec = .preset(set)
+        if case .solid(let c)? = letters(action, at: 1).first?.fill { #expect(c == RGBA(1, 0, 0, 1)) } else { Issue.record("no colour") }
+        // On the whole text it rolls the text's own colour, and splits into a Colour.
+        set.unit = nil
+        action.spec = .preset(set)
+        let whole = ActionTracks([action]).state(of: text, at: 1)
+        #expect(whole.fill == .solid(RGBA(1, 0, 0, 1)))
+        #expect(ActionTracks([action]).state(of: text, at: 2.3).fill == .solid(content.color))
+        let parts = Presets.split(action, of: text, from: LayerState(design: text), frameRate: .fps60) ?? []
+        #expect(parts.contains { if case .color(let c) = $0.spec { c.end == .solid(content.color) } else { false } })
+    }
+
     @Test func swappingAPresetKeepsItsPlace() throws {
         let layer = square()
         var fade = bar(Presets.preset(.fadeIn), on: layer, at: 2)

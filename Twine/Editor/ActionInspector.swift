@@ -191,9 +191,9 @@ private struct PresetFields: View {
                 }, height: Theme.control)
             }
             .help("Which go first. Random shuffles them, the same way every time.")
-            // A Typewriter spreads its letters over the whole bar, so its
-            // length sets the pace.
-            if !PresetRecipe.isInstant(kind) {
+            // A Typewriter or a Colour Roll spreads its letters over the
+            // whole bar, so its length sets the pace.
+            if !PresetRecipe.spreadsOverBar(kind) {
                 LabeledRow(label: "Delay") {
                     UnitField(value: (settings.delay ?? settings.unit?.delay ?? 0) * 1000, decimals: 0, suffix: "ms",
                               step: 1, accepts: { $0 >= 0 }) { v in edit("Delay") { $0.delay = v / 1000 } }
@@ -314,7 +314,29 @@ private struct PresetFields: View {
                            title: Self.title, icon: Self.icon) { c in edit("Corner") { $0.corner = c } }
             }
             .help(kind.entering == false ? "The corner the page lifts from." : "The corner the page comes down from.")
+        case .color:
+            // Its name above, as Direction's is: the well, hex and opacity
+            // need the width.
+            VStack(alignment: .leading, spacing: Theme.space6) {
+                Text(kind.entering == false ? "To" : "From")
+                    .font(ThemeFont.label)
+                    .foregroundStyle(Theme.textSecondary)
+                ColorRow(color: settings.color ?? own.color ?? PresetRecipe.rollColor, title: kind.entering == false ? "To" : "From",
+                         edit: EditCallbacks(
+                            commit: { c in edit("Colour") { $0.color = c } },
+                            live: { c in controller.updateActions { a in Self.setColor(c, of: &a, kind: kind) } },
+                            begin: { controller.begin("Colour") },
+                            end: { controller.end() }))
+            }
+            .help(kind.entering == false ? "The colour each letter rolls into before it goes."
+                  : "The colour each letter comes on in, before it rolls into the text's own.")
         }
+    }
+
+    private static func setColor(_ color: RGBA, of a: inout Action, kind: PresetKind) {
+        guard case .preset(var p) = a.spec, p.preset == kind else { return }
+        p.color = color
+        a.spec = .preset(p)
     }
 
     private static func title(_ corner: PresetCorner) -> String {

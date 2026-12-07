@@ -10,6 +10,12 @@ struct TextPreset: Sendable {
     let action: Action
     let settings: PresetAction
     let tracks: ActionTracks
+    /// The stand-in it plays on. For a preset that colours letters (Colour
+    /// Roll) it is filled with the preset's colour at no strength, so a
+    /// letter's fill is that colour at the strength it lies over the
+    /// letter's own, and its fill is nil again once it has settled.
+    let stand: Layer
+    private let settled: Paint?
 
     init(_ action: Action, _ settings: PresetAction) {
         self.action = action
@@ -21,6 +27,23 @@ struct TextPreset: Sendable {
         played.start = 0
         played.spec = .preset(own)
         tracks = ActionTracks([played])
+        var stand = TextAnimation.stand
+        settled = PresetRecipe.parts(own).lazy.compactMap { part -> Paint? in
+            guard case .color(let from, let to) = part.effect, let c = from ?? to else { return nil }
+            return .solid(RGBA(c.r, c.g, c.b, 0))
+        }.first
+        if let settled, case .shape(var shape) = stand.content {
+            shape.fills = [Fill(id: TextAnimation.stand.id, paint: settled)]
+            stand.content = .shape(shape)
+        }
+        self.stand = stand
+    }
+
+    /// A letter's state at `time` into the bar.
+    func state(at time: Double) -> LayerState {
+        var state = tracks.state(of: stand, at: time)
+        if state.fill == settled { state.fill = nil }
+        return state
     }
 }
 
@@ -32,7 +55,8 @@ struct TextPreset: Sendable {
 /// for the text is shortened so every letter still takes a quarter of the
 /// bar. A preset that happens at once (Typewriter) has no share to play in,
 /// so its letters take their turns evenly from the bar's start to its end,
-/// whatever the delay.
+/// whatever the delay. One whose letters come on and then settle (Colour
+/// Roll) spreads them evenly too, leaving each a few turns to settle.
 public struct TextAnimation: Sendable {
     public let unit: TextUnit
     let preset: TextPreset
@@ -71,6 +95,11 @@ public struct TextAnimation: Sendable {
         if PresetRecipe.isInstant(preset.settings.preset) {
             delay = last > 0 ? action.duration / last : 0
             each = 0
+        } else if let turns = PresetRecipe.rollTurns(preset.settings.preset) {
+            // Each comes on in its turn and rolls over the next few, or
+            // rolls over a few before it goes, the last ending with the bar.
+            delay = action.duration / (last + turns)
+            each = turns * delay
         } else if last > 0, each < action.duration * 0.25 {
             each = action.duration * 0.25
             delay = (action.duration - each) / last
@@ -80,7 +109,7 @@ public struct TextAnimation: Sendable {
         return ranks.map { rank in
             let local = time - action.start - rank * delay
             let t = each > 0 ? local * stretch : (local >= 0 ? action.duration : -1)
-            var state = preset.tracks.state(of: Self.stand, at: t)
+            var state = preset.state(at: t)
             if revives, state.opacity <= 0.01 { state.opacity = 1 }
             return state
         }

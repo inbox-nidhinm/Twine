@@ -441,6 +441,9 @@ public struct ResolvedTextUnit: Sendable, Equatable {
     public var blur: Double
     /// A clip of its own box, or `.none`.
     public var reveal: Reveal
+    /// A colour laid over its glyphs, its strength in its alpha, as a
+    /// Colour Roll has it; nil for none.
+    public var tint: RGBA?
     /// Motion blur, as a layer's (`ResolvedLayer.motion`).
     public var motion: MotionSpread = .none
 

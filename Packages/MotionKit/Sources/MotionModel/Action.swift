@@ -844,12 +844,16 @@ public struct PresetAction: Codable, Sendable, Equatable {
     public var delay: Double?
     /// The corner a page curl lifts from.
     public var corner: PresetCorner?
+    /// The colour each letter arrives in before it rolls into the text's
+    /// own (Colour Roll).
+    public var color: RGBA?
 
     public init(preset: PresetKind, direction: PresetDirection? = nil, distance: Double? = nil, scale: Double? = nil,
                 angle: Double? = nil, blur: Double? = nil, fades: Bool? = nil, unit: TextUnit? = nil,
-                order: TextOrder? = nil, delay: Double? = nil, corner: PresetCorner? = nil) {
+                order: TextOrder? = nil, delay: Double? = nil, corner: PresetCorner? = nil, color: RGBA? = nil) {
         self.preset = preset
         self.corner = corner
+        self.color = color
         self.direction = direction
         self.distance = distance
         self.scale = scale
@@ -882,6 +886,11 @@ public enum PresetKind: String, Codable, Sendable, CaseIterable {
     /// Each letter (or word, or line) appears at once, in turn, spread
     /// evenly across the bar; Out takes them away the same way.
     case typewriterIn = "typewriter-in", typewriterOut = "typewriter-out"
+    /// Each letter (or word, or line) appears at once, in turn, in a colour
+    /// of its own, and rolls into the text's own colour over the next two
+    /// letters' turns, so a wave of colour follows the typing. Out rolls
+    /// each into the colour and takes it away two turns later.
+    case colorRollIn = "color-roll-in", colorRollOut = "color-roll-out"
     /// Turns on one edge like a page on its spine, as the onboarding's
     /// pages do: In comes down from edge-on, Out lifts away to it.
     case pageTurnIn = "page-turn-in", pageTurnOut = "page-turn-out"
@@ -908,11 +917,11 @@ extension PresetKind {
         switch self {
         case .fadeIn, .slideIn, .scalePop, .rotateIn, .blurIn, .dropIn, .fadeSoundIn, .shrinkIn, .twistIn, .moveScaleIn,
              .maskRevealIn, .maskCenterIn, .maskResizeIn, .maskSlideIn, .maskShrinkIn, .blurSlideIn, .blurScaleIn,
-             .typewriterIn, .pageTurnIn, .pageCurlIn,
+             .typewriterIn, .colorRollIn, .pageTurnIn, .pageCurlIn,
              .flipIn, .swingIn, .foldIn, .tumbleIn, .flyIn, .isoLiftIn: true
         case .fadeOut, .slideOut, .scaleOut, .rotateOut, .blurOut, .dropOut, .fadeSoundOut, .shrinkOut, .twistOut, .moveScaleOut,
              .maskRevealOut, .maskCenterOut, .maskResizeOut, .maskSlideOut, .maskShrinkOut, .blurSlideOut, .blurScaleOut,
-             .typewriterOut, .pageTurnOut, .pageCurlOut,
+             .typewriterOut, .colorRollOut, .pageTurnOut, .pageCurlOut,
              .flipOut, .swingOut, .foldOut, .tumbleOut, .flyOut, .isoLiftOut: false
         case .pulse, .bounce, .shake, .wiggle, .spin3D, .float: nil
         }

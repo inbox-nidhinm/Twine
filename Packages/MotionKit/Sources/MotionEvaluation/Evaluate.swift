@@ -572,9 +572,15 @@ private func units(of text: String, style: TextStyle, width: Double?, _ animatio
                                 size: Size2(span.box.width, span.box.height))
     }
     var units = zip(spans, states).map { span, state in
-        ResolvedTextUnit(range: span.range, box: span.box, transform: placed(span, state),
-                         opacity: state.isShown ? min(max(state.opacity, 0), 1) : 0,
-                         blur: max(state.layerBlur, 0), reveal: state.reveal)
+        var unit = ResolvedTextUnit(range: span.range, box: span.box, transform: placed(span, state),
+                                    opacity: state.isShown ? min(max(state.opacity, 0), 1) : 0,
+                                    blur: max(state.layerBlur, 0), reveal: state.reveal)
+        // An overshooting easing can carry the colour past either end.
+        if case .solid(let c)? = state.fill, c.a > 0.001 {
+            func clamp(_ v: Double) -> Double { min(max(v, 0), 1) }
+            unit.tint = RGBA(clamp(c.r), clamp(c.g), clamp(c.b), clamp(c.a))
+        }
+        return unit
     }
     // Each letter blurs by its own motion, across the bar's shutter.
     let action = animation.preset.action

@@ -144,7 +144,7 @@ struct PresetThumbnail: View {
                     for (i, letter) in letters.enumerated() {
                         var c = context
                         c.translateBy(x: PresetPreview.letterCentre(i) * k, y: PresetPreview.scene / 2 * k)
-                        Self.drawShape(letter, side: PresetPreview.letter, in: &c, scale: k)
+                        Self.drawShape(letter, side: PresetPreview.letter, in: &c, scale: k, tints: true)
                     }
                 } else {
                     var c = context
@@ -158,8 +158,10 @@ struct PresetThumbnail: View {
 
     /// A rounded square of `side` at the context's origin, as `state` has
     /// it: faded, blurred, turned, scaled, tilted (drawn as the narrowing a
-    /// turn in depth gives) and clipped by any reveal.
-    private static func drawShape(_ state: LayerState, side: Double, in context: inout GraphicsContext, scale k: Double) {
+    /// turn in depth gives) and clipped by any reveal. A letter `tints` with
+    /// a Colour Roll's colour over it.
+    private static func drawShape(_ state: LayerState, side: Double, in context: inout GraphicsContext, scale k: Double,
+                                  tints: Bool = false) {
         guard state.isShown, state.opacity > 0.001, !state.reveal.showsNothing,
               abs(state.scale.x) > 0.0001, abs(state.scale.y) > 0.0001 else { return }
         context.opacity = state.opacity
@@ -205,8 +207,11 @@ struct PresetThumbnail: View {
             context.translateBy(x: r.dx * w, y: r.dy * h)
             context.scaleBy(x: r.zoom, y: r.zoom)
         }
-        context.fill(RoundedRectangle(cornerRadius: w * PresetPreview.roundness).path(in: box),
-                     with: .color(Theme.previewShape))
+        let square = RoundedRectangle(cornerRadius: w * PresetPreview.roundness).path(in: box)
+        context.fill(square, with: .color(Theme.previewShape))
+        if tints, case .solid(let tint)? = state.fill, tint.a > 0 {
+            context.fill(square, with: .color(tint.opaque.opacity(min(tint.a, 1))))
+        }
     }
 
     /// `path` cut into short straight pieces and each point carried by

@@ -718,6 +718,65 @@ private enum BlendMaths {
         #expect(ink(rows: lines[2].box.minY + 3...lines[2].box.maxY) == 0)
     }
 
+    @Test func aColourRollDrawsEachLetterInItsColourOverTheTexts() throws {
+        let content = TextContent(text: "II", fontFamily: "SF Pro", fontWeight: 900, fontSize: 48, color: RGBA(0, 0, 0))
+        let size = TextLayout.size(of: content.text, style: TextStyle(content), width: nil)
+        var layer = Layer(name: "T", content: .text(content), size: size, position: Vec2(8, 8))
+        layer.transform.anchor = .zero
+        let settings = PresetAction(preset: .colorRollIn, unit: .letters, color: RGBA(1, 0, 0))
+        // Two letters, a third of the bar apart, each settling over two turns.
+        let action = Action(target: layer.id, start: 0, duration: 1.2, easing: .preset(.none, intensity: 0),
+                            spec: .preset(settings))
+        let project = Project(composition: transparentComposition(96), layers: [layer], actions: [action])
+        let letters = TextSpans.spans(.letters, of: content.text, style: TextStyle(content), width: nil)
+        let row = Int(8 + size.height / 2)
+        func stem(_ image: CGImage, _ i: Int) -> (r: Int, a: Int) {
+            let p = pixel(image, Int(8 + letters[i].box.center.x), row)
+            return (Int(p.r), Int(p.a))
+        }
+        // A quarter of the way through its roll, the first letter is three
+        // quarters red; the second has not come on.
+        let early = try render(project, pixels: 96, at: 0.2)
+        #expect(stem(early, 0).a > 240 && abs(stem(early, 0).r - 191) < 12)
+        #expect(stem(early, 1).a == 0)
+        // Later the first has nearly settled and the second is still red.
+        let later = try render(project, pixels: 96, at: 0.6)
+        #expect(abs(stem(later, 0).r - 64) < 12 && abs(stem(later, 1).r - 191) < 12)
+        // Settled, both are the text's own black.
+        let settled = try render(project, pixels: 96, at: 1.2)
+        #expect(stem(settled, 0).a > 240 && stem(settled, 0).r < 8 && stem(settled, 1).r < 8)
+    }
+
+    @Test func aLetterInItsRollColourHasTheEdgesOfOneSetInIt() throws {
+        func layer(_ color: RGBA) -> Layer {
+            let content = TextContent(text: "I", fontFamily: "SF Pro", fontWeight: 400, fontSize: 48, color: color)
+            var l = Layer(name: "T", content: .text(content), size: TextLayout.size(of: "I", style: TextStyle(content), width: nil),
+                          position: Vec2(20.3, 8))
+            l.transform.anchor = .zero
+            return l
+        }
+        // A black letter at the start of its roll into red, all red, against
+        // a red one rolling the same way, drawn the same way: soft edges
+        // alike, with no dark rim.
+        func rolling(_ l: Layer) throws -> CGImage {
+            let roll = Action(target: l.id, start: 0, duration: 1, easing: .preset(.none, intensity: 0),
+                              spec: .preset(PresetAction(preset: .colorRollIn, unit: .letters, color: RGBA(1, 0, 0))))
+            return try render(Project(composition: transparentComposition(), layers: [l], actions: [roll]), at: 0)
+        }
+        let black = layer(RGBA(0, 0, 0))
+        let rolled = try rolling(black)
+        let red = try rolling(layer(RGBA(1, 0, 0)))
+        let row = 8 + Int(black.size.height / 2)
+        var edges = 0
+        for x in 0..<64 {
+            let a = pixel(rolled, x, row), b = pixel(red, x, row)
+            #expect(abs(Int(a.r) - Int(b.r)) < 10 && abs(Int(a.a) - Int(b.a)) < 10 && a.g < 10, "x \(x): \(a) against \(b)")
+            if b.a > 20 && b.a < 230 { edges += 1 }
+        }
+        // The row crosses soft edges, or it proves nothing.
+        #expect(edges >= 2)
+    }
+
     @Test func aTextStrokeOutlinesTheLetters() throws {
         var content = TextContent(text: "I", fontFamily: "SF Pro", fontWeight: 900, fontSize: 48, color: RGBA(1, 0, 0))
         let size = TextLayout.size(of: content.text, style: TextStyle(content), width: nil)

@@ -1441,6 +1441,8 @@ private final class TextUnitLayer {
     private let clip = CALayer()
     private let content = CALayer()
     private let picture = CALayer()
+    /// The Colour Roll colour the picture is mixed towards, at its strength.
+    private var tint: RGBA?
     private var blur = 0.0
 
     init(scale: CGFloat) {
@@ -1478,6 +1480,15 @@ private final class TextUnitLayer {
         picture.frame = CGRect(x: image.origin.x - unit.box.minX, y: image.origin.y - unit.box.minY,
                                width: image.box.width, height: image.box.height)
         picture.transform = flips ? CATransform3DMakeScale(1, -1, 1) : CATransform3DIdentity
+        updateTint(unit.tint)
+    }
+
+    /// Mixes the picture's colours towards a Colour Roll's by its strength,
+    /// keeping their coverage, so soft edges stay as soft as the text's own.
+    private func updateTint(_ color: RGBA?) {
+        guard color != tint else { return }
+        tint = color
+        picture.filters = color.map { [TextTint.filter($0)] }
     }
 }
 

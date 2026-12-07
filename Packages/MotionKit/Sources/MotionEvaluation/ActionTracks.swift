@@ -591,7 +591,7 @@ public struct ActionTracks: Sendable {
             case .visibility: state.isShown = MotionEvaluation.walk(1, Self.visibilitySteps(list), at: time) > 0.5
             case .zIndex: state.zIndex = Int(MotionEvaluation.walk(0, list.compactMap(Self.zIndexStep), at: time).rounded())
             // Only what the layer has: a Colour on a layer with no fill does nothing.
-            case .fill: if let fill = state.fill { state.fill = walk(fill, list.compactMap(Self.fillStep), at: time) }
+            case .fill: if let fill = state.fill { state.fill = walk(fill, steps(list, Self.fillStep, Self.fillPart), at: time) }
             case .stroke: if let stroke = state.stroke { state.stroke = walk(stroke, list.compactMap(Self.strokeStep), at: time) }
             case .trim: if let trim = state.trim { state.trim = walk(trim, list.compactMap(Self.trimStep), at: time) }
             case .cornerRadius:
@@ -787,6 +787,11 @@ public struct ActionTracks: Sendable {
         return PartRun(holds: from > 0) { _, _, _ in
             (PageCurl(progress: from, corner: corner), PageCurl(progress: to, corner: corner))
         }
+    }
+
+    private static func fillPart(_ e: PresetEffect) -> PartRun<Paint>? {
+        guard case .color(let from, let to) = e else { return nil }
+        return PartRun(holds: from != nil) { inherited, own, _ in (from.map(Paint.solid) ?? inherited, to.map(Paint.solid) ?? own) }
     }
 
     private static func volumePart(_ e: PresetEffect) -> PartRun<Double>? {
