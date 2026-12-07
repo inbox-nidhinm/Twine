@@ -133,6 +133,42 @@ import MotionModel
         #expect(near(plain.first?.tx, 295) && near(plain.last?.tx, 305))
     }
 
+    /// An eased move that turns too, at 6 fps: across a whole step the
+    /// motion speeds up, too uneven for steady copies, so they run evenly
+    /// from the first place to the last, and an export draws the real moments.
+    @Test func anEasedTurningMoveStillBlurs() throws {
+        let layer = square(effects: [posterize(6)])
+        let natural = Easing.preset(.natural, intensity: Easing.standardIntensity)
+        var move = Action(target: layer.id, start: 0.4, duration: 1.8, easing: natural,
+                          spec: .move(MoveAction(mode: .to, initial: .zero, end: Vec2(1000, 0))))
+        var turn = Action(target: layer.id, start: 0.4, duration: 1.8, easing: natural, spec: .rotate(RotateAction(mode: .by, end: 180)))
+        move.motionBlur = 1
+        turn.motionBlur = 1
+        let p = project([layer], [move, turn])
+        let t = 72.0 / 60
+        let resolved = try #require(evaluate(p, at: t).layer(layer.id))
+        guard case .spread(let start, let step, let count) = resolved.motion else { Issue.record("no spread"); return }
+        var reached = start
+        for _ in 1..<count { reached = step.then(reached) }
+        // The last copy is the layer as it is a twelfth of a second on.
+        let tracks = ActionTracks(p.actions)
+        let end = tracks.state(of: layer, at: 7.0 / 6 + 1.0 / 12)
+        let corner = try #require(reached.apply(Vec2(10, 10)))
+        let truth = Affine.layer(position: end.position, anchor: .zero, scale: end.scale, rotation: end.rotation)
+            .apply(Vec2(10, 10))
+        #expect(abs(corner.x - truth.x) < 1e-6 && abs(corner.y - truth.y) < 1e-6)
+        guard case .exact(let moments) = try #require(evaluate(p, at: t, motionBlur: .export).layer(layer.id)).motion else {
+            Issue.record("not exact"); return
+        }
+        #expect(moments.count == 16)
+        // A layer that is not posterised keeps the steady check: the same
+        // move without the effect, over its own short shutter, is steady.
+        let plain = square()
+        var plainMove = move
+        plainMove.targetLayerID = plain.id
+        #expect(evaluate(project([plain], [plainMove]), at: t).layer(plain.id)?.motion != MotionSpread.none)
+    }
+
     @Test func savesAndOpens() throws {
         let layer = square(effects: [posterize(8)])
         let opened = try JSONDecoder().decode(Layer.self, from: JSONEncoder().encode(layer))

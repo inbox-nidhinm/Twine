@@ -158,6 +158,10 @@ struct MotionContext {
     let samples: Int
     let frame: Double
     let exact: Bool
+    /// A posterised layer's: its shutter spans a step of a move that may
+    /// speed up or slow down within it, so the copies run evenly from
+    /// where it starts to where it ends rather than not at all.
+    var even = false
 
     /// `spread` as asked for: the step and copies, or when steady and
     /// wanted exactly, every moment worked out by `placed`.
@@ -169,7 +173,7 @@ struct MotionContext {
     /// For a layer posterised by `p`: a frame lasts a step, so the shutter
     /// spreads across each jump from one pose to the next.
     func posterized(_ p: PosterizeTime) -> MotionContext {
-        MotionContext(samples: samples, frame: max(frame, p.step), exact: exact)
+        MotionContext(samples: samples, frame: max(frame, p.step), exact: exact, even: true)
     }
 }
 
@@ -436,8 +440,12 @@ private func motion(of layer: Layer, _ resolved: ResolvedLayer, tracks: ActionTr
         return Camera3D.ownProjection(position: moved.position, z: moved.warp.z, anchor: moved.anchor, scale: moved.scale,
                                       rotation: moved.rotation, skew: moved.skew, tilt: moved.tilt, size: moved.size)
     }
-    let spread = MotionSpread(first: placed(at: first), next: placed(at: first + shutter / Double(blur.samples - 1)),
-                              last: placed(at: first + shutter), count: blur.samples, size: resolved.size)
+    let start = placed(at: first), end = placed(at: first + shutter)
+    var spread = MotionSpread(first: start, next: placed(at: first + shutter / Double(blur.samples - 1)),
+                              last: end, count: blur.samples, size: resolved.size)
+    if blur.even, spread == .none {
+        spread = MotionSpread.even(from: start, to: end, count: blur.samples, size: resolved.size)
+    }
     return blur.finish(spread, first: first, shutter: shutter, placed(at:))
 }
 

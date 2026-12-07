@@ -383,6 +383,45 @@ public enum MotionSpread: Sendable, Equatable {
         }
         self = .spread(start: first, step: step, count: count)
     }
+
+    /// Copies a steady step apart from `first` to exactly `last`, however
+    /// the layer moved between: for a posterised layer, whose shutter spans
+    /// a whole step of an eased move, too uneven for `init`'s steady check.
+    /// The step is the even root of the way from one to the other, found
+    /// when that way is a move, a turn and a uniform scale (as the layer's
+    /// own space sees it); otherwise `.none`.
+    public static func even(from first: Projective, to last: Projective, count: Int, size: Size2) -> MotionSpread {
+        guard count > 1, first.isAffine, last.isAffine, let back = first.affine.inverted else { return .none }
+        // From the layer's own space at the first copy to its own space at
+        // the last: what `step` repeated must come to.
+        let way = last.affine.then(back)
+        let m = Double(count - 1)
+        let scale = hypot(way.a, way.b)
+        let tolerance = 1e-6 * max(scale, 1)
+        guard scale > 1e-9, abs(way.a - way.d) <= tolerance, abs(way.b + way.c) <= tolerance else { return .none }
+        let turn = atan2(way.b, way.a) / m
+        let size1 = pow(scale, 1 / m)
+        let a = size1 * cos(turn), b = size1 * sin(turn)
+        // The move a step makes: summed over the steps, with each turned and
+        // scaled by those before, it is the whole way's move.
+        var sa = 0.0, sb = 0.0, pa = 1.0, pb = 0.0
+        for _ in 0..<(count - 1) {
+            sa += pa; sb += pb
+            (pa, pb) = (pa * a - pb * b, pa * b + pb * a)
+        }
+        let det = sa * sa + sb * sb
+        guard det > 1e-12 else { return .none }
+        // The sum is a turn and scale too, (sa, sb); undo it on the move.
+        let tx = (sa * way.tx + sb * way.ty) / det
+        let ty = (sa * way.ty - sb * way.tx) / det
+        let step = Projective(Affine(a: a, b: b, c: -b, d: a, tx: tx, ty: ty))
+        let box = Box(origin: .zero, size: Size2(max(size.width, 1), max(size.height, 1)))
+        let travel = box.corners.map { corner -> Double in
+            guard let from = first.apply(corner), let to = last.apply(corner) else { return 0 }
+            return hypot(to.x - from.x, to.y - from.y)
+        }.max() ?? 0
+        return travel > 1e-6 ? .spread(start: first, step: step, count: count) : .none
+    }
 }
 
 /// How motion blur is worked out: quickly for the canvas, as eight copies a
