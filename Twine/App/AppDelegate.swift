@@ -7,14 +7,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case #selector(showHome(_:)), #selector(closeProjectOrWindow(_:)):
             return Self.showsProject
         case #selector(showNextTab(_:)), #selector(showPreviousTab(_:)):
-            return !OpenProjects.shared.tabs.isEmpty
+            return !OpenProjects.shared.tabs.isEmpty || OpenProjects.shared.hasNewTab
         default:
             return true
         }
     }
 
-    /// Whether the window is showing a project, not the home screen.
-    static var showsProject: Bool { OpenProjects.shared.active != nil }
+    /// Whether the window is showing a tab that can be closed, not Home.
+    static var showsProject: Bool { !OpenProjects.shared.showsHome }
 
     /// File > Close Tab (Command-W): closes the project showing, which
     /// saves, and shows the tab beside it. Home stays: it is not closed.
@@ -23,10 +23,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         OpenProjects.shared.closeActive()
     }
 
-    /// File > New Tab (Command-T): the tab bar's plus menu, New Project or
-    /// Open Project, picked with the arrows and Return.
+    /// File > New Tab (Command-T): the New project tab, as the tab bar's
+    /// plus button opens.
     @objc func showNewTabMenu(_ sender: Any?) {
-        TabBar.showPlusMenu(fromKeyboard: true)
+        OpenProjects.shared.showNewTab()
     }
 
     @objc func showNextTab(_ sender: Any?) { OpenProjects.shared.showNeighbour(forward: true) }
@@ -58,7 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool { false }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !flag { OpenProjects.shared.active == nil ? HomeWindowController.shared.showWindow(nil) : MainWindowController.shared.showWindow(nil) }
+        if !flag { MainWindowController.shared.hasContent ? MainWindowController.shared.showWindow(nil) : HomeWindowController.shared.showWindow(nil) }
         return false
     }
 

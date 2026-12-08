@@ -57,7 +57,7 @@ Separate steps with `;`. Prefix a mouse or key step with held keys: `shift+`, `c
 | `tab N`, `nexttab`, `prevtab` | Shows a tab by its Command-number (1 is Home, 9 the last), or the next or the one before |
 | `tabkey K` | Hands the window one of its own tab keys as a key press: a digit is Command with it, `tab` is Control-Tab, `shifttab` Control-Shift-Tab; logs `TABKEY` with whether it was taken. `ctrl+key tab` sends Control-Tab the other way in, as a plain key |
 | `closetab [N]`, `movetab FROM TO` | Closes the showing project's tab, or the one with that Command-number; moves a project's tab from one place to another, counted from 0 (a drag in the tab bar itself needs a real mouse) |
-| `newtabmenu` | Raises the plus button's menu, as Command-T does |
+| `newtab` | Opens the New project tab, as the plus button and Command-T do |
 | `target SELECTOR [run]` | Logs `TARGET`: who would answer a menu command (`target saveDocument:`), found up the window's responder chain as AppKit finds it, with the project's name when it is a tab's editor; `run` sends it. The way to check menu commands, which cannot be sent to the test copy |
 | `closewindow [N]` | Closes the window, as its red button does, which quits: the last step of a script. With a number that tab is shown first and the window closed at once, so a change just made in another tab is still unsaved in the background; check the copies' `document.json` after |
 | `replace PATH`, `fillpicture PATH` | Replace in the inspector, or Image as the fill, with the file handed in rather than chosen in the panel |

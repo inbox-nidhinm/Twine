@@ -454,7 +454,7 @@ struct HomeView: View {
 /// The saved thumbnail when there is one; otherwise the composition's shape
 /// and ground, so an empty project still looks like its own frame. Fitted
 /// inside the card's square with its own rounded corners and nothing behind.
-private struct ProjectThumbnail: View {
+struct ProjectThumbnail: View {
     let item: Library.Item
     /// The widest and tallest it may be.
     let side: CGFloat

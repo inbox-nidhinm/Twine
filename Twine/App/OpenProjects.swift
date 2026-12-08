@@ -2,55 +2,91 @@ import AppKit
 import Observation
 
 /// The projects open in the window, one tab each, in the tab bar's order,
-/// and which tab is showing: a project, or Home (`active` nil).
+/// and which tab is showing: a project, Home, or the New project tab.
 ///
 /// Every project keeps its whole editor (its `EditorWindowController`, its
 /// views and their state) while it is open; only the active one is in the
 /// window. A tab set aside stops playing and draws nothing, and comes back
 /// exactly as it was left: selection, playhead, zoom, mode, scroll places,
 /// open groups and undo all belong to the project.
+///
+/// The New project tab (9 December 2026) is what the plus button opens: a
+/// page that starts a project or opens a recent one. There is at most one,
+/// always after the last project, and it goes when a project opens from it,
+/// the project's tab taking its place.
 @MainActor
 @Observable
 final class OpenProjects {
     static let shared = OpenProjects()
 
+    /// What the window can show.
+    enum Tab {
+        case home
+        case newProject
+        case project(ProjectDocument)
+    }
+
     /// The open projects, as the tab bar shows them after Home.
     private(set) var tabs: [ProjectDocument] = []
-    /// The project showing, or nil for Home.
+    /// The project showing, or nil for Home and the New project tab.
     private(set) var active: ProjectDocument?
+    /// Whether the New project tab is open, and whether it is showing.
+    private(set) var hasNewTab = false
+    private(set) var showsNewTab = false
     /// Raised when a tab's name may have changed (a rename), so the tab bar
     /// reads the names again.
     private(set) var names = 0
 
-    /// Where the tab bar's plus button is in the window, from its top-left,
-    /// for Command-T to open its menu under it.
-    @ObservationIgnored var plusFrame: CGRect = .zero
-
     private init() {}
 
     var activeEditor: EditorWindowController? { active?.tabController }
+    /// Home is showing: not a project, and not the New project tab.
+    var showsHome: Bool { active == nil && !showsNewTab }
 
     // MARK: Showing
 
     /// Shows Home, leaving every project open.
     func showHome() {
-        setActive(nil)
+        show(.home)
     }
 
-    /// Shows `document`'s tab, adding it after the others if it is new.
+    /// Shows the New project tab, opening it if it is not open (the plus
+    /// button, Command-T).
+    func showNewTab() {
+        hasNewTab = true
+        show(.newProject)
+    }
+
+    /// Shows `document`'s tab, adding it after the others if it is new. A
+    /// project opened from the New project tab takes that tab's place.
     func show(_ document: ProjectDocument) {
-        if !tabs.contains(document) { tabs.append(document) }
-        setActive(document)
+        let opening = !tabs.contains(document)
+        if opening { tabs.append(document) }
+        let fromNewTab = opening && showsNewTab
+        show(.project(document))
+        if fromNewTab { hasNewTab = false }
     }
 
-    /// Command-1 is Home, Command-2 to Command-8 the projects by place and
+    /// Every tab in the bar's order: Home, the projects, the New project tab.
+    private var all: [Tab] {
+        [.home] + tabs.map { .project($0) } + (hasNewTab ? [.newProject] : [])
+    }
+
+    private var showing: Int {
+        if showsNewTab { return all.count - 1 }
+        guard let active, let index = tabs.firstIndex(of: active) else { return 0 }
+        return index + 1
+    }
+
+    /// Command-1 is Home, Command-2 to Command-8 the tabs by place and
     /// Command-9 the last, as in a browser.
     func showTab(number: Int) {
+        let all = all
         guard number > 1 else { return showHome() }
-        guard !tabs.isEmpty else { return }
-        if number == 9 { return show(tabs[tabs.count - 1]) }
-        guard tabs.indices.contains(number - 2) else { return }
-        show(tabs[number - 2])
+        guard all.count > 1 else { return }
+        if number == 9 { return show(all[all.count - 1]) }
+        guard all.indices.contains(number - 1) else { return }
+        show(all[number - 1])
     }
 
     /// The window's own keys for tabs: Command-1 to Command-9 by place,
@@ -74,15 +110,19 @@ final class OpenProjects {
     /// The next tab to the right, or the one before, Home counted first,
     /// round from the end to the start.
     func showNeighbour(forward: Bool) {
-        let all: [ProjectDocument?] = [nil] + tabs.map { $0 }
-        let now = all.firstIndex { $0 === active } ?? 0
-        let next = (now + (forward ? 1 : -1) + all.count) % all.count
-        setActive(all[next])
+        let all = all
+        show(all[(showing + (forward ? 1 : -1) + all.count) % all.count])
     }
 
-    private func setActive(_ document: ProjectDocument?) {
+    private func show(_ tab: Tab) {
         let window = MainWindowController.shared
-        guard document !== active || !window.hasContent else {
+        let same: Bool
+        switch tab {
+        case .home: same = showsHome
+        case .newProject: same = showsNewTab
+        case .project(let document): same = active === document
+        }
+        guard !same || !window.hasContent else {
             window.showWindow(nil)
             return
         }
@@ -93,13 +133,22 @@ final class OpenProjects {
         if let old = active?.tabController {
             old.setAside()
         } else if window.hasContent {
-            HomeWindowController.shared.setAside()
+            if showsNewTab { NewTabController.shared.setAside() } else { HomeWindowController.shared.setAside() }
         }
-        active = document
-        if let document, let editor = document.tabController {
-            window.show(editor)
-        } else {
+        switch tab {
+        case .home:
+            active = nil
+            showsNewTab = false
             window.showHome()
+        case .newProject:
+            active = nil
+            showsNewTab = true
+            window.showNewTab()
+        case .project(let document):
+            guard let editor = document.tabController else { return show(.home) }
+            active = document
+            showsNewTab = false
+            window.show(editor)
         }
     }
 
@@ -119,10 +168,22 @@ final class OpenProjects {
 
     // MARK: Closing
 
-    /// Closes the active project's tab (Command-W). Nothing on Home.
+    /// Closes the showing tab (Command-W): a project's, or the New project
+    /// tab. Nothing on Home.
     func closeActive() {
+        if showsNewTab { return closeNewTab() }
         guard let active else { return }
         close(active)
+    }
+
+    /// Closes the New project tab; if it was showing, the tab before it
+    /// shows (the last project, or Home).
+    func closeNewTab() {
+        guard hasNewTab else { return }
+        if showsNewTab {
+            if let last = tabs.last { show(.project(last)) } else { show(.home) }
+        }
+        hasNewTab = false
     }
 
     /// Closes `document`'s tab: an export running there asks first, then the
@@ -131,7 +192,7 @@ final class OpenProjects {
     func close(_ document: ProjectDocument) {
         guard tabs.contains(document) else { return }
         if document.editor.exports.isExporting, !AppDelegate.exportStopAgreed {
-            if active !== document { setActive(document) }
+            if active !== document { show(.project(document)) }
             AppDelegate.askToStopExport(or: "Stop and Close", remember: false) { [weak self] stop in
                 if stop { self?.closeNow(document) }
             }
@@ -143,8 +204,15 @@ final class OpenProjects {
     private func closeNow(_ document: ProjectDocument) {
         guard let index = tabs.firstIndex(of: document) else { return }
         if active === document {
-            let next: ProjectDocument? = index + 1 < tabs.count ? tabs[index + 1] : index > 0 ? tabs[index - 1] : nil
-            setActive(next)
+            if index + 1 < tabs.count {
+                show(.project(tabs[index + 1]))
+            } else if hasNewTab {
+                show(.newProject)
+            } else if index > 0 {
+                show(.project(tabs[index - 1]))
+            } else {
+                show(.home)
+            }
         }
         tabs.remove(at: index)
         let editor = document.tabController

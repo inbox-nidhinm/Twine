@@ -93,6 +93,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         home.didShow()
     }
 
+    func showNewTab() {
+        let page = NewTabController.shared
+        put(page.content, menus: page.menus, title: "New project", commands: page)
+        page.didShow()
+    }
+
     private func put(_ content: NSView, menus: MenuHost, title: String, commands: NSResponder) {
         let window = MainWindow.window
         // The showing tab comes after the window in the responder chain,
@@ -118,9 +124,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         if let window { TrafficLights.retry(in: window) }
     }
 
-    /// The tab showing: the project's editor or the home screen.
+    /// The tab showing: the project's editor, the New project tab or Home.
     private var tab: NSResponder {
-        OpenProjects.shared.activeEditor ?? HomeWindowController.shared
+        OpenProjects.shared.activeEditor
+            ?? (OpenProjects.shared.showsNewTab ? NewTabController.shared : HomeWindowController.shared)
     }
 
     /// The menus' commands go to the tab showing. It is the window's next

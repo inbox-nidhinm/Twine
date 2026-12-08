@@ -61,7 +61,7 @@ enum MainMenu {
         menu.addItem(.separator())
         menu.addItem(item("New Project", #selector(NSDocumentController.newDocument(_:)), "n"))
         menu.addItem(item("Open…", #selector(NSDocumentController.openDocument(_:)), "o"))
-        menu.addItem(item("New Tab…", #selector(AppDelegate.showNewTabMenu(_:)), "t"))
+        menu.addItem(item("New Tab", #selector(AppDelegate.showNewTabMenu(_:)), "t"))
         menu.addItem(item("Home", #selector(AppDelegate.showHome(_:)), "h", [.command, .control]))
         menu.addItem(.separator())
         menu.addItem(item("Import…", #selector(EditorWindowController.importMedia(_:)), "i"))

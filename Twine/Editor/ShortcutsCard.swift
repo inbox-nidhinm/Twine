@@ -189,7 +189,7 @@ struct ShortcutsCard: View {
                     s("Duplicate project", "⇧⌘S"),
                 ]),
                 Group(title: "Tabs", items: [
-                    s("New tab: new or open project", "⌘T"),
+                    s("New tab", "⌘T"),
                     s("Close the tab", "⌘W"),
                     s("Home", "⌘1", "⌃⌘H"),
                     s("A project by its place, the last", "⌘2…8", "⌘9"),

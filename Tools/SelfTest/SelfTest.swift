@@ -36,7 +36,7 @@ enum SelfTest {
         /// The tabs in order, the showing one starred, Home first.
         func tabs() -> String {
             let open = OpenProjects.shared
-            return ([open.active == nil ? "*Home" : "Home"] + open.tabs.map { (open.active === $0 ? "*" : "") + $0.name })
+            return ([open.showsHome ? "*Home" : "Home"] + open.tabs.map { (open.active === $0 ? "*" : "") + $0.name } + (open.hasNewTab ? [open.showsNewTab ? "*New project" : "New project"] : []))
                 .joined(separator: " | ")
         }
         let steps = script.split(separator: ";").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
@@ -48,7 +48,7 @@ enum SelfTest {
             _ = e
             let fr = window.firstResponder.map { String(describing: type(of: $0)) } ?? "-"
             let p0 = controller.selectedLayers.first.map { String(format: "pos=%.1f,%.1f size=%.1f,%.1f", $0.transform.position.x, $0.transform.position.y, $0.size.width, $0.size.height) } ?? "pos=-"
-            let shown = (OpenProjects.shared.active == nil ? "Home" : "Editor") + " tabs=[\(tabs())]"
+            let shown = (OpenProjects.shared.showsNewTab ? "NewTab" : OpenProjects.shared.active == nil ? "Home" : "Editor") + " tabs=[\(tabs())]"
             let wins = NSApp.windows.filter { $0.isVisible && !($0 is NSPanel) }.count
             let docs = NSDocumentController.shared.documents.map { $0.displayName ?? "?" }
             return "window=\(shown) wins=\(wins) docs=\(docs) " + "hov=\(controller.editor.hoveredLayer.flatMap { controller.project.layer(withID: $0)?.name } ?? "-") " + p0 + " vstart=\(String(format: "%.3f", e.viewport.start)) pps=\(Int(e.viewport.pointsPerSecond)) layers=\(controller.project.allLayers.count) actions=\(controller.project.actions.map(\.name)) sel=\(controller.selectedLayers.map { "\($0.name)@\(Int($0.transform.position.x)),\(Int($0.transform.position.y))" }) mode=\(e.mode) tool=\(e.tool) time=\(String(format: "%.3f", e.time)) playing=\(e.isPlaying) export=\(e.exports.progress.map { String(format: "%.2f", $0) } ?? "-")/\(e.exports.finished?.lastPathComponent ?? "-") sheet=\(window.attachedSheet != nil) menu=\(menus.isOpen) onb=\(OnboardingState.shared.isShowing ? "\(OnboardingState.shared.page)" : "-") fr=\(fr.prefix(40))"
@@ -814,8 +814,8 @@ enum SelfTest {
             case "movetab":
                 // A project's tab from one place to another, counted from 0.
                 if n.count > 1 { OpenProjects.shared.move(from: Int(n[0]), to: Int(n[1])) }
-            case "newtabmenu":
-                // The plus button's menu, as Command-T raises it.
+            case "newtab":
+                // The New project tab, as the plus button and Command-T open it.
                 (NSApp.delegate as? AppDelegate)?.showNewTabMenu(nil)
             case "tabkey":
                 // The window's own tab keys, handed to it as a key press

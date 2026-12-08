@@ -3,8 +3,8 @@ import AppKit
 import Theme
 
 /// The bar along the window's top (8 December 2026): the traffic lights,
-/// Home's tab, a tab for each open project, the plus button, whose menu
-/// opens a new project or an existing one in a tab of its own, and search
+/// Home's tab, a tab for each open project, the plus button, which opens
+/// the New project tab (`NewTab.swift`), and search
 /// at the right end.
 ///
 /// Home and every project draw one of these at their top, so each tab's
@@ -18,6 +18,7 @@ import Theme
 struct TabBar: View {
     @State private var hovered: ObjectIdentifier?
     @State private var homeHover = false
+    @State private var newTabHover = false
     /// Each tab's width as laid out, for working out where a dragged tab is.
     @State private var widths: [ObjectIdentifier: CGFloat] = [:]
     /// The tab being dragged, where its left edge was when picked up (from
@@ -38,8 +39,10 @@ struct TabBar: View {
             ForEach(Array(open.tabs.enumerated()), id: \.element.id) { index, document in
                 projectTab(document, at: index)
             }
-            cell(icon: .plus, help: "New Tab (⌘T)") { Self.showPlusMenu() }
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { open.plusFrame = $0 }
+            if open.hasNewTab {
+                newProjectTab
+            }
+            cell(icon: .plus, help: "New Tab (⌘T)") { open.showNewTab() }
             divider
             Spacer(minLength: 0)
             divider
@@ -71,21 +74,20 @@ struct TabBar: View {
     }
 
     private var homeTab: some View {
-        IconCell(icon: .home, help: "Home (⌘1)", on: open.active == nil) { open.showHome() }
+        IconCell(icon: .home, help: "Home (⌘1)", on: open.showsHome) { open.showHome() }
             .accessibilityLabel("Home")
     }
 
     // MARK: Project tabs
 
-    private func projectTab(_ document: ProjectDocument, at index: Int) -> some View {
-        let id = document.id
-        let on = open.active === document
-        let over = hovered == id
-        let isDragged = dragged == id
-        return HStack(spacing: 0) {
+    /// A named tab with the close button that hovering shows, and the
+    /// hairline after it.
+    private func namedTab(_ name: String, on: Bool, over: Bool, closes: Bool,
+                          show: @escaping () -> Void, close: @escaping () -> Void) -> some View {
+        HStack(spacing: 0) {
             ZStack(alignment: .trailing) {
-                Button { open.show(document) } label: {
-                    Text(document.name)
+                Button(action: show) {
+                    Text(name)
                         .font(ThemeFont.label)
                         .foregroundStyle(on ? Theme.textPrimary : Theme.textSecondary)
                         .lineLimit(1)
@@ -101,18 +103,31 @@ struct TabBar: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(document.name)
-                .accessibilityLabel(document.name)
+                .help(name)
+                .accessibilityLabel(name)
 
-                if over && !isDragged {
-                    IconButton(icon: .close, help: "Close Tab (⌘W)", size: Theme.tabClose, iconBox: Theme.iconSmall) {
-                        open.close(document)
-                    }
-                    .padding(.trailing, Theme.space6)
+                if closes {
+                    IconButton(icon: .close, help: "Close Tab (⌘W)", size: Theme.tabClose, iconBox: Theme.iconSmall, action: close)
+                        .padding(.trailing, Theme.space6)
                 }
             }
             divider
         }
+    }
+
+    /// The New project tab, after the last project: never dragged.
+    private var newProjectTab: some View {
+        namedTab("New project", on: open.showsNewTab, over: newTabHover, closes: newTabHover,
+                 show: { open.showNewTab() }, close: { open.closeNewTab() })
+            .onHover { newTabHover = $0 }
+    }
+
+    private func projectTab(_ document: ProjectDocument, at index: Int) -> some View {
+        let id = document.id
+        let over = hovered == id
+        let isDragged = dragged == id
+        return namedTab(document.name, on: open.active === document, over: over, closes: over && !isDragged,
+                        show: { open.show(document) }, close: { open.close(document) })
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { widths[id] = $0 }
         .onHover { inside in
             if inside { hovered = id } else if hovered == id { hovered = nil }
@@ -159,28 +174,15 @@ struct TabBar: View {
         (0..<index).reduce(0) { $0 + width(at: $1) }
     }
 
-    // MARK: Plus and search
+    // MARK: Search
 
-    /// The plus button's menu, under it: from Command-T as well as a click,
-    /// so its first item is ready for Return.
-    static func showPlusMenu(fromKeyboard: Bool = false) {
-        guard let menus = MainWindow.window.menus else { return }
-        let frame = OpenProjects.shared.plusFrame
-        menus.show([
-            .item("New Project", shortcut: "⌘N") {
-                (NSDocumentController.shared as? DocumentController)?.newDocument(nil)
-            },
-            .item("Open Project…", shortcut: "⌘O") {
-                NSDocumentController.shared.openDocument(nil)
-            },
-        ], at: CGPoint(x: frame.minX + Theme.space4, y: frame.maxY + Theme.space4))
-        if fromKeyboard { menus.highlighted = 0 }
-    }
-
-    /// The ⌘K search card of the tab showing: a project's, or Home's.
+    /// The ⌘K search card of the tab showing: a project's, the New project
+    /// tab's, or Home's.
     static func showSearch() {
         if let editor = OpenProjects.shared.activeEditor {
             editor.showSearch(nil)
+        } else if OpenProjects.shared.showsNewTab {
+            NewTabController.shared.showSearch(nil)
         } else {
             HomeWindowController.shared.showSearch(nil)
         }

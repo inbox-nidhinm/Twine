@@ -224,6 +224,14 @@ public enum Theme {
     /// Home's search field and sort menu, beside the New buttons.
     public static let homeSearch: CGFloat = 168
     public static let homeSort: CGFloat = 112
+    /// The New project tab's page (9 December 2026): its column, how far
+    /// down it starts, its two option tiles, a recent project's row and
+    /// the picture in it.
+    public static let newTabColumn: CGFloat = 560
+    public static let newTabTop: CGFloat = 72
+    public static let newTabTile: CGFloat = 104
+    public static let newTabRow: CGFloat = 48
+    public static let newTabThumb: CGFloat = 36
     /// The opacity joined to a fill's or stroke's hex on its one row.
     public static let paintOpacity: CGFloat = 56
 
