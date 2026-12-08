@@ -631,23 +631,37 @@ final class CanvasNSView: NSView {
 
     /// The scene's index of the layer a press at `point` lands on. In
     /// Animate, what can be seen at this moment comes first (8 December
-    /// 2026, the user's request): a layer faded out, not yet faded in, or
-    /// shut behind its reveal used to catch the click over what showed
-    /// beneath it. A selected layer, or one in a selected group, counts as
-    /// seen, so it can still be dragged while it is out of sight; and where
-    /// nothing seen is under the pointer, the unseen layer there is picked,
-    /// so a layer parked at the start of its fade in can still be clicked.
+    /// 2026, the user's request): a layer faded out, not yet faded in, shut
+    /// behind its reveal or parked outside the frame that clips it used to
+    /// catch the click over what showed beneath it. In three passes, front
+    /// to back each time:
+    /// 1. what draws something seen under the pointer (`isSeen`), or is
+    ///    itself selected, so it can still be dragged while out of sight;
+    /// 2. the ground of a frame that draws nothing of its own but holds
+    ///    something seen (`seenLayers`): the scene now playing, clicked
+    ///    where it is empty;
+    /// 3. anything drawn there, seen or not, so a layer parked at the
+    ///    start of its fade in can still be clicked.
+    /// A frame with no fill never counts in the first pass, though it is
+    /// hit anywhere in its box: scenes stacked full-screen, the later ones
+    /// waiting below their frames, each covered the one playing.
     private func front(at point: Vec2, tolerance: Double, locked: Set<UUID>, in scene: ResolvedScene) -> Int? {
-        if animating, let i = drawn(at: point, tolerance: tolerance, locked: locked, seenOnly: true, in: scene) {
-            return i
-        }
-        return drawn(at: point, tolerance: tolerance, locked: locked, seenOnly: false, in: scene)
+        guard animating else { return drawn(at: point, tolerance: tolerance, locked: locked, in: scene) { _, _, _ in true } }
+        if let i = drawn(at: point, tolerance: tolerance, locked: locked, in: scene, where: { layer, local, tolerance in
+            selection.contains(layer.id) || (paintsItself(layer) && isSeen(layer, at: local, tolerance: tolerance, in: scene))
+        }) { return i }
+        let seen = seenLayers(in: scene)
+        if let i = drawn(at: point, tolerance: tolerance, locked: locked, in: scene, where: { layer, _, _ in
+            !paintsItself(layer) && seen.contains(layer.id)
+        }) { return i }
+        return drawn(at: point, tolerance: tolerance, locked: locked, in: scene) { _, _, _ in true }
     }
 
-    /// The scene's index of the front layer drawn under `point`; with
-    /// `seenOnly`, of the front one that can be seen there now.
-    private func drawn(at point: Vec2, tolerance: Double, locked: Set<UUID>, seenOnly: Bool,
-                       in scene: ResolvedScene) -> Int? {
+    /// The scene's index of the front layer drawn under `point` that
+    /// `accepts` takes, given the layer, the point in its own space and the
+    /// tolerance there.
+    private func drawn(at point: Vec2, tolerance: Double, locked: Set<UUID>, in scene: ResolvedScene,
+                       where accepts: (ResolvedLayer, CGPoint, Double) -> Bool) -> Int? {
         // Front first, as drawn: layers in a frame in 3D by their depth.
         // By place, as `reversed()` and `for in` copied every layer looked at.
         let layers = scene.layers
@@ -660,9 +674,8 @@ final class CanvasNSView: NSView {
             // Scale the tolerance into the layer's space, so it is the same
             // few screen points whatever the layer's own scale.
             let localTolerance = tolerance / max(sqrt(abs(world.determinant)), 1e-6)
-            guard hits(layers[i], at: local, tolerance: localTolerance), shows(layers[i], at: local, in: scene) else { continue }
-            if seenOnly, !inSelection(layers[i].id, in: scene),
-               !isSeen(layers[i], at: local, tolerance: localTolerance, in: scene) { continue }
+            guard hits(layers[i], at: local, tolerance: localTolerance), shows(layers[i], at: local, in: scene),
+                  accepts(layers[i], local, localTolerance) else { continue }
             return i
         }
         return nil
@@ -671,29 +684,14 @@ final class CanvasNSView: NSView {
     /// Below this a layer, with the groups it sits in, counts as unseen.
     private static let seenOpacity = 0.01
 
-    /// Whether a layer is selected or sits in a selected group or frame.
-    /// Read through the scene, so nothing is copied or searched.
-    private func inSelection(_ id: UUID, in scene: ResolvedScene) -> Bool {
-        var current: UUID? = id
-        while let id = current {
-            if selection.contains(id) { return true }
-            current = scene.parentID(of: id)
-        }
-        return false
-    }
-
     /// Whether a layer that is drawn under a point (in its own space) can be
     /// seen there at this moment: its opacity, with every group's and frame's
     /// round it, is above `seenOpacity`; no reveal round it, its own
     /// included, is shut or leaves the point outside; and, while its letters
     /// move one by one, one that shows is under the point. A reveal's open
-    /// part is taken where the layer sits at rest, as outlines are.
-    /// A frame or shape with no fill or stroke draws nothing of its own, so
-    /// it counts as seen only where something inside it shows: a scene's
-    /// frame whose layers have all faded out no longer covers the one
-    /// beneath it.
+    /// part is taken where the layer sits at rest, as outlines are. Clipping
+    /// frames are already met by `shows`.
     private func isSeen(_ resolved: ResolvedLayer, at local: CGPoint, tolerance: Double, in scene: ResolvedScene) -> Bool {
-        if !paintsItself(resolved), !seenLayers(in: scene).contains(resolved.id) { return false }
         var point = Vec2(Double(local.x), Double(local.y))
         if case .text(let text) = resolved.content, !text.units.isEmpty {
             let onLetter = text.units.contains { unit in
@@ -722,8 +720,12 @@ final class CanvasNSView: NSView {
         return true
     }
 
-    /// The layers that can be seen somewhere at this moment, with every
-    /// group and frame holding one: what a box drawn in Animate picks from.
+    /// The layers that draw something seen at this moment, with every group
+    /// and frame holding one: what a box drawn in Animate picks from, and
+    /// which empty frames are the scene playing. Seen means strong enough
+    /// (`seenOpacity`, reveals and letters as `isSeen` has them) and not
+    /// wholly outside any frame round it that clips: a scene's layers
+    /// waiting below its frame, out of sight, do not count.
     private func seenLayers(in scene: ResolvedScene) -> Set<UUID> {
         if let seenCache { return seenCache }
         var shown: [UUID: Double] = [:]
@@ -735,11 +737,32 @@ final class CanvasNSView: NSView {
             shown[id] = value
             return value
         }
+        var clips: [UUID: Box?] = [:]
+        func clip(_ id: UUID) -> Box? {
+            if let known = clips[id] { return known }
+            let box = scene.layer(id)?.clipsContent == true ? scene.worldCorners(of: id).flatMap { Box(around: $0) } : nil
+            clips[id] = box
+            return box
+        }
+        func inView(_ id: UUID) -> Bool {
+            guard let own = scene.worldCorners(of: id).flatMap({ Box(around: $0) }) else { return false }
+            var current = scene.parentID(of: id)
+            while let parent = current {
+                // Overlapping by more than half a pixel: a photo parked
+                // exactly one frame below touches the frame's edge.
+                if let box = clip(parent),
+                   min(own.maxX, box.maxX) - max(own.minX, box.minX) <= 0.5
+                    || min(own.maxY, box.maxY) - max(own.minY, box.minY) <= 0.5 { return false }
+                current = scene.parentID(of: parent)
+            }
+            return true
+        }
         var seen = Set<UUID>()
         for layer in scene.layers where paintsItself(layer) {
             guard strength(layer.id) > Self.seenOpacity else { continue }
             if case .text(let text) = layer.content, !text.units.isEmpty,
                !text.units.contains(where: { $0.opacity > Self.seenOpacity && !$0.reveal.showsNothing }) { continue }
+            guard inView(layer.id) else { continue }
             var current: UUID? = layer.id
             while let id = current, seen.insert(id).inserted {
                 current = scene.parentID(of: id)
