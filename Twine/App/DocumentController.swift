@@ -6,9 +6,9 @@ import MotionEditing
 /// away, instead of opening an untitled document that asks where to save it
 /// on close.
 final class DocumentController: NSDocumentController {
-    /// From the home screen (no project open), into the folder it shows.
+    /// From the home screen, into the folder it shows.
     override func newDocument(_ sender: Any?) {
-        createAndOpenProject(in: documents.isEmpty ? HomeWindowController.shared.library.selectedFolder : nil)
+        createAndOpenProject(in: OpenProjects.shared.active == nil ? HomeWindowController.shared.library.selectedFolder : nil)
     }
 
     /// A new project in `folder`, or loose in the creations folder.

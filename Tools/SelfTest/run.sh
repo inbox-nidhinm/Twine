@@ -45,7 +45,9 @@ W=""
 for i in {1..900}; do
   if [[ -z $W ]]; then
     P=$(pgrep -x "$N")
-    [[ -n $P ]] && W=$(swift -e "import CoreGraphics; let l = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as! [[String:Any]]; for w in l where (w[\"kCGWindowOwnerPID\"] as? Int) == $P { if (w[\"kCGWindowName\"] as? String) == \"$FILE\" { print(w[\"kCGWindowNumber\"]!) } }" 2>/dev/null | head -1)
+    # The app's one window, whatever its title (the showing tab's name): the
+    # largest ordinary window the test copy has.
+    [[ -n $P ]] && W=$(swift -e "import CoreGraphics; let l = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as! [[String:Any]]; var best = (0.0, 0); for w in l where (w[\"kCGWindowOwnerPID\"] as? Int) == $P && (w[\"kCGWindowLayer\"] as? Int) == 0 { let b = w[\"kCGWindowBounds\"] as? [String: Double] ?? [:]; let area = (b[\"Width\"] ?? 0) * (b[\"Height\"] ?? 0); if area > best.0, area > 200000 { best = (area, w[\"kCGWindowNumber\"] as? Int ?? 0) } }; if best.1 != 0 { print(best.1) }" 2>/dev/null | head -1)
   fi
   for s in $(grep '^SHOT ' $LOG 2>/dev/null | awk '{print $2}'); do
     if [[ ! -f $OUT/$s.png && -n $W ]]; then screencapture -x -o -l $W $OUT/tmp.png && mv $OUT/tmp.png $OUT/$s.png; fi

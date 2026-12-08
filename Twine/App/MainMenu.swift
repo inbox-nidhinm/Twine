@@ -61,12 +61,13 @@ enum MainMenu {
         menu.addItem(.separator())
         menu.addItem(item("New Project", #selector(NSDocumentController.newDocument(_:)), "n"))
         menu.addItem(item("Open…", #selector(NSDocumentController.openDocument(_:)), "o"))
+        menu.addItem(item("New Tab…", #selector(AppDelegate.showNewTabMenu(_:)), "t"))
         menu.addItem(item("Home", #selector(AppDelegate.showHome(_:)), "h", [.command, .control]))
         menu.addItem(.separator())
         menu.addItem(item("Import…", #selector(EditorWindowController.importMedia(_:)), "i"))
         menu.addItem(.separator())
-        // In a project this is Close Project, and goes Home (`AppDelegate`).
-        menu.addItem(item("Close", #selector(AppDelegate.closeProjectOrWindow(_:)), "w"))
+        // Closes the project showing; Home is never closed (`AppDelegate`).
+        menu.addItem(item("Close Tab", #selector(AppDelegate.closeProjectOrWindow(_:)), "w"))
         menu.addItem(item("Save", #selector(NSDocument.save(_:)), "s"))
         menu.addItem(item("Duplicate Project", #selector(NSDocument.duplicate(_:)), "s", [.command, .shift]))
         menu.addItem(item("Rename…", #selector(NSDocument.rename(_:))))
@@ -144,8 +145,8 @@ enum MainMenu {
         menu.addItem(.separator())
         menu.addItem(item("Smart Guides", #selector(EditorWindowController.toggleSnapping(_:))))
         menu.addItem(.separator())
-        menu.addItem(item("Hide Layers", #selector(EditorWindowController.toggleLayersPanel(_:)), "1"))
-        menu.addItem(item("Hide Inspector", #selector(EditorWindowController.toggleInspectorPanel(_:)), "2"))
+        menu.addItem(item("Hide Layers", #selector(EditorWindowController.toggleLayersPanel(_:)), "1", [.command, .option]))
+        menu.addItem(item("Hide Inspector", #selector(EditorWindowController.toggleInspectorPanel(_:)), "2", [.command, .option]))
         menu.addItem(.separator())
         menu.addItem(item("Zoom In", #selector(EditorWindowController.zoomIn(_:)), "="))
         menu.addItem(item("Zoom Out", #selector(EditorWindowController.zoomOut(_:)), "-"))
@@ -181,6 +182,11 @@ enum MainMenu {
         menu.addItem(item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"))
         menu.addItem(item("Zoom", #selector(NSWindow.performZoom(_:))))
         menu.addItem(.separator())
+        // The window takes these keys itself (`OpenProjects.handlesKey`),
+        // with Command-1 to Command-9 for the tabs by place. The menu names them.
+        menu.addItem(item("Show Previous Tab    ⌃⇧Tab", #selector(AppDelegate.showPreviousTab(_:))))
+        menu.addItem(item("Show Next Tab    ⌃Tab", #selector(AppDelegate.showNextTab(_:))))
+        menu.addItem(.separator())
         menu.addItem(item("Bring All to Front", #selector(NSApplication.arrangeInFront(_:))))
         return menu
     }
@@ -194,7 +200,7 @@ enum MainMenu {
     }
 }
 
-private extension NSDocument {
+extension NSDocument {
     /// File > Show in Finder, for the project in front.
     @objc func showInFinder(_ sender: Any?) {
         guard let url = fileURL else { return }

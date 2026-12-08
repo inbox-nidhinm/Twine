@@ -29,6 +29,8 @@ On 17 October 2026 the user started **templates** (Animos-style scenes of many c
 
 On 19 October 2026 the user asked for Figma's **Glass** effect, with an action; it was built that day and fixed through 21 October 2026 (v0.2.35 to v0.2.43) after the user's reports (the screen around Twine showing through the glass, a turned-inside-out middle at large depths, blotches when zoomed in). `docs/glass.md` is the handoff: how it draws, every issue met and why, what is still open (not yet matched against Figma side by side), and how to test it on the real screen. Read it before touching Glass.
 
+On 8 December 2026 the user asked for **project tabs**: several projects open at once in the one window, a tab bar along its top with Home as the first tab, and the editor's panels as one flush surface in place of floating cards. Built that day on the branch `project-tabs` (a new build, "Project tabs"), not yet merged into `main`. `docs/decisions/app.md` (One window, many tabs; One flush surface) has how it works, what was checked and what is still open: read it before touching the window, the menus' routing or the editor's layout.
+
 As of 27 September 2026 (build 35): every redesign milestone and everything still wanted from the original brief is built: actions and presets, Design and Animate, the timeline, text, media, masks, snapping and alignment, export (with a frame range), the shortcuts card, custom cursors, a performance pass, the pen tool with point editing and the Path action, Volume fades, and any export size up to 4K. The three features the user brought back on 27 September 2026 are all built: the pen tool (build 33), animatable volume (build 34) and a custom export size (build 35). Twine is internal only and will never go to the App Store, so private Apple APIs (CAFilter, CABackdropLayer, the destOut filter, swapping `NSCursor.arrow`) are fine and the question is not to be raised again. Not verified by hand, because tests cannot move the real mouse: pointers during drags on the ruler and the timeline's top edge, and hover on layers panel rows lighting up the canvas.
 
 ## Signing
@@ -75,7 +77,7 @@ Everything else is in `docs/decisions/`, one file a topic. **Before working on a
 | `docs/decisions/text.md` | Text |
 | `docs/decisions/canvas.md` | The pen and point editing, Canvas, The tool bar, Canvas outlines, The anchor, Snapping and alignment |
 | `docs/decisions/inspector.md` | The layer inspector, Several layers selected, The inspector's grid, Dragging numbers, Arrow keys in number fields, Fields, Colour picking, Selection colours |
-| `docs/decisions/app.md` | The window's size, One window, Home folders, Search, Settings, Onboarding, Opening card, The window chrome, Focus, Saving, Menus |
+| `docs/decisions/app.md` | The window's size, One window and many tabs, One flush surface, Home folders, Search, Settings, Onboarding, Opening card, The window chrome, Focus, Saving, Menus |
 | `docs/decisions/import-and-ai.md` | AI apps through MCP, The Figma plugin, SVG import |
 | `docs/decisions/media-and-export.md` | Media, Reading video, GIF and WebM, Export, Lottie |
 | `docs/decisions/timeline.md` | Timeline |

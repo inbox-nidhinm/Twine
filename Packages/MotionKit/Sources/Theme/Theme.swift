@@ -224,6 +224,19 @@ public enum Theme {
     /// The opacity joined to a fill's or stroke's hex on its one row.
     public static let paintOpacity: CGFloat = 56
 
+    /// The tab bar along the window's top (8 December 2026): its height, the
+    /// traffic lights' place in it from the left, and the room left for them
+    /// before Home's tab.
+    public static let tabBarHeight: CGFloat = barRow
+    public static let trafficLightsInset: CGFloat = 20
+    public static let tabBarLead: CGFloat = 84
+    /// A tab: as tall as a mode button's tray, Home's square, a project's
+    /// as wide as room allows between the two widths.
+    public static let tab: CGFloat = 28
+    public static let tabWidestName: CGFloat = 200
+    public static let tabNarrowest: CGFloat = 64
+    public static let tabGap: CGFloat = 2
+
     // MARK: Radii (radius/*)
 
     public static let radiusPanel: CGFloat = 10

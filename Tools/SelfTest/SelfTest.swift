@@ -23,14 +23,22 @@ enum SelfTest {
     /// The kit's own clipboard for copied layers, never the person's.
     static let board = NSPasteboard(name: NSPasteboard.Name("com.nidhin.twine.selftest.layers"))
 
-    /// The script runs once, from the first project to open; later ones (a
-    /// second project, or one reopened from home) only show in the log.
+    /// The script runs once, from the first project to open. Its steps act
+    /// on whichever project's tab is showing (on Home, the first project's).
     nonisolated(unsafe) static var started = false
 
-    static func run(window: NSWindow, controller: EditorController, menus: MenuHost) {
+    static func run(window: NSWindow, controller first: EditorController, menus firstMenus: MenuHost) {
         guard !started, let script = ProcessInfo.processInfo.environment["TWINE_SELFTEST"],
               let shots = ProcessInfo.processInfo.environment["TWINE_SHOTS"] else { return }
         started = true
+        var controller: EditorController { OpenProjects.shared.activeEditor?.controller ?? first }
+        var menus: MenuHost { OpenProjects.shared.activeEditor?.menus ?? firstMenus }
+        /// The tabs in order, the showing one starred, Home first.
+        func tabs() -> String {
+            let open = OpenProjects.shared
+            return ([open.active == nil ? "*Home" : "Home"] + open.tabs.map { (open.active === $0 ? "*" : "") + $0.name })
+                .joined(separator: " | ")
+        }
         let steps = script.split(separator: ";").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         let held = Held()
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { step(0) }
@@ -40,7 +48,7 @@ enum SelfTest {
             _ = e
             let fr = window.firstResponder.map { String(describing: type(of: $0)) } ?? "-"
             let p0 = controller.selectedLayers.first.map { String(format: "pos=%.1f,%.1f size=%.1f,%.1f", $0.transform.position.x, $0.transform.position.y, $0.size.width, $0.size.height) } ?? "pos=-"
-            let shown = MainWindow.window.windowController.map { String(describing: type(of: $0)).replacingOccurrences(of: "WindowController", with: "") } ?? "-"
+            let shown = (OpenProjects.shared.active == nil ? "Home" : "Editor") + " tabs=[\(tabs())]"
             let wins = NSApp.windows.filter { $0.isVisible && !($0 is NSPanel) }.count
             let docs = NSDocumentController.shared.documents.map { $0.displayName ?? "?" }
             return "window=\(shown) wins=\(wins) docs=\(docs) " + "hov=\(controller.editor.hoveredLayer.flatMap { controller.project.layer(withID: $0)?.name } ?? "-") " + p0 + " vstart=\(String(format: "%.3f", e.viewport.start)) pps=\(Int(e.viewport.pointsPerSecond)) layers=\(controller.project.allLayers.count) actions=\(controller.project.actions.map(\.name)) sel=\(controller.selectedLayers.map { "\($0.name)@\(Int($0.transform.position.x)),\(Int($0.transform.position.y))" }) mode=\(e.mode) tool=\(e.tool) time=\(String(format: "%.3f", e.time)) playing=\(e.isPlaying) export=\(e.exports.progress.map { String(format: "%.2f", $0) } ?? "-")/\(e.exports.finished?.lastPathComponent ?? "-") sheet=\(window.attachedSheet != nil) menu=\(menus.isOpen) onb=\(OnboardingState.shared.isShowing ? "\(OnboardingState.shared.page)" : "-") fr=\(fr.prefix(40))"
@@ -582,11 +590,11 @@ enum SelfTest {
                 // test copy is in the background.
                 case "selectall": controller.selectAll()
                 // File > Duplicate: a copy of the project, opened in the window.
-                case "duplicateproject": (window.windowController?.document as? ProjectDocument)?.duplicate(nil)
-                case "shortcuts": (window.windowController as? EditorWindowController)?.toggleShortcuts(nil)
+                case "duplicateproject": OpenProjects.shared.active?.duplicate(nil)
+                case "shortcuts": OpenProjects.shared.activeEditor?.toggleShortcuts(nil)
                 // ⌘K, in the editor or on the home screen, whichever has the window.
                 case "search":
-                    if let editor = window.windowController as? EditorWindowController { editor.showSearch(nil) }
+                    if let editor = OpenProjects.shared.activeEditor { editor.showSearch(nil) }
                     else { HomeWindowController.shared.showSearch(nil) }
                 // Layers go by a clipboard of the kit's own, so a test never
                 // writes over what the person has copied. (Copied actions
@@ -599,9 +607,9 @@ enum SelfTest {
                 case "pasteeasing": controller.pasteEasing()
                 case "copystyle": controller.copyStyle()
                 case "pastestyle": controller.pasteStyle()
-                case "exportmovie": (window.windowController as? EditorWindowController)?.exportFile(nil)
-                case "exportframe": (window.windowController as? EditorWindowController)?.exportFrame(nil)
-                case "staggermenu": (window.windowController as? EditorWindowController)?.staggerActions(nil)
+                case "exportmovie": OpenProjects.shared.activeEditor?.exportFile(nil)
+                case "exportframe": OpenProjects.shared.activeEditor?.exportFrame(nil)
+                case "staggermenu": OpenProjects.shared.activeEditor?.staggerActions(nil)
                 case "frameselection": controller.frameSelection()
                 case "group": controller.groupSelection()
                 default: log("unknown call \(parts[1])")
@@ -765,10 +773,72 @@ enum SelfTest {
                 // page does to its video, without the panel.
                 OnboardingState.shared.folderPlays += 1
             case "home":
-                // Home, as the layers panel's button does.
+                // Home, as its tab does.
                 HomeWindowController.shared.showWindow(nil)
+            case "target":
+                // Who would answer a menu command (`target saveDocument:`),
+                // found as AppKit finds it: up the window's responder chain
+                // from whatever has the keyboard. Menu commands cannot be
+                // sent to the test copy, whose window is never active, so
+                // this checks the road they take. `run` sends it as well.
+                let action = Selector(parts[1])
+                var responder: NSResponder? = window.firstResponder
+                var found: NSResponder?
+                while let r = responder, found == nil {
+                    if r.responds(to: action) { found = r }
+                    responder = r.nextResponder
+                }
+                let named = found.map { r -> String in
+                    let project = ((r as? NSWindowController)?.document as? ProjectDocument)?.name
+                    return String(describing: type(of: r)) + (project.map { "(\($0))" } ?? "")
+                } ?? "-"
+                log("TARGET \(parts[1]) \(named)")
+                if parts.count > 2, parts[2] == "run", let found { _ = found.perform(action, with: nil) }
+            case "tabs":
+                // The tabs in order, the showing one starred, and what the
+                // window would undo.
+                let undo = window.undoManager
+                log("TABS \(tabs()) undo=\(undo?.canUndo == true ? undo?.undoActionName ?? "?" : "-") title=\(window.title)")
+            case "tab":
+                // A tab by its Command-number: 1 is Home, 9 the last.
+                OpenProjects.shared.showTab(number: Int(n.first ?? 1))
+            case "nexttab": OpenProjects.shared.showNeighbour(forward: true)
+            case "prevtab": OpenProjects.shared.showNeighbour(forward: false)
+            case "closetab":
+                // The showing project's tab, or the one with that Command-number.
+                if let number = n.first.map({ Int($0) - 2 }), OpenProjects.shared.tabs.indices.contains(number) {
+                    OpenProjects.shared.close(OpenProjects.shared.tabs[number])
+                } else {
+                    OpenProjects.shared.closeActive()
+                }
+            case "movetab":
+                // A project's tab from one place to another, counted from 0.
+                if n.count > 1 { OpenProjects.shared.move(from: Int(n[0]), to: Int(n[1])) }
+            case "newtabmenu":
+                // The plus button's menu, as Command-T raises it.
+                (NSApp.delegate as? AppDelegate)?.showNewTabMenu(nil)
+            case "tabkey":
+                // The window's own tab keys, handed to it as a key press
+                // would be: a digit is Command with it, `tab` Control-Tab,
+                // `shifttab` Control-Shift-Tab.
+                let digit = parts[1].count == 1
+                let flags: NSEvent.ModifierFlags = digit ? .command : parts[1] == "shifttab" ? [.control, .shift] : .control
+                let chars = digit ? parts[1] : "\t"
+                let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
+                                         windowNumber: window.windowNumber, context: nil, characters: chars, charactersIgnoringModifiers: chars,
+                                         isARepeat: false, keyCode: digit ? 18 : 48)!
+                log("TABKEY handled=\(window.performKeyEquivalent(with: e))")
+            case "closewindow":
+                // Closes the window, as its red button does, which quits:
+                // the last step of a script. With a number, that tab is
+                // shown first and the window closed at once, so a change
+                // just made in another tab is still unsaved in the background.
+                if let number = n.first { OpenProjects.shared.showTab(number: Int(number)) }
+                log("done closing the window, tabs=[\(tabs())]")
+                window.performClose(nil)
+                return
             case "openfile":
-                // Opens a project in the one window, as a double-click in the Finder does.
+                // Opens a project in a tab, as a double-click in the Finder does.
                 NSDocumentController.shared.openDocument(withContentsOf: URL(fileURLWithPath: parts[1]), display: true) { _, _, error in
                     if let error { log("OPEN error \(error.localizedDescription)") }
                 }
@@ -878,7 +948,7 @@ enum SelfTest {
             case "save":
                 // Saving runs on the main thread, so its time is how long the app froze.
                 let began = Date()
-                (window.windowController?.document as? NSDocument)?.autosave(withImplicitCancellability: false) { _ in
+                OpenProjects.shared.active?.autosave(withImplicitCancellability: false) { _ in
                     log("SAVE \(Int(Date().timeIntervalSince(began) * 1000)) ms")
                 }
             case "waitexport":

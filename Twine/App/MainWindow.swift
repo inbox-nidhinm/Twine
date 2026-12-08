@@ -1,15 +1,14 @@
 import AppKit
 import SwiftUI
 
-/// The app's one window. It shows the home screen or a project's editor,
-/// never both and never two: opening a project turns the home screen into
-/// the editor, and Home turns it back, saving and closing the project. A
-/// project opened from the Finder while another is open takes its place.
+/// The app's one window. It shows the home screen or one of the open
+/// projects, each a tab in the tab bar along its top (`OpenProjects`).
 ///
-/// AppKit's documents each want a window controller, so the window is handed
-/// from controller to controller: `take()` frees it from whichever has it
-/// (closing that project once it has saved) and `present(_:in:)` fades the
-/// new content in. Closing the window quits, as closing the home window did.
+/// The window has one controller for its whole life (`MainWindowController`).
+/// Each project keeps an editor of its own (`EditorWindowController`, which
+/// AppKit's documents want) that holds no window: its views are put in this
+/// one while its tab shows. Closing the window quits, as closing the home
+/// window did.
 @MainActor
 enum MainWindow {
     /// The smallest the window goes, for the home screen and the editor alike
@@ -19,39 +18,22 @@ enum MainWindow {
 
     static let window: ChromelessWindow = {
         let window = makeChromelessWindow(size: NSSize(width: 1440, height: 920), minSize: minimum)
-        // It is kept for the app's whole life and handed between controllers.
+        // It is kept for the app's whole life.
         window.isReleasedWhenClosed = false
         window.setFrameAutosaveName("Main")
         return window
     }()
 
-    /// The window, freed from the controller showing it. A project there is
-    /// saved and closed; `then` runs once it has.
-    static func take(then: @escaping () -> Void = {}) -> ChromelessWindow {
-        switch window.windowController {
-        case let editor as EditorWindowController:
-            editor.leave(then: then)
-        case let other?:
-            other.window = nil
-            then()
-        case nil:
-            then()
-        }
-        window.windowController = nil
-        window.delegate = nil
-        return window
-    }
-
-    /// Puts `content` in the window with a short fade, and the window's
-    /// buttons back where they belong.
+    /// Puts `content` in the window, with a short fade when `fades`, and the
+    /// window's buttons back where they belong.
     /// The content never sizes the window: a SwiftUI host would otherwise
     /// set the window's smallest to its own (the editor's let it shrink to
     /// half the width, and kept doing so on the home screen after) or grow
     /// it to fit (the home screen did, with every folder).
-    static func present(_ content: NSView, in window: ChromelessWindow) {
+    static func present(_ content: NSView, in window: ChromelessWindow, fades: Bool) {
         if let host = content as? any HostingSizing { host.sizesNothing() }
         content.wantsLayer = true
-        content.alphaValue = 0
+        content.alphaValue = fades ? 0 : 1
         window.contentView = content
         // The window keeps to its `sizeFloor` whatever the content says.
         window.sizeFloor = minimum
@@ -65,12 +47,130 @@ enum MainWindow {
             }
             window.setFrame(frame, display: false)
         }
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.18
-            content.animator().alphaValue = 1
+        if fades {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.18
+                content.animator().alphaValue = 1
+            }
         }
         window.clearInitialFocus()
         TrafficLights.retry(in: window)
+    }
+}
+
+/// The window's one controller. It puts the showing tab's views in the
+/// window, and passes the menus' commands, undo and dropped files to that
+/// tab: a project's editor (and through it its document) or the home screen.
+final class MainWindowController: NSWindowController, NSWindowDelegate {
+    static let shared = MainWindowController()
+
+    /// Whether a tab has been put in the window yet.
+    private(set) var hasContent = false
+    /// The home screen's undo, so nothing typed there joins a project's.
+    private let homeUndo = UndoManager()
+
+    private init() {
+        let window = MainWindow.window
+        super.init(window: window)
+        window.delegate = self
+        shouldCascadeWindows = false
+        // Files dropped anywhere in a project come in, not only on the
+        // canvas: a sound dragged onto the timeline used to slide back.
+        window.registerForDraggedTypes([.fileURL])
+        window.tabKeys = { OpenProjects.shared.handlesKey($0) }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("not built from a nib") }
+
+    func show(_ editor: EditorWindowController) {
+        put(editor.content, menus: editor.menus, title: editor.projectName, commands: editor)
+    }
+
+    func showHome() {
+        let home = HomeWindowController.shared
+        put(home.content, menus: home.menus, title: "Twine", commands: home)
+        home.didShow()
+    }
+
+    private func put(_ content: NSView, menus: MenuHost, title: String, commands: NSResponder) {
+        let window = MainWindow.window
+        // The showing tab comes after the window in the responder chain,
+        // so the menus' commands (and their ticks and greying) reach it,
+        // and only it: a tab set aside is in no chain.
+        commands.nextResponder = nil
+        window.nextResponder = commands
+        // What the last tab's canvas set up for itself goes with it; the
+        // next canvas sets its own as it comes into the window.
+        window.preferredResponder = nil
+        window.isDragOpen = { false }
+        window.closeStaleDrag = {}
+        window.menus = menus
+        window.title = title
+        // Only the first content fades in: tabs change at once.
+        MainWindow.present(content, in: window, fades: !hasContent)
+        hasContent = true
+        showWindow(nil)
+    }
+
+    override func showWindow(_ sender: Any?) {
+        super.showWindow(sender)
+        if let window { TrafficLights.retry(in: window) }
+    }
+
+    /// The tab showing: the project's editor or the home screen.
+    private var tab: NSResponder {
+        OpenProjects.shared.activeEditor ?? HomeWindowController.shared
+    }
+
+    /// The menus' commands go to the tab showing. It is the window's next
+    /// responder (`put`), which is how they reach it; this says the same
+    /// to anything that asks the window's controller instead.
+    override func supplementalTarget(forAction action: Selector, sender: Any?) -> Any? {
+        let tab = tab
+        if tab.responds(to: action) { return tab }
+        if let target = tab.supplementalTarget(forAction: action, sender: sender) { return target }
+        return super.supplementalTarget(forAction: action, sender: sender)
+    }
+
+    // MARK: Dropped files
+
+    /// Pictures, video, sound and SVGs dropped on a project's timeline or a
+    /// panel. (The window hands these to its delegate.)
+    @objc func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        OpenProjects.shared.activeEditor?.draggingEntered(sender) ?? []
+    }
+
+    @objc func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        OpenProjects.shared.activeEditor?.performDragOperation(sender) ?? false
+    }
+
+    // MARK: NSWindowDelegate
+
+    /// Each project has its own undo, and the window's is the showing one's.
+    func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? {
+        OpenProjects.shared.active?.undoManager ?? homeUndo
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) {
+        // Renames and new files from the Finder show up when you come back.
+        if OpenProjects.shared.active == nil { HomeWindowController.shared.library.refresh() }
+    }
+
+    /// Closing stops an export that is running, so it asks first.
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard AppDelegate.isExporting, !AppDelegate.exportStopAgreed else { return true }
+        AppDelegate.askToStopExport(or: "Stop and Close") { stop in
+            if stop { sender.close() }
+        }
+        return false
+    }
+
+    /// Closing the window closes every project and, as it is the only
+    /// window, the app.
+    func windowWillClose(_ notification: Notification) {
+        HomeWindowController.shared.windowClosing()
+        OpenProjects.shared.windowClosing()
     }
 }
 

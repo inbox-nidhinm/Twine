@@ -4,9 +4,9 @@ import MotionModel
 import Theme
 
 /// What the user has chosen on the Settings page, kept in defaults for every
-/// window and every launch. Settings is on the home screen, and the app has
-/// one window, so nothing open needs telling when one changes: an editor
-/// reads them as it works. The projects folder is `Creations`'s own.
+/// tab and every launch. Settings is on the home screen; projects open in
+/// other tabs are not told when one changes, as an editor reads them as it
+/// works. The projects folder is `Creations`'s own.
 @MainActor @Observable
 final class AppSettings {
     static let shared = AppSettings()

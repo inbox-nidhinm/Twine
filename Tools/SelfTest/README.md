@@ -52,7 +52,14 @@ Separate steps with `;`. Prefix a mouse or key step with held keys: `shift+`, `c
 | `tcard X Y` | Logs `TCARD` with the template card at composition point X Y: the slot a double-click there goes in to, and what a deep pick finds |
 | `tslot N PATH`, `tdrop X Y PATH`, `tslots` | Puts a picture or video file into slot N of the selected template, as choosing it does; drops a file at composition point X Y as the Finder does, logging `TDROP` with whether a template card took it; logs `TSLOTS`, each slot p (picture), v (video) or - (empty). Files are brought in on a task, so `wait 1` after them |
 | `templategallery`, `newfromtemplate KIND` | Raises Home's New from Template card; makes and opens a project holding template KIND (its id, `dive-in`...) in the folder chosen on Home, as picking it there does |
-| `home`, `openfile PATH` | Turns the window to the home screen, as the Home button does; opens a project in the window, as the Finder does (never point it at a real project) |
+| `home`, `openfile PATH` | Shows the Home tab; opens a project in a tab of its own, or shows its tab if it is open, as the Finder does (never point it at a real project) |
+| `tabs` | Logs `TABS`: the tabs in order with the showing one starred, what the window would undo, and its title. The state line's `tabs=` has the same list |
+| `tab N`, `nexttab`, `prevtab` | Shows a tab by its Command-number (1 is Home, 9 the last), or the next or the one before |
+| `tabkey K` | Hands the window one of its own tab keys as a key press: a digit is Command with it, `tab` is Control-Tab, `shifttab` Control-Shift-Tab; logs `TABKEY` with whether it was taken. `ctrl+key tab` sends Control-Tab the other way in, as a plain key |
+| `closetab [N]`, `movetab FROM TO` | Closes the showing project's tab, or the one with that Command-number; moves a project's tab from one place to another, counted from 0 (a drag in the tab bar itself needs a real mouse) |
+| `newtabmenu` | Raises the plus button's menu, as Command-T does |
+| `target SELECTOR [run]` | Logs `TARGET`: who would answer a menu command (`target saveDocument:`), found up the window's responder chain as AppKit finds it, with the project's name when it is a tab's editor; `run` sends it. The way to check menu commands, which cannot be sent to the test copy |
+| `closewindow [N]` | Closes the window, as its red button does, which quits: the last step of a script. With a number that tab is shown first and the window closed at once, so a change just made in another tab is still unsaved in the background; check the copies' `document.json` after |
 | `replace PATH`, `fillpicture PATH` | Replace in the inspector, or Image as the fill, with the file handed in rather than chosen in the panel |
 | `mode M`, `turn` | The selected picture's mode (`fill`, `fit`, `crop`, which starts cropping, `tile`) and a quarter turn |
 | `blend M`, `effect inner\|drop DX DY BLUR HEX`, `effect hatching` | Sets the selection's blend mode (`multiply`, `screen`...); adds a shadow, or Charcoal Hatching, as the Effects menu does |
@@ -81,10 +88,11 @@ Separate steps with `;`. Prefix a mouse or key step with held keys: `shift+`, `c
 
 ## What fools a test
 
-- After `openfile` or `home`, every step still logs and drives the controller of the project first opened, so `tree`, `text` and the state line show the old project, not the one reopened. To check what was saved, read the copy's `document.json`.
+- Every step logs and drives the project whose tab is showing. On the Home tab that is the project first opened, so `tree`, `text` and the state line still describe it there, even once its tab is closed. To check what was saved, read the copy's `document.json`.
+- Screenshots are of the app's largest window, whatever its title, which is now the showing tab's name.
 - Posted `mouseMoved` events never reach tracking areas: use `hover`, `rhover`, `chover`, which call the view directly.
 - The pointer after a cursor-rect refresh follows the real mouse, which is elsewhere during a test, so `cursor` readings taken after one mean nothing. Readings straight after a `mouseMoved` are good.
-- Menu shortcuts and responder-chain actions do not reach a window that is not active, and the test copy never is. Call the command through `call`, or say it was not checked.
+- Menu shortcuts and responder-chain actions do not reach a window that is not active, and the test copy never is. Call the command through `call`, check where it would go with `target`, or say it was not checked.
 - SwiftUI reads modifier keys from the real keyboard: a posted Shift-click in the layers panel is a plain click. Shift-click on the canvas instead.
 - Build points the right way up. `hitTest` takes the superview's coordinates; see CLAUDE.md. A hook that makes the same mistake as the app passes when it should fail.
 - The save panel ignores `directoryURL` once shown and puts the file in its last folder (the test copy's `NSOSPLastRootDirectory`). Check where it went before looking anywhere else, and never let a test file land in the user's folders.

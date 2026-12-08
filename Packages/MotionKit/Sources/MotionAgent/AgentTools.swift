@@ -21,7 +21,7 @@ extension TwineAgent {
         AgentTool("get_status", "What Twine is showing: the open project, its composition, the mode, the playhead and the selection.",
                   schema([:])),
         AgentTool("list_projects", "Every project in the Twine projects folder, newest first.", schema([:])),
-        AgentTool("open_project", "Opens a project by its name (from list_projects) or its path, closing the one open after saving it.",
+        AgentTool("open_project", "Opens a project by its name (from list_projects) or its path in a tab of its own, or shows its tab if it is already open. Other open projects stay open; the tools act on the one showing.",
                   schema(["name": string("The project's name"), "path": string("The .twine package's path")])),
         AgentTool("new_project", "Makes a project in the projects folder and opens it, from Settings' size unless given, optionally from a template.",
                   schema(["name": string("Its name; Untitled when left out"), "width": number("Pixels"), "height": number("Pixels"),

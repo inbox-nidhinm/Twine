@@ -24,6 +24,34 @@ extension View {
     }
 }
 
+extension View {
+    /// A panel that meets its neighbours edge to edge (8 December 2026):
+    /// the panel's ground with no corners, border or shadow of its own, and
+    /// a hairline along the one `edge` where it meets the canvas.
+    func flushPanel(edge: Edge) -> some View {
+        background(CursorArea())
+            .background(Theme.panel.grained())
+            .overlay(alignment: Alignment(edge)) {
+                Rectangle().fill(Theme.border)
+                    .frame(width: edge == .leading || edge == .trailing ? Theme.hairline : nil,
+                           height: edge == .top || edge == .bottom ? Theme.hairline : nil)
+                    .allowsHitTesting(false)
+            }
+            .clipped()
+    }
+}
+
+private extension Alignment {
+    init(_ edge: Edge) {
+        switch edge {
+        case .top: self = .top
+        case .bottom: self = .bottom
+        case .leading: self = .leading
+        case .trailing: self = .trailing
+        }
+    }
+}
+
 /// Gives the area it covers the app's arrow (or another pointer).
 ///
 /// A canvas that fills the window sets its tool's cursor over its whole
@@ -153,7 +181,9 @@ extension PopupCard where Accessory == EmptyView {
 /// the app crashed, and an empty toolbar that let AppKit place them instead
 /// broke hit testing in the inspector.
 enum TrafficLights {
-    static let origin = CGPoint(x: Theme.floatInset + Theme.panelPad, y: Theme.floatInset + Theme.panelPad)
+    /// From the window's left edge: the tab bar keeps their room
+    /// (`Theme.tabBarLead`). Down from the top they are centred in it.
+    static let inset = Theme.trafficLightsInset
 
     private static var pending: Set<ObjectIdentifier> = []
     private static var misses: [ObjectIdentifier: Int] = [:]
@@ -197,16 +227,17 @@ enum TrafficLights {
     @discardableResult
     private static func place(in window: NSWindow) -> Bool {
         let buttons = buttons(of: window)
-        guard let close = buttons.first, let bar = close.superview, bar.frame.height > origin.y else { return false }
+        let top = ((Theme.tabBarHeight - (buttons.first?.frame.height ?? 0)) / 2).rounded()
+        guard let close = buttons.first, let bar = close.superview, bar.frame.height > top else { return false }
         // The title bar view is not flipped, so further down is a smaller y.
-        let wantedMaxY = bar.frame.height - origin.y
+        let wantedMaxY = bar.frame.height - top
         let dy = wantedMaxY - close.frame.maxY
-        let dx = origin.x - close.frame.minX
+        let dx = inset - close.frame.minX
         if abs(dx) <= 0.5 && abs(dy) <= 0.5 { return true }
         for button in buttons {
             button.setFrameOrigin(CGPoint(x: button.frame.minX + dx, y: button.frame.minY + dy))
         }
-        return abs(close.frame.minX - origin.x) <= 0.5 && abs(close.frame.maxY - wantedMaxY) <= 0.5
+        return abs(close.frame.minX - inset) <= 0.5 && abs(close.frame.maxY - wantedMaxY) <= 0.5
     }
 }
 
@@ -263,8 +294,14 @@ final class ChromelessWindow: NSWindow {
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if holdsDrag, event.keyCode != 53 { return true }
+        if tabKeys(event) { return true }
         return super.performKeyEquivalent(with: event)
     }
+
+    /// The tab bar's keys (Command-1 to Command-9, Control-Tab), asked
+    /// before anything in the window, a text field included. Set by the
+    /// window's controller.
+    var tabKeys: (NSEvent) -> Bool = { _ in false }
 
     /// The menus and cards of whatever the window is showing (the editor or
     /// the home screen), set by its controller.
@@ -281,6 +318,9 @@ final class ChromelessWindow: NSWindow {
                           onCanvas: isOverCanvas(event.locationInWindow))
         }
         if event.type == .keyDown, let menus, menus.key(event) { return }
+        // Control-Tab may come as a plain key rather than a key equivalent;
+        // a text field would take it to move between fields.
+        if event.type == .keyDown, event.keyCode == 48, event.modifierFlags.contains(.control), tabKeys(event) { return }
         if event.type == .leftMouseDown || event.type == .rightMouseDown,
            let fieldEditor = firstResponder as? NSText,
            let field = fieldEditor.delegate as? NSView {

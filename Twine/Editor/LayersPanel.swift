@@ -68,13 +68,6 @@ struct LayersPanel: View {
                 .onChange(of: editor.renaming) { _, id in if id != nil { reveal(in: list) } }
             }
         }
-        .overlay(alignment: .topTrailing) {
-            IconButton(icon: .home, help: "Home (⌃⌘H)") {
-                HomeWindowController.shared.showWindow(nil)
-            }
-            .padding(.trailing, Theme.buttonInset)
-            .padding(.top, Theme.panelPad - 6)
-        }
         // Selecting something inside a folded group opens the group, so the
         // selection is never hidden in the list.
         .onChange(of: editor.selection) { _, selection in
@@ -219,11 +212,11 @@ struct LayersPanel: View {
                 .lineLimit(1)
         }
         .padding(.horizontal, Theme.panelPad)
-        .padding(.top, Theme.space44)
+        // The panel's header, under the tab bar, which has the window's
+        // buttons and Home now (8 December 2026).
+        .padding(.top, Theme.panelPad)
         .padding(.bottom, Theme.panelPad)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
-        .gesture(WindowDragGesture())
     }
 
     private var summary: String {

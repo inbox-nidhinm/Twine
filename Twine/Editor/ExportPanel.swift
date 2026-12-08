@@ -107,9 +107,8 @@ struct ExportPanel: View {
                 .foregroundStyle(Theme.textPrimary)
                 .lineLimit(2)
                 .padding(.horizontal, Theme.panelPad)
-                // Clear of the window's close, minimise and zoom buttons, as
-                // the layers panel's name is.
-                .padding(.top, Theme.space44)
+                // Under the tab bar, which has the window's buttons.
+                .padding(.top, Theme.panelPad)
                 .padding(.bottom, Theme.panelPad)
             // The settings under the name, where the eye lands; Export at
             // the foot (26 November 2026: all of it sat at the foot before).

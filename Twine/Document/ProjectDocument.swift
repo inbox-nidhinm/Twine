@@ -432,6 +432,7 @@ final class ProjectDocument: NSDocument {
         }
         move(to: target) { error in
             if let error { NSApp.presentError(error) }
+            OpenProjects.shared.noteRenamed()
             done(error == nil)
         }
     }

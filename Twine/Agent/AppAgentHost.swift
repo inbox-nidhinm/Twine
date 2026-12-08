@@ -7,13 +7,13 @@ import MotionRendering
 import MotionExport
 import MotionAgent
 
-/// The AI tools' way into the app: whatever project the one window shows,
+/// The AI tools' way into the app: the project whose tab is showing,
 /// through the same controller the canvas and the panels use, so a change
 /// an AI makes is drawn, saved and undone as the person's own are.
 @MainActor
 final class AppAgentHost: AgentHost {
     private var editorWindow: EditorWindowController? {
-        MainWindow.window.windowController as? EditorWindowController
+        OpenProjects.shared.activeEditor
     }
 
     private var controller: EditorController? {

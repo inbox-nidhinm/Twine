@@ -3,26 +3,34 @@ import AppKit
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     /// Home is greyed out while the home screen is what is showing.
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        if item.action == #selector(showHome(_:)) { return Self.showsProject }
-        if item.action == #selector(closeProjectOrWindow(_:)) { item.title = Self.showsProject ? "Close Project" : "Close" }
-        return true
+        switch item.action {
+        case #selector(showHome(_:)), #selector(closeProjectOrWindow(_:)):
+            return Self.showsProject
+        case #selector(showNextTab(_:)), #selector(showPreviousTab(_:)):
+            return !OpenProjects.shared.tabs.isEmpty
+        default:
+            return true
+        }
     }
 
     /// Whether the window is showing a project, not the home screen.
-    static var showsProject: Bool { MainWindow.window.windowController is EditorWindowController }
+    static var showsProject: Bool { OpenProjects.shared.active != nil }
 
-    /// File > Close (Command-W). In a project it closes the project and
-    /// goes Home, as closing a file does in Figma or Jitter: closing the
-    /// one window quits, so Command-W used to take the whole app away. On
-    /// the home screen it closes the window, which quits, as the red
-    /// button always does.
+    /// File > Close Tab (Command-W): closes the project showing, which
+    /// saves, and shows the tab beside it. Home stays: it is not closed.
+    /// An export running in the project asks first.
     @objc func closeProjectOrWindow(_ sender: Any?) {
-        guard Self.showsProject else { return MainWindow.window.performClose(sender) }
-        guard Self.isExporting else { return showHome(sender) }
-        Self.askToStopExport(or: "Stop and Close", remember: false) { [weak self] stop in
-            if stop { self?.showHome(sender) }
-        }
+        OpenProjects.shared.closeActive()
     }
+
+    /// File > New Tab (Command-T): the tab bar's plus menu, New Project or
+    /// Open Project, picked with the arrows and Return.
+    @objc func showNewTabMenu(_ sender: Any?) {
+        TabBar.showPlusMenu(fromKeyboard: true)
+    }
+
+    @objc func showNextTab(_ sender: Any?) { OpenProjects.shared.showNeighbour(forward: true) }
+    @objc func showPreviousTab(_ sender: Any?) { OpenProjects.shared.showNeighbour(forward: false) }
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         // Before anything reads a setting or the projects folder.
@@ -50,7 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool { false }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !flag { HomeWindowController.shared.showWindow(nil) }
+        if !flag { OpenProjects.shared.active == nil ? HomeWindowController.shared.showWindow(nil) : MainWindowController.shared.showWindow(nil) }
         return false
     }
 

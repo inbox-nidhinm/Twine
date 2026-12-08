@@ -1,14 +1,25 @@
 import AppKit
 import SwiftUI
 
-/// The home screen, in the app's one window (`MainWindow`): shown at launch,
-/// and whenever Home is chosen, which saves and closes the project that was
-/// in the window.
-final class HomeWindowController: NSWindowController, NSWindowDelegate {
+/// The home screen: the first tab of the app's one window (`MainWindow`),
+/// shown at launch and whenever Home is chosen. Showing it leaves every open
+/// project open, in its tab. Like a project's editor it holds no window of
+/// its own; the window's controller passes the menus' commands here while it
+/// shows.
+final class HomeWindowController: NSWindowController {
     static let shared = HomeWindowController()
 
     let library = Library()
-    private let menus = MenuHost()
+    let menus = MenuHost()
+    /// The home screen's views, made once and kept, so it comes back as it
+    /// was left.
+    var content: NSView {
+        if let made { return made }
+        let view = NSHostingView(rootView: HomeView(library: library).environment(menus))
+        made = view
+        return view
+    }
+    private var made: NSView?
 
     private init() {
         super.init(window: nil)
@@ -17,28 +28,22 @@ final class HomeWindowController: NSWindowController, NSWindowDelegate {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("not built from a nib") }
 
-    /// Turns the window into the home screen, closing any project in it. The
-    /// list refreshes again once that project has saved, for its thumbnail.
+    /// Shows the home tab.
     override func showWindow(_ sender: Any?) {
-        if window !== MainWindow.window || MainWindow.window.windowController !== self {
-            let window = MainWindow.take { [weak self] in self?.library.refresh() }
-            self.window = window
-            window.windowController = self
-            window.menus = menus
-            window.delegate = self
-            window.title = "Twine"
-            // `present` keeps the window from sizing itself to the home screen.
-            MainWindow.present(NSHostingView(rootView: HomeView(library: library).environment(menus)), in: window)
-        }
+        OpenProjects.shared.showHome()
+    }
+
+    /// The home tab has come into the window: the list refreshes, for new
+    /// files and the thumbnails of projects saved since.
+    func didShow() {
         library.refresh()
-        super.showWindow(sender)
     }
 
     /// Raises the ⌘K search card, or with it up, puts it away.
     @objc func showSearch(_ sender: Any?) {
         guard library.search == nil else {
             library.search = nil
-            window?.makeFirstResponder(nil)
+            MainWindow.window.makeFirstResponder(nil)
             return
         }
         guard !OnboardingState.shared.isShowing else { return }
@@ -48,13 +53,14 @@ final class HomeWindowController: NSWindowController, NSWindowDelegate {
         library.search = library.searchSource()
     }
 
-    func windowDidBecomeKey(_ notification: Notification) {
-        // Renames and new files from the Finder show up when you come back.
-        library.refresh()
+    /// A project's tab takes the window: menus and the search card close.
+    func setAside() {
+        menus.dismiss()
+        library.search = nil
     }
 
-    func windowWillClose(_ notification: Notification) {
-        guard window?.windowController === self else { return }
+    /// The window is closing, which quits.
+    func windowClosing() {
         menus.dismiss()
         library.showVersionHistory = false
         library.search = nil

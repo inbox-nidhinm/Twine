@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 309
+    static let pushes = 310
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -40,6 +40,18 @@ enum VersionHistory {
     }
 
     static let builds: [Build] = [
+        .init(date: "8 December 2026", title: "Project tabs", features: [
+            "Several projects open at once, each in a tab. A bar along the top of the window holds the window's buttons, Home as the first tab, a tab for every open project and a plus button, whose menu makes a new project or opens one. Opening a project, from Home, the Finder, File > Open or an AI app, adds a tab and shows it; one already open shows its tab again. Hover a tab for its close button, and drag tabs sideways to put them in another order; Home stays first.",
+            "Every tab keeps its own state: selection, playhead, zoom and place on the canvas, Animate or Design, the panels shown, open groups, scroll places and undo. Going to another tab pauses playback and leaves the rest as it is, and coming back finds it exactly so. Undo, the menus, dropped files, export and AI apps act on the tab showing, and each project saves by itself. A tab out of sight draws nothing; an export started there carries on.",
+            "Home is a tab: going Home no longer closes the project you were in. Closing a tab saves the project and shows the tab to its right, or to its left, or Home.",
+            "Keys for tabs: ⌘T for the plus menu, ⌘W to close the tab, ⌘1 for Home, ⌘2 to ⌘8 for the projects by place and ⌘9 for the last, ⌃Tab and ⌃⇧Tab for the next and the one before. They are on the shortcuts card.",
+            "The editor is one flush surface: the tab bar, Layers, the canvas, the inspector and the timeline meet edge to edge with a hairline between, where they floated as rounded cards with gaps. The canvas has the space between the panels to itself, and a hidden panel hands it more. The layers panel's header keeps the project's name and specs.",
+        ], misc: [
+            "Hide Layers and Hide Inspector moved from ⌘1 and ⌘2 to ⌥⌘1 and ⌥⌘2, to make room for the tabs' keys.",
+            "⌘W on Home does nothing now (it closed the window, which quit). The red button still quits, saving every open project first.",
+            "The Home button left the layers panel: Home is the first tab, and ⌃⌘H still goes there.",
+            "Going to another tab while a project exports leaves the export running; closing its tab asks first.",
+        ]),
         .init(date: "3 December 2026", title: "Charcoal Hatching", features: [
             "Charcoal Hatching, the Figma shader of that name, as an effect: the layer drawn again as charcoal lines on warm paper, thicker where it is dark, crossed in the shadows, wobbling and breaking on the paper's grain. Add it from the Effects menu on any layer, a photo, a video, a shape or a whole frame. Its row has the gap between lines, how much shows, and the paper and ink; its settings button opens every one of Figma's settings in four groups (Lines, Charcoal, Tone and Colour), Chalk on ink among them. Its lines are a fixed size, set by that gap rather than Figma's lines across, so a small picture and a full-frame one show the same lines and grain. The hatching follows the layer: moved, turned or scaled it shows the same lines, resized its lines keep their size, and it stays sharp however far you zoom while keeping Figma's tone. It looks the same on the canvas, in the export preview and in every export; a Lottie leaves it out.",
             "Colour Roll, a Text preset: the letters type on one at a time, as Typewriter's do, each arriving in a pale grey and rolling into the text's own colour over the next two letters, so a wave of colour follows the typing. The arriving colour is yours to choose (From, in its settings), the bar's length sets the pace and its easing the roll, and it works on words or lines too. Its Out runs the other way: each letter rolls into the colour, then goes. It plays the same in every export, a Lottie included.",

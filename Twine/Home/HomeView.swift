@@ -31,8 +31,9 @@ struct HomeView: View {
     /// editor's layers panel takes, so the two screens share a left edge.
     private let sidebar: CGFloat = Theme.panelWidth - Theme.floatInset * 2
     /// Where the rule under both titles lands from the top of the window.
-    /// Shared, so the wordmark and the shelf title sit on one line.
-    private let titleBlock: CGFloat = 94
+    /// Shared, so the wordmark and the shelf title sit on one line. Below
+    /// the tab bar, which took the traffic lights' room from it.
+    private let titleBlock: CGFloat = 94 - Theme.tabBarHeight
     /// re-Flip's card: 158 wide, a square thumbnail inset 5, the name and
     /// date inset 12 under it, and 12 of foot.
     private let card: CGFloat = 158
@@ -44,22 +45,25 @@ struct HomeView: View {
     private let margin: CGFloat = 18
 
     var body: some View {
-        HStack(spacing: 0) {
-            sidebarColumn
-            if library.showsSettings {
-                SettingsPage(library: library, margin: margin, titleBlock: titleBlock)
-            } else {
-                shelf
+        VStack(spacing: 0) {
+            TabBar()
+            HStack(spacing: 0) {
+                sidebarColumn
+                if library.showsSettings {
+                    SettingsPage(library: library, margin: margin, titleBlock: titleBlock)
+                } else {
+                    shelf
+                }
             }
-        }
-        .background(Theme.canvas.grained())
-        // The app's arrow everywhere, never the system's.
-        .background(CursorArea())
-        .overlay(alignment: .top) {
-            if let text = library.notice {
-                NoticeCard(notice: Notice(text: text, state: .note)) { library.say(nil) }
-                    .padding(Theme.floatInset)
-                    .transition(.opacity)
+            .background(Theme.canvas.grained())
+            // The app's arrow everywhere, never the system's.
+            .background(CursorArea())
+            .overlay(alignment: .top) {
+                if let text = library.notice {
+                    NoticeCard(notice: Notice(text: text, state: .note)) { library.say(nil) }
+                        .padding(Theme.floatInset)
+                        .transition(.opacity)
+                }
             }
         }
         .overlay {

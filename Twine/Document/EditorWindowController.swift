@@ -4,45 +4,88 @@ import SwiftUI
 import MotionEditing
 import MotionExport
 
-/// A project's editor, in the app's one window (`MainWindow`), which it takes
-/// from the home screen or from the project before. It sits in the responder
-/// chain, so the View menu's commands find the editor.
-final class EditorWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation {
+/// A project's editor: its tab in the app's one window (`MainWindow`). It
+/// holds no window of its own (AppKit's documents want a window controller,
+/// and closing one with a window would close the app's): its views, kept for
+/// as long as the project is open, are put in the window while its tab
+/// shows (`OpenProjects`). The window's controller passes the menus'
+/// commands here, so the View menu's commands find the editor.
+final class EditorWindowController: NSWindowController, NSMenuItemValidation {
     private let editor: EditorModel
     let controller: EditorController
-    private let menus = MenuHost()
+    let menus = MenuHost()
+    /// The tab's views, made once: kept while the tab is set aside, so it
+    /// comes back with its scroll places, open groups and zoom as they were.
+    let content: NSView
 
     init(document: ProjectDocument, store: ProjectStore) {
         editor = document.editor
         controller = EditorController(store: store, editor: document.editor)
         controller.document = document
-        let window = MainWindow.take { HomeWindowController.shared.library.refresh() }
-        super.init(window: window)
-        window.windowController = self
-        window.menus = menus
-        // Files dropped anywhere in the window come in, not only on the
-        // canvas: a sound dragged onto the timeline used to slide back.
-        window.registerForDraggedTypes([.fileURL])
-
         let root = EditorView(document: document, store: store, editor: editor, controller: controller)
             .environment(menus)
-        window.delegate = self
+        content = NSHostingView(rootView: root)
+        super.init(window: nil)
         shouldCascadeWindows = false
-        MainWindow.present(NSHostingView(rootView: root), in: window)
         editor.exports.request = { [weak self] in self?.export($0) }
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("not built from a nib") }
 
+    /// AppKit shows a document's windows when it opens, and again when it
+    /// is opened while already open: either way its tab shows.
     override func showWindow(_ sender: Any?) {
-        super.showWindow(sender)
-        if let window { TrafficLights.retry(in: window) }
+        guard let document = document as? ProjectDocument else { return }
+        OpenProjects.shared.show(document)
     }
 
-    /// Gives the window up to the home screen or another project: typing
-    /// finishes, playback, menus and any export stop, and the project closes
-    /// once it has saved.
+    /// The window the tab shows in, the app's one.
+    private var hostWindow: NSWindow { MainWindow.window }
+
+    // MARK: The project's own commands
+
+    /// The File menu's commands that are the project's (`NSDocument`'s) to
+    /// answer. AppKit finds a document through the window's own controller,
+    /// which has none now, so the showing tab's editor answers for its
+    /// project and hands each one on.
+    private nonisolated static let projectCommands: Set<Selector> = [
+        #selector(NSDocument.save(_:)), #selector(NSDocument.duplicate(_:)), #selector(NSDocument.rename(_:)),
+        #selector(NSDocument.move(_:)), #selector(NSDocument.browseVersions(_:)), #selector(NSDocument.showInFinder(_:)),
+    ]
+
+    /// The project, read on the main thread, where menus ask.
+    private nonisolated var projectForCommands: AnyObject? {
+        guard Thread.isMainThread else { return nil }
+        nonisolated(unsafe) var found: AnyObject?
+        MainActor.assumeIsolated { found = document }
+        return found
+    }
+
+    nonisolated override func responds(to selector: Selector!) -> Bool {
+        if let selector, Self.projectCommands.contains(selector) { return projectForCommands != nil }
+        return super.responds(to: selector)
+    }
+
+    nonisolated override func forwardingTarget(for selector: Selector!) -> Any? {
+        if let selector, Self.projectCommands.contains(selector) { return projectForCommands }
+        return super.forwardingTarget(for: selector)
+    }
+
+    /// The tab is put aside for another: typing finishes, menus close and
+    /// playback stops. Everything else stays as it is for its return. An
+    /// export carries on.
+    func setAside() {
+        menus.dismiss()
+        editor.search = nil
+        controller.finishEditing()
+        controller.stop()
+        // The export screen's preview too: a tab out of sight plays nothing.
+        editor.exportPlayer?.pause()
+    }
+
+    /// Closes the tab's project: typing finishes, playback, menus and any
+    /// export stop, and the project closes once it has saved.
     func leave(then: @escaping () -> Void) {
         menus.dismiss()
         controller.finishEditing()
@@ -50,10 +93,21 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, NSMenu
         controller.stop()
         editor.exports.cancel()
         let document = document as? ProjectDocument
-        window?.delegate = nil
-        window = nil
         document?.removeWindowController(self)
         if let document { document.closeAfterSaving(then: then) } else { then() }
+    }
+
+    /// The window is closing, which quits. The project is saved here, not
+    /// left to the quit: a window of its own used to save it as it closed,
+    /// and every open project has changes of its own to keep.
+    func windowClosing() {
+        menus.dismiss()
+        controller.finishEditing()
+        controller.closeDown()
+        editor.exports.cancel()
+        if let document = document as? ProjectDocument, document.hasUnautosavedChanges || document.isDocumentEdited {
+            document.autosave(withImplicitCancellability: false) { _ in }
+        }
     }
 
     // MARK: Dropped files
@@ -78,26 +132,6 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, NSMenu
         return urls.filter { MediaImport.kind(of: $0) != nil }
     }
 
-    // MARK: NSWindowDelegate
-
-    /// Closing stops an export that is running, so it asks first.
-    func windowShouldClose(_ sender: NSWindow) -> Bool {
-        guard editor.exports.isExporting, !AppDelegate.exportStopAgreed else { return true }
-        AppDelegate.askToStopExport(or: "Stop and Close") { stop in
-            if stop { sender.close() }
-        }
-        return false
-    }
-
-    /// Closing the window closes the project and, as it is the only window,
-    /// the app.
-    func windowWillClose(_ notification: Notification) {
-        menus.dismiss()
-        controller.finishEditing()
-        controller.closeDown()
-        editor.exports.cancel()
-    }
-
     // MARK: File menu
 
     /// Brings up the export panel, or with it up, exports as it is set.
@@ -111,12 +145,12 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, NSMenu
         controller.stop()
         editor.exports.begin(format: format, project: controller.project, time: editor.time,
                              design: editor.mode == .design, name: exportName,
-                             media: (document as? ProjectDocument)?.mediaURLs ?? [:], window: window)
+                             media: (document as? ProjectDocument)?.mediaURLs ?? [:], window: hostWindow)
     }
 
     /// Asks for pictures, video or sound to bring in as layers.
     @objc func importMedia(_ sender: Any?) {
-        guard let window else { return }
+        let window = hostWindow
         let panel = NSOpenPanel()
         panel.allowedContentTypes = MediaImport.types
         panel.allowsMultipleSelection = true
@@ -128,7 +162,10 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, NSMenu
 
     /// The project's name without its extension, which Finder shows in
     /// `displayName` when extensions are on.
-    private var exportName: String {
+    private var exportName: String { projectName }
+
+    /// The project's name, for the window's title.
+    var projectName: String {
         let document = document as? NSDocument
         return document?.fileURL?.deletingPathExtension().lastPathComponent ?? document?.displayName ?? "Untitled"
     }
@@ -182,9 +219,9 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, NSMenu
 
     /// Raises the stagger card over the top of the timeline.
     @objc func staggerActions(_ sender: Any?) {
-        guard let height = window?.contentView?.bounds.height else { return }
-        let origin = CGPoint(x: Theme.floatInset + Theme.floatGap,
-                             y: height - Theme.floatInset - editor.timelineHeight + Theme.barRow + 4)
+        guard let height = hostWindow.contentView?.bounds.height else { return }
+        let origin = CGPoint(x: Theme.floatGap,
+                             y: height - editor.timelineHeight + Theme.barRow + 4)
         menus.showPopup(at: origin) {
             StaggerCard(controller: controller) { [menus] in menus.dismiss() }
         }
@@ -200,7 +237,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, NSMenu
     @objc func showSearch(_ sender: Any?) {
         guard editor.search == nil else {
             editor.search = nil
-            window?.makeFirstResponder((window as? ChromelessWindow)?.preferredResponder)
+            hostWindow.makeFirstResponder((hostWindow as? ChromelessWindow)?.preferredResponder)
             return
         }
         guard !OnboardingState.shared.isShowing, !editor.showExport else { return }
