@@ -101,8 +101,14 @@ struct TextImage {
         // The stroke follows the letters' outlines, centred on them, inside
         // (clipped to them) or outside (clipped away from them), as a
         // shape's does; the fill goes under it.
-        let outlines = CGMutablePath()
-        for line in lines { Self.addOutlines(of: line, within: characters, at: baseline(line), to: outlines) }
+        let pieces = CGMutablePath()
+        for line in lines { Self.addOutlines(of: line, within: characters, at: baseline(line), to: pieces) }
+        // Fonts build letters from overlapping contours (a variable font's
+        // "A" is its legs and a crossbar), so stroking them as they come
+        // draws the edges hidden inside the letter. Merged into the area the
+        // fill covers, only the outer edge is stroked, as Figma does, and
+        // letters set tight enough to touch share one outline.
+        let outlines = pieces.normalized(using: .winding)
         context.setStrokeColor(stroke.color.cgColor)
         context.setLineJoin(stroke.join.cg)
         context.setMiterLimit(4)
