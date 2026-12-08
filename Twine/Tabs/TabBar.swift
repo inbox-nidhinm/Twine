@@ -99,7 +99,7 @@ struct TabBar: View {
                         // shows, so a tab never changes width under the pointer.
                         .padding(.trailing, Theme.tabClose + Theme.space10)
                         .frame(height: Theme.tabBarHeight)
-                        .background(on ? Theme.panelRaised : over ? Theme.rowHover : .clear)
+                        .background(on ? Theme.canvas : over ? Theme.rowHover : .clear)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -203,7 +203,7 @@ private struct IconCell: View {
             IconView(icon, size: Theme.iconRow)
                 .foregroundStyle(on || hovering ? Theme.textPrimary : Theme.textSecondary)
                 .frame(width: Theme.tabSquare, height: Theme.tabBarHeight)
-                .background(on ? Theme.panelRaised : hovering ? Theme.rowHover : .clear)
+                .background(on ? Theme.canvas : hovering ? Theme.rowHover : .clear)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
