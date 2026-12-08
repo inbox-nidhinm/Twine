@@ -232,7 +232,9 @@ public enum Theme {
     /// before Home's tab.
     public static let tabBarHeight: CGFloat = barRow
     public static let trafficLightsInset: CGFloat = 20
-    public static let tabBarLead: CGFloat = 84
+    /// The lights end 74 in (three 14 wide, 20 apart, from 20), and the
+    /// same 20 is left after them as before them.
+    public static let tabBarLead: CGFloat = 94
     /// A tab is as tall as the bar, parted from the next by a hairline, and
     /// as wide as its name (up to `tabWidestName` of it) with `tabPad`
     /// before it and room after for the close button that hovering shows.
