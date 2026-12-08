@@ -27,11 +27,11 @@ struct HomeView: View {
     /// creations folder itself for All Projects.
     @State private var dropTarget: URL?
 
-    /// 216 plus the float inset either side is `panelWidth`, the column the
+    /// `panelWidth`, the column the
     /// editor's layers panel takes, so the two screens share a left edge.
-    private let sidebar: CGFloat = Theme.panelWidth - Theme.floatInset * 2
+    private let sidebar: CGFloat = Theme.panelWidth
     /// Where the rule under both titles lands from the top of the window.
-    /// Shared, so the wordmark and the shelf title sit on one line. Below
+    /// Shared with Settings, so both titles sit on one line. Below
     /// the tab bar, which took the traffic lights' room from it.
     private let titleBlock: CGFloat = 94 - Theme.tabBarHeight
     /// re-Flip's card: 158 wide, a square thumbnail inset 5, the name and
@@ -118,19 +118,6 @@ struct HomeView: View {
 
     private var sidebarColumn: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Twine")
-                .displayTitle(24)
-                .foregroundStyle(Theme.textPrimary)
-                .padding(.horizontal, Theme.panelPad)
-                .padding(.bottom, Theme.space12)
-                .frame(height: titleBlock - Theme.floatInset, alignment: .bottomLeading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-            Rectangle().fill(Theme.border)
-                .frame(height: Theme.hairline)
-                .padding(.horizontal, Theme.panelPad)
-                .padding(.bottom, Theme.rowGap)
-
             // The folders scroll when there are more than fit (5 October
             // 2026): before, every one made the sidebar taller and the window
             // grew to hold it. Settings stays at the foot, outside.
@@ -174,10 +161,12 @@ struct HomeView: View {
             }
             .padding(.bottom, Theme.rowGap)
         }
+        .padding(.top, Theme.rowGap)
         .frame(width: sidebar)
         .frame(maxHeight: .infinity)
-        .floatingPanel()
-        .padding(Theme.floatInset)
+        // Flush with the tab bar and the shelf, as the editor's panels are
+        // (9 December 2026): it was a floating card under a wordmark.
+        .flushPanel(edge: .trailing)
     }
 
     /// One line in the sidebar, at the layer row's measurements: 32 tall, the
@@ -307,7 +296,8 @@ struct HomeView: View {
                     .displayTitle(21)
                     .foregroundStyle(Theme.textPrimary)
                 Spacer(minLength: 0)
-                searchField
+                // Search is the tab bar's, at its right end (9 December
+                // 2026): the field that narrowed the shelf went with it.
                 MenuField(value: library.sortsByName ? "Name" : "Last edited", entries: {
                     [.item("Last edited", checked: !library.sortsByName) { library.sortsByName = false },
                      .item("Name", checked: library.sortsByName) { library.sortsByName = true }]
@@ -345,28 +335,6 @@ struct HomeView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    /// Narrows the shelf to the projects whose names hold what is typed;
-    /// Escape empties it.
-    private var searchField: some View {
-        HStack(spacing: Theme.space6) {
-            IconView(.search, size: Theme.iconRow)
-                .foregroundStyle(Theme.textTertiary)
-            TextField("Search", text: $library.filter)
-                .textFieldStyle(.plain)
-                .font(ThemeFont.label)
-                .foregroundStyle(Theme.textPrimary)
-                .autocorrectionDisabled()
-                .onExitCommand {
-                    library.filter = ""
-                    MainWindow.window.makeFirstResponder(nil)
-                }
-        }
-        .padding(.horizontal, Theme.space8)
-        .frame(width: Theme.homeSearch, height: Theme.button)
-        .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(Theme.panelRaised.opacity(0.5)))
-        .help("Show only the projects whose names hold this")
     }
 
     /// A card's worth of dashed outline with a plus: New Project, on an

@@ -26,6 +26,9 @@ public enum Theme {
     public static let canvas = Color(red: 0x1E / 255, green: 0x1E / 255, blue: 0x1E / 255)
     /// #212121 (DialKit's glass). Every floating card.
     public static let panel = Color(red: 0x21 / 255, green: 0x21 / 255, blue: 0x21 / 255)
+    /// #282828. The tab bar: a little lighter than the canvas and the panels
+    /// under it, so it reads as the window's own bar (9 December 2026).
+    public static let tabBar = Color(red: 0x28 / 255, green: 0x28 / 255, blue: 0x28 / 255)
     /// #2C2C2C (DialKit's surface, white at 5% over the glass). Fields,
     /// trays, and hover over `panel`.
     public static let panelRaised = Color(red: 0x2C / 255, green: 0x2C / 255, blue: 0x2C / 255)
@@ -230,12 +233,14 @@ public enum Theme {
     public static let tabBarHeight: CGFloat = barRow
     public static let trafficLightsInset: CGFloat = 20
     public static let tabBarLead: CGFloat = 84
-    /// A tab: as tall as a mode button's tray, Home's square, a project's
-    /// as wide as room allows between the two widths.
-    public static let tab: CGFloat = 28
-    public static let tabWidestName: CGFloat = 200
-    public static let tabNarrowest: CGFloat = 64
-    public static let tabGap: CGFloat = 2
+    /// A tab is as tall as the bar, parted from the next by a hairline, and
+    /// as wide as its name (up to `tabWidestName` of it) with `tabPad`
+    /// before it and room after for the close button that hovering shows.
+    /// Home's tab, the plus and search are `tabSquare` wide.
+    public static let tabSquare: CGFloat = barRow
+    public static let tabWidestName: CGFloat = 180
+    public static let tabPad: CGFloat = 14
+    public static let tabClose: CGFloat = 18
 
     // MARK: Radii (radius/*)
 
