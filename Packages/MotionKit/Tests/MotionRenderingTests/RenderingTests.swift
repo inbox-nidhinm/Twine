@@ -152,6 +152,38 @@ private func transparentComposition(_ size: Int = 64) -> Composition {
         #expect(pixel(image, 54, 44).b > 245 && pixel(image, 54, 44).a > 245, "\(pixel(image, 54, 44))")
     }
 
+    @Test func aBlurringGroupShownFarBiggerThanItsPictureStaysSharp() throws {
+        // A group 2,000 points across shown 40 times bigger: its picture is
+        // held to 4,096 pixels, about 2 a point, so drawn from it the
+        // copies would show a point of the group as 2 pixels enlarged to 40
+        // (the user's title, deep in a zoom, came out as soft blobs). Its
+        // copies are drawn from the layers themselves instead.
+        let red = shape(at: .zero, size: Size2(1, 1))
+        let blue = shape(fill: RGBA(0, 0, 1), at: Vec2(1, 0), size: Size2(1, 1))
+        var group = Layer(name: "G", content: .group(GroupContent(children: [red, blue])),
+                          size: Size2(2000, 2000), position: .zero)
+        group.transform.anchor = .zero
+        group.transform.scale = Vec2(40, 40)
+        // Half a point a second at 10 fps: the copies spread over 2 pixels.
+        var slide = Action(target: group.id, start: 0, duration: 2, easing: .linear,
+                           spec: .move(MoveAction(mode: .by, end: Vec2(1, 0))))
+        slide.motionBlur = 1
+        let composition = Composition(width: 64, height: 64, frameRate: FrameRate(frames: 10),
+                                      background: Background(isTransparent: true))
+        let project = Project(composition: composition, layers: [group], actions: [slide])
+        let scene = evaluate(project, at: 1, motionBlur: .preview)
+        guard case .spread = try #require(scene.layer(group.id)).motion else {
+            Issue.record("the group does not blur")
+            return
+        }
+        let image = try #require(OffscreenRenderer(pixelWidth: 64, pixelHeight: 64)?.image(of: scene))
+        // At 1 s the red square spans x 0.5 to 40.5 and the blue one 40.5
+        // to 80.5: a few pixels from the edge each is its own colour.
+        let nearRed = pixel(image, 35, 20), nearBlue = pixel(image, 46, 20)
+        #expect(nearRed.r > 245 && nearRed.b < 10, "\(nearRed)")
+        #expect(nearBlue.b > 245 && nearBlue.r < 10, "\(nearBlue)")
+    }
+
     @Test func motionBlurKeepsAColourWhereEveryCopyCovers() throws {
         // A light card moving slowly: where every moment covers it, the
         // average is the card's own colour. Drawn as 24 copies at a 24th of

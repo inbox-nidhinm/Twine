@@ -1401,8 +1401,17 @@ final class MotionCopies {
             if body.compositingFilter == nil { body.compositingFilter = add }
             let side = max(size.width, size.height, 1)
             let pictureScale = max(1, min(scale, Self.maxPicture / side))
-            if body.rasterizationScale != pictureScale { body.rasterizationScale = pictureScale }
-            if !body.shouldRasterize { body.shouldRasterize = true }
+            // Shown far bigger than its picture can hold (a large group zoomed
+            // hundreds of times, only a sliver of it on screen), the picture
+            // would be enlarged into blobs: the copies are drawn from the
+            // layers instead, each sharp at its own scale, which costs more
+            // but only while such a layer blurs.
+            if scale <= pictureScale * Self.coarsest {
+                if body.rasterizationScale != pictureScale { body.rasterizationScale = pictureScale }
+                if !body.shouldRasterize { body.shouldRasterize = true }
+            } else if body.shouldRasterize {
+                body.shouldRasterize = false
+            }
             // Just under full, so the copies are drawn together, apart,
             // before they are laid over the rest: a group only forms when
             // it fades.
@@ -1419,6 +1428,12 @@ final class MotionCopies {
 
     /// The most pixels a side the body's picture is drawn at.
     static let maxPicture: CGFloat = 4096
+
+    /// How many times the body's picture may be enlarged on screen before
+    /// the copies are drawn from the layers themselves instead: enough that
+    /// zooming the canvas in on a blurring group keeps the quick picture,
+    /// which the blur smears anyway, far short of a deep zoom's hundreds.
+    static let coarsest: CGFloat = 8
 
     /// Fades by a thousandth, which no pixel shows.
     static let grouped: Float = 0.999
