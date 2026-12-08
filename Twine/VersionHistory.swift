@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 307
+    static let pushes = 308
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -51,6 +51,7 @@ enum VersionHistory {
             "Exports of projects with many sounds no longer stop at a few percent. Opening a project with as many sounds as the Mac has processor cores (ten, in one project) left every sound's waveform waiting for ever, and the export's sound waited behind them, so the movie never got past its first second. Waveforms are now read one sound at a time, off the threads the sound reading itself needs.",
             "A text's stroke follows only the outer edge of its letters, as Figma's does. Many fonts, variable ones especially, build a letter from overlapping pieces (an A's legs and crossbar, a t's stem and bar), and the stroke used to trace every piece, so stray lines showed inside the letters; letters set close enough to touch drew lines across each other too. The letters' outlines are now merged before the stroke is drawn, and inside and outside strokes clip to the merged shape.",
             "Motion blur on a group shown far bigger than its own size, such as a zoom deep into a scene, no longer turns what is inside it into soft blobs on the canvas and in previews. The blur's copies were made from one picture of the group, held to a few thousand pixels across its whole size, so a title on a small part of it came out a few pixels wide and enlarged hundreds of times. Such a group's copies are now drawn from its layers, each sharp at its own size. Exports were never affected.",
+            "In Animate a click picks what you can see at that moment. A layer faded out, not yet faded in, shut behind its reveal, or a line still to be drawn by its trim used to catch the click and take the selection from what showed beneath it, so later scenes stacked on top got in the way; so did a scene's frame whose layers had all faded out. Such layers are now passed over, by clicks, by hover and by a selection box. Where nothing you can see is under the pointer the hidden layer there is still picked, so a layer waiting at the start of its fade in can be clicked, and a layer already selected stays grabbable while it is out of sight. Design is as it was.",
         ]),
         .init(date: "26 November 2026", title: "Interface polish", features: [
             "A Grain switch in Settings, under Appearance: off, the panels, the canvas's surround, Home and the export screen are flat, without Flip's fine speckle. It changes the open window at once and is remembered.",

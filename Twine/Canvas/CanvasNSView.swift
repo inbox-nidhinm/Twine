@@ -42,7 +42,10 @@ final class CanvasNSView: NSView {
     private var hasFitted = false
     private var compositionSize: Size2?
 
-    private(set) var scene: ResolvedScene?
+    private(set) var scene: ResolvedScene? { didSet { seenCache = nil } }
+    /// `seenLayers` for the scene shown, worked out at the first press or
+    /// hover in Animate after it changed.
+    private var seenCache: Set<UUID>?
     /// Keeps the layers no action moves from one scene to the next.
     private let evaluation = EvaluationCache()
     /// The scene at a moment other than the playhead's, as last worked out.
@@ -613,7 +616,7 @@ final class CanvasNSView: NSView {
                 return id
             }
         }
-        guard let i = drawn(at: point, tolerance: tolerance, locked: locked, in: scene) else { return nil }
+        guard let i = front(at: point, tolerance: tolerance, locked: locked, in: scene) else { return nil }
         let layers = scene.layers
         // A template's cards are made as it plays, not kept: a click on
         // one, or on the video inside one, picks the template.
@@ -626,8 +629,25 @@ final class CanvasNSView: NSView {
         return deep ? id : inContext(id)
     }
 
-    /// The scene's index of the front layer drawn under `point`.
-    private func drawn(at point: Vec2, tolerance: Double, locked: Set<UUID>, in scene: ResolvedScene) -> Int? {
+    /// The scene's index of the layer a press at `point` lands on. In
+    /// Animate, what can be seen at this moment comes first (8 December
+    /// 2026, the user's request): a layer faded out, not yet faded in, or
+    /// shut behind its reveal used to catch the click over what showed
+    /// beneath it. A selected layer, or one in a selected group, counts as
+    /// seen, so it can still be dragged while it is out of sight; and where
+    /// nothing seen is under the pointer, the unseen layer there is picked,
+    /// so a layer parked at the start of its fade in can still be clicked.
+    private func front(at point: Vec2, tolerance: Double, locked: Set<UUID>, in scene: ResolvedScene) -> Int? {
+        if animating, let i = drawn(at: point, tolerance: tolerance, locked: locked, seenOnly: true, in: scene) {
+            return i
+        }
+        return drawn(at: point, tolerance: tolerance, locked: locked, seenOnly: false, in: scene)
+    }
+
+    /// The scene's index of the front layer drawn under `point`; with
+    /// `seenOnly`, of the front one that can be seen there now.
+    private func drawn(at point: Vec2, tolerance: Double, locked: Set<UUID>, seenOnly: Bool,
+                       in scene: ResolvedScene) -> Int? {
         // Front first, as drawn: layers in a frame in 3D by their depth.
         // By place, as `reversed()` and `for in` copied every layer looked at.
         let layers = scene.layers
@@ -641,9 +661,105 @@ final class CanvasNSView: NSView {
             // few screen points whatever the layer's own scale.
             let localTolerance = tolerance / max(sqrt(abs(world.determinant)), 1e-6)
             guard hits(layers[i], at: local, tolerance: localTolerance), shows(layers[i], at: local, in: scene) else { continue }
+            if seenOnly, !inSelection(layers[i].id, in: scene),
+               !isSeen(layers[i], at: local, tolerance: localTolerance, in: scene) { continue }
             return i
         }
         return nil
+    }
+
+    /// Below this a layer, with the groups it sits in, counts as unseen.
+    private static let seenOpacity = 0.01
+
+    /// Whether a layer is selected or sits in a selected group or frame.
+    /// Read through the scene, so nothing is copied or searched.
+    private func inSelection(_ id: UUID, in scene: ResolvedScene) -> Bool {
+        var current: UUID? = id
+        while let id = current {
+            if selection.contains(id) { return true }
+            current = scene.parentID(of: id)
+        }
+        return false
+    }
+
+    /// Whether a layer that is drawn under a point (in its own space) can be
+    /// seen there at this moment: its opacity, with every group's and frame's
+    /// round it, is above `seenOpacity`; no reveal round it, its own
+    /// included, is shut or leaves the point outside; and, while its letters
+    /// move one by one, one that shows is under the point. A reveal's open
+    /// part is taken where the layer sits at rest, as outlines are.
+    /// A frame or shape with no fill or stroke draws nothing of its own, so
+    /// it counts as seen only where something inside it shows: a scene's
+    /// frame whose layers have all faded out no longer covers the one
+    /// beneath it.
+    private func isSeen(_ resolved: ResolvedLayer, at local: CGPoint, tolerance: Double, in scene: ResolvedScene) -> Bool {
+        if !paintsItself(resolved), !seenLayers(in: scene).contains(resolved.id) { return false }
+        var point = Vec2(Double(local.x), Double(local.y))
+        if case .text(let text) = resolved.content, !text.units.isEmpty {
+            let onLetter = text.units.contains { unit in
+                guard unit.opacity > Self.seenOpacity, !unit.reveal.showsNothing,
+                      let inUnit = unit.transform.inverted?.apply(point) else { return false }
+                return CGRect(x: 0, y: 0, width: unit.box.width, height: unit.box.height)
+                    .insetBy(dx: -tolerance, dy: -tolerance).contains(inUnit.cg)
+            }
+            if !onLetter { return false }
+        }
+        var opacity = 1.0
+        var layer: ResolvedLayer? = resolved
+        while let current = layer {
+            opacity *= current.opacity
+            if opacity <= Self.seenOpacity { return false }
+            if case .clipped(let box) = current.reveal {
+                if box.showsNothing { return false }
+                let open = CGRect(x: box.x * current.size.width, y: box.y * current.size.height,
+                                  width: box.width * current.size.width, height: box.height * current.size.height)
+                if !open.contains(point.cg) { return false }
+            }
+            guard let up = current.projection.apply(point) else { return false }
+            point = up
+            layer = current.parentID.flatMap { scene.layer($0) }
+        }
+        return true
+    }
+
+    /// The layers that can be seen somewhere at this moment, with every
+    /// group and frame holding one: what a box drawn in Animate picks from.
+    private func seenLayers(in scene: ResolvedScene) -> Set<UUID> {
+        if let seenCache { return seenCache }
+        var shown: [UUID: Double] = [:]
+        func strength(_ id: UUID) -> Double {
+            if let known = shown[id] { return known }
+            guard let layer = scene.layer(id) else { return 1 }
+            let own = layer.reveal.showsNothing ? 0 : layer.opacity
+            let value = own * (layer.parentID.map(strength) ?? 1)
+            shown[id] = value
+            return value
+        }
+        var seen = Set<UUID>()
+        for layer in scene.layers where paintsItself(layer) {
+            guard strength(layer.id) > Self.seenOpacity else { continue }
+            if case .text(let text) = layer.content, !text.units.isEmpty,
+               !text.units.contains(where: { $0.opacity > Self.seenOpacity && !$0.reveal.showsNothing }) { continue }
+            var current: UUID? = layer.id
+            while let id = current, seen.insert(id).inserted {
+                current = scene.parentID(of: id)
+            }
+        }
+        seenCache = seen
+        return seen
+    }
+
+    /// Whether a layer draws something of its own: not a plain group, nor a
+    /// frame or shape with neither fill nor stroke.
+    private func paintsItself(_ layer: ResolvedLayer) -> Bool {
+        let outline: ResolvedShape?
+        switch layer.content {
+        case .shape(let s): outline = s
+        case .group: guard let frame = layer.frame else { return false }; outline = frame
+        default: outline = nil
+        }
+        guard let outline else { return true }
+        return !outline.fills.isEmpty || !outline.strokes.isEmpty
     }
 
     /// The template card the scene's layer `i` is, or holds it (a video
@@ -660,7 +776,7 @@ final class CanvasNSView: NSView {
     /// The template and card under `point`, for dropping files onto a card.
     func templateCard(at point: Vec2) -> (template: UUID, card: UUID)? {
         guard let scene, let controller,
-              let i = drawn(at: point, tolerance: 5 / zoom, locked: controller.project.lockedLayers, in: scene) else { return nil }
+              let i = front(at: point, tolerance: 5 / zoom, locked: controller.project.lockedLayers, in: scene) else { return nil }
         return templateCard(of: i, in: scene)
     }
 
@@ -694,7 +810,15 @@ final class CanvasNSView: NSView {
                 return true
             }
             let width = (shape.strokes.map(\.width).max() ?? 0) + tolerance * 2
-            return path.copy(strokingWithWidth: width, lineCap: .round, lineJoin: .round, miterLimit: 10).contains(local)
+            // A trimmed stroke is hit only along the part it draws, so a
+            // line still to grow in catches no clicks.
+            let trimmed = shape.strokes.compactMap(\.trimmed)
+            guard !trimmed.isEmpty, trimmed.count == shape.strokes.count else {
+                return path.copy(strokingWithWidth: width, lineCap: .round, lineJoin: .round, miterLimit: 10).contains(local)
+            }
+            return trimmed.contains {
+                $0.cgPath.copy(strokingWithWidth: width, lineCap: .round, lineJoin: .round, miterLimit: 10).contains(local)
+            }
         }
         return CGRect(origin: .zero, size: resolved.size.cg).insetBy(dx: -tolerance, dy: -tolerance).contains(local)
     }
@@ -1454,8 +1578,10 @@ final class CanvasNSView: NSView {
         // frame, a box only ever picked the frame). Begun on the empty
         // canvas, it picks among the top level's, as before.
         let pool = marquee.clickSelects.flatMap { project.layer(withID: $0)?.children } ?? project.layers
+        // In Animate, only what can be seen now, as with a click.
+        let seen = animating ? seenLayers(in: scene) : nil
         let hits = pool.filter { layer in
-            guard !layer.isLocked, let bounds = bounds(layer) else { return false }
+            guard !layer.isLocked, seen?.contains(layer.id) != false, let bounds = bounds(layer) else { return false }
             return bounds.intersects(box)
         }.map(\.id)
         controller.editor.selection = marquee.base.union(hits)
