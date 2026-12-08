@@ -7,6 +7,7 @@ import AVFoundation
 @MainActor
 final class Waveforms {
     nonisolated static let peaksPerSecond = 100.0
+    nonisolated private static let sampleRate = 8000.0
 
     private var peaks: [UUID: [Float]] = [:]
     private var reading: Set<UUID> = []
@@ -38,6 +39,14 @@ final class Waveforms {
         return nil
     }
 
+    /// Where the samples are read, one sound at a time. Never on Swift's
+    /// shared threads: AVFoundation decodes on those, so a read waiting on
+    /// them from one of them holds a thread it needs, and as many sounds as
+    /// the Mac has cores (ten in "ADAP - Alternate", 8 December 2026) took
+    /// them all. Every read and the export's sound then waited for ever, and
+    /// exports stopped at about a second in.
+    nonisolated private static let queue = DispatchQueue(label: "Twine.waveforms", qos: .utility)
+
     /// The tracks are awaited, not waited for: a task blocked on a
     /// semaphore for another task holds one of the few shared threads, and
     /// enough sounds read at once could leave none to finish the loading.
@@ -46,15 +55,22 @@ final class Waveforms {
         let tracks = (try? await asset.loadTracks(withMediaType: .audio)) ?? []
         // Every sound track mixed, as export hears them.
         guard !tracks.isEmpty, let reader = try? AVAssetReader(asset: asset) else { return [] }
-        let rate = 8000.0
         let output = AVAssetReaderAudioMixOutput(audioTracks: tracks, audioSettings: [
-            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: rate, AVNumberOfChannelsKey: 1,
+            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: sampleRate, AVNumberOfChannelsKey: 1,
             AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false,
             AVLinearPCMIsNonInterleaved: false,
         ])
         reader.add(output)
+        let job = ReaderBox(reader: reader, output: output)
+        return await withCheckedContinuation { done in
+            queue.async { done.resume(returning: peaks(from: job)) }
+        }
+    }
+
+    nonisolated private static func peaks(from job: ReaderBox) -> [Float] {
+        let reader = job.reader, output = job.output
         guard reader.startReading() else { return [] }
-        let perPeak = Int(rate / peaksPerSecond)
+        let perPeak = Int(sampleRate / peaksPerSecond)
         var result: [Float] = []
         var loudest: Int16 = 0
         var count = 0
@@ -77,4 +93,10 @@ final class Waveforms {
         let loudestPeak = result.max() ?? 0
         return loudestPeak > 0 ? result.map { $0 / loudestPeak } : result
     }
+}
+
+/// A reader and its output, handed to the waveform queue and used only there.
+private nonisolated struct ReaderBox: @unchecked Sendable {
+    let reader: AVAssetReader
+    let output: AVAssetReaderAudioMixOutput
 }

@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 304
+    static let pushes = 305
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -48,6 +48,7 @@ enum VersionHistory {
             "Resizing a hatched layer, or dragging one of its settings, no longer loads the processor as it did: a step of the drag costs about half what it did, and less than half zoomed in. While you drag, the hatching is drawn a little softer and at most 25 times a second, and sharp again the moment you pause or let go. The shader itself does its heavy work on a quarter of the pixels on a Retina screen.",
             "A video used at more than one moment at once (two layers of one clip, or one playing while another waits its turn) no longer slows everything to a crawl: each moment gets a reader of its own, up to four a file. In a 40 second test video of hatched clips and photos a 4K frame took a quarter to nearly a full second to draw; it now takes about a fiftieth, and the whole 4K export 44 seconds.",
             "A layer faded right out costs nothing while it waits: its video is not read and its hatching is not drawn until the frame it shows. Clips and pictures waiting off stage in a long video no longer weigh on the ones in view, and memory stays lower.",
+            "Exports of projects with many sounds no longer stop at a few percent. Opening a project with as many sounds as the Mac has processor cores (ten, in one project) left every sound's waveform waiting for ever, and the export's sound waited behind them, so the movie never got past its first second. Waveforms are now read one sound at a time, off the threads the sound reading itself needs.",
         ]),
         .init(date: "26 November 2026", title: "Interface polish", features: [
             "A Grain switch in Settings, under Appearance: off, the panels, the canvas's surround, Home and the export screen are flat, without Flip's fine speckle. It changes the open window at once and is remembered.",
