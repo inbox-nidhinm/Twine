@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 319
+    static let pushes = 320
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -47,7 +47,7 @@ enum VersionHistory {
             "Every tab keeps its own state: selection, playhead, zoom and place on the canvas, Animate or Design, the panels shown, open groups, scroll places and undo. Going to another tab pauses playback and leaves the rest as it is, and coming back finds it exactly so. Undo, the menus, dropped files, export and AI apps act on the tab showing, and each project saves by itself. A tab out of sight draws nothing; an export started there carries on.",
             "Home is a tab: going Home no longer closes the project you were in. Closing a tab saves the project and shows the tab to its right, or to its left, or Home.",
             "Keys for tabs: ⌘T for a new tab, ⌘W to close the tab, ⌘1 for Home, ⌘2 to ⌘8 for the projects by place and ⌘9 for the last, ⌃Tab and ⌃⇧Tab for the next and the one before. They are on the shortcuts card.",
-            "The editor is one flush surface: the tab bar, Layers, the canvas, the inspector and the timeline meet edge to edge with a hairline between, where they floated as rounded cards with gaps. The canvas has the space between the panels to itself, and a hidden panel hands it more. The layers panel's header keeps the project's name and specs. Home's cards are twice the size, so a project's picture is easier to read, and Home can be a list instead, a line a project with a small picture, its folder and its date: two buttons beside the order choose. Home's header has one blue Create new button, with Blank file and Start from template under it, and an icon for the order, which can now be Last opened as well as Last edited or Name. Home's sidebar is flush the same way, with the Twine wordmark over a line across it, level with the line under the shelf's title.",
+            "The editor is one flush surface: the tab bar, Layers, the canvas, the inspector and the timeline meet edge to edge with a hairline between, where they floated as rounded cards with gaps. The canvas has the space between the panels to itself, and a hidden panel hands it more. The layers panel's header keeps the project's name and specs. Home's cards are twice the size and share the shelf's whole width between them, so a project's picture is easier to read; a picture taller than a 16 by 9 one is cut to that height, its top showing, so every row is level, and Home can be a list instead, a line a project with a small picture, its folder and its date: two buttons beside the order choose. Home's header has one blue Create new button, with Blank file and Start from template under it, and an icon for the order, which can now be Last opened as well as Last edited or Name. Home's sidebar is flush the same way, with the Twine wordmark over a line across it, level with the line under the shelf's title.",
         ], misc: [
             "Home's search field, which narrowed the shelf to names holding what was typed, went with the move: the search card finds projects by name.",
             "Hide Layers and Hide Inspector moved from ⌘1 and ⌘2 to ⌥⌘1 and ⌥⌘2, to make room for the tabs' keys.",

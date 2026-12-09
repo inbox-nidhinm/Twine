@@ -35,7 +35,8 @@ struct HomeView: View {
     /// centred in it, so they sit on one line over one rule across the
     /// window (9 December 2026: 54 before, with the titles on its foot).
     private let titleBlock: CGFloat = Theme.homeTitleBand
-    /// The card: 306 wide (twice re-Flip's 158 less its insets, 9 December
+    /// The card: at least 306 wide (twice re-Flip's 158 less its insets, 9
+    /// December 2026) and as much wider as shares the shelf out evenly (10 December
     /// 2026), a thumbnail inset 5, the name and
     /// date inset 12 under it, and 12 of foot.
     private let card: CGFloat = 306
@@ -350,7 +351,7 @@ struct HomeView: View {
                     }
                     .padding(margin)
                 } else {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: card, maximum: card), spacing: gutter,
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: card), spacing: gutter,
                                                  alignment: .topLeading)],
                               alignment: .leading, spacing: gutter) {
                         // An empty shelf shows where a project starts, in the
@@ -392,8 +393,7 @@ struct HomeView: View {
             // No ground of its own: the picture keeps its shape, as wide as
             // the card and as tall as that makes it, up to a square for a
             // tall one, with nothing filling around it.
-            ProjectThumbnail(item: item, side: card - cardPad * 2, radius: thumbRadius)
-                .frame(width: card - cardPad * 2)
+            ProjectThumbnail(item: item, side: card - cardPad * 2, radius: thumbRadius, fillsWidth: true)
 
             Group {
                 if renaming == item.url {
@@ -419,7 +419,7 @@ struct HomeView: View {
         .padding(.horizontal, cardPad)
         .padding(.top, cardPad)
         .padding(.bottom, cardFoot)
-        .frame(width: card, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
         // The sidebar's own colour under the pointer, and nothing otherwise.
         .background(RoundedRectangle(cornerRadius: Theme.radiusPanel).fill(lit ? Theme.panel : .clear))
         .projectActions(item, in: self)
@@ -552,20 +552,41 @@ struct ProjectThumbnail: View {
         return CGSize(width: fitted.width * tallest / fitted.height, height: tallest)
     }
 
+    /// As wide as the room it is given, whatever that is, and as tall as
+    /// its proportions make it up to nine sixteenths of its width (a 16 by 9
+    /// picture's height), so every card in a row is as tall: a taller picture
+    /// is cut off there, its top showing (10 December 2026). `side` is
+    /// not used then.
+    var fillsWidth = false
+
+    /// The tallest a width-filling picture's box goes, as width over height.
+    private static let tallestBox: CGFloat = 16 / 9
+
     var body: some View {
-        Group {
-            if let thumbnail = item.thumbnail {
-                Image(nsImage: thumbnail).resizable()
-            } else if let composition = item.composition, composition.background.isTransparent {
-                Checkerboard(cell: 4)
-            } else if let composition = item.composition {
-                Rectangle().fill(composition.background.color.opaque)
-            } else {
-                Rectangle().fill(Theme.panelRaised)
-            }
+        if fillsWidth {
+            Color.clear
+                .aspectRatio(max(aspect, Self.tallestBox), contentMode: .fit)
+                .overlay(alignment: .top) {
+                    picture.aspectRatio(aspect, contentMode: .fill)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: radius))
+        } else {
+            picture
+                .frame(width: size.width, height: size.height)
+                .clipShape(RoundedRectangle(cornerRadius: radius))
         }
-        .frame(width: size.width, height: size.height)
-        .clipShape(RoundedRectangle(cornerRadius: radius))
+    }
+
+    @ViewBuilder private var picture: some View {
+        if let thumbnail = item.thumbnail {
+            Image(nsImage: thumbnail).resizable()
+        } else if let composition = item.composition, composition.background.isTransparent {
+            Checkerboard(cell: 4)
+        } else if let composition = item.composition {
+            Rectangle().fill(composition.background.color.opaque)
+        } else {
+            Rectangle().fill(Theme.panelRaised)
+        }
     }
 }
 
