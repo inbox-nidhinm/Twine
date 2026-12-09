@@ -701,7 +701,7 @@ struct LatestTag: View {
         // As the user drew it (10 December 2026): PROD in capitals inside
         // an outlined, round-cornered box, with no fill.
         Text("PROD")
-            .font(ThemeFont.caption.weight(.semibold))
+            .font(ThemeFont.caption)
             .kerning(Theme.hairline / 2)
             .foregroundStyle(Theme.textPrimary)
             .padding(.horizontal, Theme.space5)
