@@ -303,25 +303,27 @@ struct HomeView: View {
 
     private var shelf: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .bottom) {
+            HStack(alignment: .center) {
                 Text(library.folders.first { $0.url == library.selectedFolder }?.name ?? "All Projects")
                     .displayTitle(21)
                     .foregroundStyle(Theme.textPrimary)
                 Spacer(minLength: 0)
                 // Search is the tab bar's, at its right end (9 December
                 // 2026): the field that narrowed the shelf went with it.
-                MenuField(value: library.sortsByName ? "Name" : "Last edited", entries: {
-                    [.item("Last edited", checked: !library.sortsByName) { library.sortsByName = false },
-                     .item("Name", checked: library.sortsByName) { library.sortsByName = true }]
-                }, height: Theme.button, quiet: true)
-                .frame(width: Theme.homeSort)
-                .help("The order the projects are shown in")
-                PanelButton(title: "New from Template", icon: .template) { library.pickingTemplate = true }
-                    .fixedSize()
-                    .help("A new project holding a template, as long as one loop of it")
-                PanelButton(title: "New Project", icon: .plus) { library.newProject() }
-                    .fixedSize()
-                    .help("New Project (⌘N)")
+                // The order, as an icon whose menu ticks the one in force
+                // (9 December 2026: it was a field naming it).
+                HeaderMenuButton(icon: .swap, title: nil, primary: false,
+                                 help: "The order the projects are shown in: \(library.order.title)") {
+                    Library.Order.allCases.map { order in
+                        .item(order.title, checked: library.order == order) { library.order = order }
+                    }
+                }
+                // The one button that starts a project, in the accent, with
+                // both ways under it (it was two buttons).
+                HeaderMenuButton(icon: .plus, title: "Create new", primary: true, help: "A new project") {
+                    [.item("Blank file", shortcut: "⌘N") { library.newProject() },
+                     .item("Start from template") { library.pickingTemplate = true }]
+                }
             }
             .padding(.leading, margin)
             // Wider than the title's own inset: a filled control that close to
@@ -498,5 +500,50 @@ struct ProjectThumbnail: View {
         }
         .frame(width: size.width, height: size.height)
         .clipShape(RoundedRectangle(cornerRadius: radius))
+    }
+}
+
+/// A button in the shelf's header that opens a menu under itself: an icon
+/// alone, or the accent-filled one with an icon and a name.
+private struct HeaderMenuButton: View {
+    let icon: Icon
+    let title: String?
+    let primary: Bool
+    let help: String
+    let entries: () -> [MenuEntry]
+
+    @Environment(MenuHost.self) private var menus
+    @State private var frame: CGRect = .zero
+    @State private var hovering = false
+
+    var body: some View {
+        // A real button, so a click always lands.
+        Button {
+            menus.show(entries(), at: CGPoint(x: frame.minX, y: frame.maxY + Theme.space4))
+        } label: {
+            HStack(spacing: Theme.space6) {
+                IconView(icon, size: Theme.iconRow)
+                if let title {
+                    Text(title).font(primary ? ThemeFont.labelStrong : ThemeFont.label)
+                }
+            }
+            .foregroundStyle(primary ? Theme.textOnColor : hovering ? Theme.textPrimary : Theme.textSecondary)
+            .padding(.horizontal, title == nil ? 0 : Theme.space12)
+            .frame(minWidth: Theme.button)
+            .frame(height: Theme.button)
+            .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(fill))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .onHover { hovering = $0 }
+        .help(help)
+        .accessibilityLabel(title ?? help)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
+    }
+
+    private var fill: Color {
+        if primary { return hovering ? Theme.accentHover : Theme.accent }
+        return hovering ? Theme.panelRaised : Theme.panelRaised.opacity(0.5)
     }
 }

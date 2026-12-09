@@ -65,16 +65,57 @@ final class Library {
         var shown = selectedFolder.map { folder in items.filter { $0.folder == folder } } ?? items
         let wanted = filter.trimmingCharacters(in: .whitespaces)
         if !wanted.isEmpty { shown = shown.filter { $0.name.localizedCaseInsensitiveContains(wanted) } }
-        // `items` is newest first already.
-        if sortsByName { shown.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending } }
+        switch order {
+        case .edited:
+            // `items` is newest first already.
+            break
+        case .opened:
+            // The ones opened, latest first, then the rest as they were.
+            let opened = opened
+            shown.sort { a, b in
+                let (x, y) = (opened[a.url.standardizedFileURL.path], opened[b.url.standardizedFileURL.path])
+                if x != y { return (x ?? -.infinity) > (y ?? -.infinity) }
+                return a.modified > b.modified
+            }
+        case .name:
+            shown.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        }
         return shown
     }
 
     /// What is typed in the shelf's search field.
     var filter = ""
-    /// The shelf by name rather than newest first, kept between launches.
-    var sortsByName = UserDefaults.standard.bool(forKey: "homeSortsByName") {
-        didSet { UserDefaults.standard.set(sortsByName, forKey: "homeSortsByName") }
+
+    /// The order the shelf shows projects in.
+    enum Order: String, CaseIterable {
+        case edited, opened, name
+
+        var title: String {
+            switch self {
+            case .edited: "Last edited"
+            case .opened: "Last opened"
+            case .name: "Name"
+            }
+        }
+    }
+
+    /// Kept between launches (`homeOrder`; `homeSortsByName` before Last
+    /// opened was added on 9 December 2026).
+    var order: Order = UserDefaults.standard.string(forKey: "homeOrder").flatMap(Order.init(rawValue:))
+        ?? (UserDefaults.standard.bool(forKey: "homeSortsByName") ? .name : .edited) {
+        didSet { UserDefaults.standard.set(order.rawValue, forKey: "homeOrder") }
+    }
+
+    /// When each project was last opened in Twine, by its path, kept in
+    /// defaults (`homeLastOpened`). A project renamed or moved starts again.
+    private(set) var opened: [String: Double] = UserDefaults.standard.dictionary(forKey: "homeLastOpened") as? [String: Double] ?? [:]
+
+    /// A project has been opened in a tab.
+    func noteOpened(_ url: URL) {
+        opened[url.standardizedFileURL.path] = Date().timeIntervalSinceReferenceDate
+        // Paths that are gone are let go, so the list never only grows.
+        if opened.count > 400 { opened = opened.filter { FileManager.default.fileExists(atPath: $0.key) } }
+        UserDefaults.standard.set(opened, forKey: "homeLastOpened")
     }
 
     func count(in folder: Folder) -> Int { items.filter { $0.folder == folder.url }.count }

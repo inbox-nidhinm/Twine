@@ -61,7 +61,10 @@ final class OpenProjects {
     /// project opened from the New project tab takes that tab's place.
     func show(_ document: ProjectDocument) {
         let opening = !tabs.contains(document)
-        if opening { tabs.append(document) }
+        if opening {
+            tabs.append(document)
+            if let url = document.fileURL { HomeWindowController.shared.library.noteOpened(url) }
+        }
         let fromNewTab = opening && showsNewTab
         show(.project(document))
         if fromNewTab { hasNewTab = false }
