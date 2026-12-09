@@ -227,6 +227,8 @@ public enum Theme {
     /// The band under the tab bar that holds Home's titles, each centred
     /// in it.
     public static let homeTitleBand: CGFloat = 76
+    /// Twine's symbol before the wordmark there: as tall as its capitals.
+    public static let homeSymbol: CGFloat = 16
     /// The New project tab's page (9 December 2026): its column (the ⌘K
     /// card's width, as its search field is that card's), how far
     /// down it starts, its two option tiles, a recent project's row and
