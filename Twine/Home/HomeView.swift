@@ -119,16 +119,32 @@ struct HomeView: View {
 
     // MARK: Sidebar
 
+    /// The symbol's artwork, read once.
+    private static let symbol: NSImage? = Bundle.main.url(forResource: "twine-symbol", withExtension: "svg").flatMap(NSImage.init(contentsOf:))
+
     private var sidebarColumn: some View {
         VStack(alignment: .leading, spacing: 0) {
             // The wordmark, back over the rows (9 December 2026), with a
             // rule under it across the whole panel, level with the shelf's.
-            Text("Twine")
-                .displayTitle(21)
-                .foregroundStyle(Theme.textPrimary)
-                .padding(.horizontal, Theme.panelPad)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: titleBlock)
+            // Twine's symbol before it (10 December 2026): the designer's,
+            // Figma node 471:1343 of `RRnath7INm7WH7CGLOfLdH`, kept as
+            // `Resources/twine-symbol.svg` and drawn in the words' colour.
+            HStack(spacing: Theme.space8) {
+                if let symbol = Self.symbol {
+                    Image(nsImage: symbol)
+                        .resizable()
+                        .renderingMode(.template)
+                        .aspectRatio(contentMode: .fit)
+                        .frame(height: Theme.homeSymbol)
+                        .accessibilityHidden(true)
+                }
+                Text("Twine")
+                    .displayTitle(21)
+            }
+            .foregroundStyle(Theme.textPrimary)
+            .padding(.horizontal, Theme.panelPad)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: titleBlock)
 
             Rectangle().fill(Theme.border)
                 .frame(height: Theme.hairline)

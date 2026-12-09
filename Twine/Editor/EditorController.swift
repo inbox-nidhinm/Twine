@@ -314,6 +314,20 @@ final class EditorController {
     /// shorter under it (by the ruler, the inspector, an undo or an AI
     /// app): it used to rest past the end, where the canvas showed a moment
     /// that is not in the scene and Add Action put a bar beyond it.
+    /// The moment the home screen's picture of the project shows, nil
+    /// while it is the first frame.
+    var thumbnailFrameTime: Double? { project.thumbnailTime }
+
+    /// Makes the frame at `time` the project's picture on the home screen
+    /// (nil for the first frame again). The picture is drawn at the next
+    /// save, a moment on.
+    func setThumbnailFrame(_ time: Double?) {
+        let wanted = time.flatMap { $0 <= 0 ? nil : min($0, lastFrameTime) }
+        guard wanted != project.thumbnailTime else { return }
+        perform(.setThumbnailTime(wanted))
+        editor.showNotice(wanted == nil ? "The first frame is the thumbnail" : "This frame is the thumbnail")
+    }
+
     func keepPlayheadInScene() {
         if editor.time > lastFrameTime {
             cancelGlide()

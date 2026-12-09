@@ -15,17 +15,23 @@ public struct Project: Codable, Sendable, Equatable {
     /// Actions gathered under a name on the timeline, from any layers.
     /// Left out of the file while there are none.
     public var scenes: [TimelineScene]
+    /// The moment, in seconds, the home screen's picture of the project
+    /// shows; nil for the first frame. Chosen from the playhead's menu
+    /// (10 December 2026): many videos open on an empty frame, and their
+    /// pictures could not be told apart. Left out of the file while nil.
+    public var thumbnailTime: Double?
 
     public init(composition: Composition = Composition(), layers: [Layer] = [], actions: [Action] = [],
-                media: [MediaAsset] = [], scenes: [TimelineScene] = []) {
+                media: [MediaAsset] = [], scenes: [TimelineScene] = [], thumbnailTime: Double? = nil) {
         self.composition = composition
         self.layers = layers
         self.actions = actions
         self.media = media
         self.scenes = scenes
+        self.thumbnailTime = thumbnailTime
     }
 
-    private enum CodingKeys: String, CodingKey { case composition, layers, actions, media, scenes }
+    private enum CodingKeys: String, CodingKey { case composition, layers, actions, media, scenes, thumbnailTime }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -34,6 +40,7 @@ public struct Project: Codable, Sendable, Equatable {
         actions = try c.decode([Action].self, forKey: .actions)
         media = try c.decode([MediaAsset].self, forKey: .media)
         scenes = try c.decodeIfPresent([TimelineScene].self, forKey: .scenes) ?? []
+        thumbnailTime = try c.decodeIfPresent(Double.self, forKey: .thumbnailTime)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -43,6 +50,7 @@ public struct Project: Codable, Sendable, Equatable {
         try c.encode(actions, forKey: .actions)
         try c.encode(media, forKey: .media)
         if !scenes.isEmpty { try c.encode(scenes, forKey: .scenes) }
+        try c.encodeIfPresent(thumbnailTime, forKey: .thumbnailTime)
     }
 
     /// The scene an action is in, if any.
