@@ -1086,6 +1086,19 @@ private enum BlendMaths {
         #expect((reds.max() ?? 99) < (blues.min() ?? 0))
     }
 
+    @Test func aColouredStretchLeavesTheRestTheTextsColour() throws {
+        // The second letter is red; the two after it are the text's black.
+        let image = try render { $0.runs = [TextRun(start: 1, length: 1, color: RGBA(1, 0, 0))] }
+        var reds: [Int] = [], blacks: [Int] = []
+        for y in 22..<40 {
+            reds += ink(image, row: y) { $0.r > 180 && $0.g < 80 && $0.b < 80 }
+            blacks += ink(image, row: y) { $0.r < 60 && $0.g < 60 && $0.b < 60 }
+        }
+        #expect(!reds.isEmpty)
+        #expect(blacks.contains { $0 < (reds.min() ?? 0) })
+        #expect(blacks.contains { $0 > (reds.max() ?? 99) })
+    }
+
     @Test func linesAreDrawnUnderAndThrough() throws {
         let plain = try render { _ in }
         let lined = try render { $0.underline = true; $0.strikethrough = true }

@@ -89,6 +89,23 @@ import MotionEvaluation
         #expect(more.runs == [TextRun(start: 1, length: 2, fontWeight: 700, fontSize: 40, color: RGBA(1, 0, 0, 1), italic: false)])
     }
 
+    /// Figma leaves a fixed box's resize setting out of the copy, and may
+    /// set its words from the bottom: Twine's box hugs them there.
+    @Test func wordsAtTheBottomOfAFixedBoxStayThere() throws {
+        var copy = Copy()
+        copy.node("TEXT", name: "Low", parent: copy.page, size: (200, 100), at: (0, 0), fields: [
+            ("fontSize", .float(20)), ("fillPaints", .list([solid(0, 0, 0)])), ("textAlignVertical", .string("BOTTOM")),
+            ("fontName", .message([("family", .string("Helvetica")), ("style", .string("Regular"))])),
+            ("textData", .message([("characters", .string("Hi"))])),
+        ])
+        let r = try FigmaImport.read(try FigmaClipboard.read(html: copy.html()).payload)
+        let low = try #require(r.layers.first)
+        guard case .text = low.content else { Issue.record("not text"); return }
+        #expect(low.size.height < 40)
+        // Its bottom edge is the box's.
+        #expect(abs(low.transform.position.y - low.transform.anchor.y + low.size.height - 100) < 0.5)
+    }
+
     @Test func anInstanceIsItsComponentWithItsOverrides() throws {
         var copy = Copy()
         let symbol = copy.node("SYMBOL", name: "Button", parent: copy.internalCanvas, size: (120, 40), at: (0, 0), fields: [
@@ -349,7 +366,7 @@ private struct TestSchema {
             ("derivedTextData", "DerivedTextData", false), ("vectorData", "VectorData", false), ("symbolData", "SymbolData", false),
             ("guidPath", "GUIDPath", false), ("internalOnly", "bool", false), ("count", "uint", false),
             ("starInnerScale", "float", false), ("styleID", "uint", false),
-            ("textDecoration", "string", false), ("paragraphSpacing", "float", false),
+            ("textDecoration", "string", false), ("paragraphSpacing", "float", false), ("textAlignVertical", "string", false),
         ]),
         Def(name: "Blob", kind: .message, fields: [("bytes", "byte", true)]),
         Def(name: "Message", kind: .message, fields: [("nodeChanges", "NodeChange", true), ("blobs", "Blob", true)]),

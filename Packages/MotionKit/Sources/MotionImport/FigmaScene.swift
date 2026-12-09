@@ -399,7 +399,7 @@ struct FigmaScene {
             n.text = FigmaPayload.Text(characters: characters, family: family, style: style, size: size,
                                        letterSpacing: Self.letterSpacing(f["letterSpacing"], size: size),
                                        lineHeight: Self.lineHeight(f["lineHeight"], size: size),
-                                       align: f["textAlignHorizontal"]?.string, autoResize: f["textAutoResize"]?.string)
+                                       align: f["textAlignHorizontal"]?.string, autoResize: f["textAutoResize"]?.string ?? "NONE")
             n.text?.decoration = f["textDecoration"]?.string
             n.text?.textCase = f["textCase"]?.string
             n.text?.paragraphSpacing = f["paragraphSpacing"]?.double

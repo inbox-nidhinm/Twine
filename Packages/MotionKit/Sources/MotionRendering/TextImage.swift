@@ -117,19 +117,25 @@ struct TextImage {
                 context.restoreGState()
                 return
             }
+            // A stretch with a colour of its own leaves that colour in the
+            // context, so the text's own is set again before every run.
+            let own = key.color.cgColor
             for line in lines {
                 context.textPosition = baseline(line)
                 if marked(line), let marker = line.marker {
                     context.textPosition = CGPoint(x: line.markerX - left, y: baseline(line).y)
+                    context.setFillColor(own)
                     CTLineDraw(marker, context)
                     context.textPosition = baseline(line)
                 }
-                guard let characters else {
-                    CTLineDraw(line.line, context)
-                    continue
-                }
                 for run in (CTLineGetGlyphRuns(line.line) as? [CTRun]) ?? [] {
+                    guard let characters else {
+                        context.setFillColor(own)
+                        CTRunDraw(run, context, CFRange(location: 0, length: 0))
+                        continue
+                    }
                     for glyphs in Self.glyphRanges(of: run, in: line, within: characters) {
+                        context.setFillColor(own)
                         CTRunDraw(run, context, glyphs)
                     }
                 }

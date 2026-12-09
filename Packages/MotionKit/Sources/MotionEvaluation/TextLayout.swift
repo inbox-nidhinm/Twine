@@ -267,7 +267,6 @@ public enum TextLayout {
 
     static let underlineKey = NSAttributedString.Key("twine.underline")
     static let strikeKey = NSAttributedString.Key("twine.strikethrough")
-    private static let bullets = ["\u{2022}", "\u{25E6}", "\u{25AA}"]
 
     /// CSS's 100 to 900 on Core Text's scale, where 0 is regular.
     static func weightTrait(_ weight: Int) -> Double {
@@ -382,7 +381,8 @@ public enum TextLayout {
                     label = "\(counters[mark.level] ?? 1)."
                 } else {
                     counters[mark.level] = nil
-                    label = bullets[mark.level % bullets.count]
+                    // A disc at every level, as Figma draws them.
+                    label = "\u{2022}"
                 }
                 marker = CTLineCreateWithAttributedString(NSAttributedString(string: label, attributes: plain))
             }

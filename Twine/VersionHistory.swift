@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 336
+    static let pushes = 337
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -66,6 +66,9 @@ enum VersionHistory {
             "A cropped picture can be turned to any angle inside its crop: Angle in the picture's Adjust card.",
             "More comes across from Figma as itself, by the plugin and by a plain copy and paste: a text's stroke and its OpenType features, boolean shapes as one merged shape, luminance masks, picture adjustments, progressive blurs, corner smoothing, borders with a different width on each side, diamond gradients, arrowheads, crops turned to any angle, several pictures on one layer, Noise and Texture. Each used to arrive as a flat picture, as letter shapes or not at all.",
         ], fixes: [
+            "A coloured word in a text no longer tints the words after it.",
+            "Text set from the middle or the bottom of a fixed box in Figma lands there when pasted.",
+            "Nested bullets are discs at every level, as Figma draws them.",
             "A large project's picture on Home keeps up while its tab is open. Projects slow to draw left their picture until they closed, which a tab no longer does when you go Home, so a frame chosen as the thumbnail did not show. The picture is now drawn when a frame is chosen, when you leave the project's tab, and at launch for any left behind.",
         ], misc: [
             "Home's search field, which narrowed the shelf to names holding what was typed, went with the move: the search card finds projects by name.",
