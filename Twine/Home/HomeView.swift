@@ -698,16 +698,17 @@ private struct ViewModeButton: View {
 /// 2026), which the code's names still say.
 struct LatestTag: View {
     var body: some View {
-        // As the user drew it (10 December 2026): PROD in capitals inside
-        // an outlined, round-cornered box, with no fill.
+        // As the user drew it (9 December 2026): PROD in capitals inside
+        // an outlined, round-cornered box, with no fill. Small and grey,
+        // like the line under the name, so it takes little room.
         Text("PROD")
-            .font(ThemeFont.caption)
+            .font(ThemeFont.tag)
             .kerning(Theme.hairline / 2)
-            .foregroundStyle(Theme.textPrimary)
-            .padding(.horizontal, Theme.space5)
+            .foregroundStyle(Theme.textTertiary)
+            .padding(.horizontal, Theme.space4)
             .frame(height: Theme.latestTag)
             .overlay(RoundedRectangle(cornerRadius: Theme.radiusRow)
-                .strokeBorder(Theme.textPrimary, lineWidth: Theme.hairline))
+                .strokeBorder(Theme.textTertiary, lineWidth: Theme.hairline))
             .fixedSize()
             .accessibilityLabel("Production")
     }
