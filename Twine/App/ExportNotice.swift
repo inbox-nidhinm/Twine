@@ -28,6 +28,18 @@ enum ExportNotice {
         await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
     }
 
+    static func isAllowed() async -> Bool {
+        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .authorized
+    }
+
+    /// Opens System Settings at Notifications, on Twine's own page, where
+    /// Allow notifications is the first switch.
+    static func openSystemSettings() {
+        let page = "x-apple.systempreferences:com.apple.Notifications-Settings.extension"
+        let id = Bundle.main.bundleIdentifier ?? ""
+        if let url = URL(string: "\(page)?id=\(id)") { NSWorkspace.shared.open(url) }
+    }
+
     static func finished(_ url: URL) {
         send("Export finished", url)
     }

@@ -20,6 +20,9 @@ struct SettingsPage: View {
     @State private var projectsFolder = Creations.folder
     /// The Claude Code command was just copied.
     @State private var copiedCommand = false
+    /// The user went to System Settings to allow notifications: Notify when
+    /// done goes on when they come back having done so.
+    @State private var awaitsNotices = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -234,18 +237,39 @@ struct SettingsPage: View {
         .task {
             if settings.notifiesExports, await ExportNotice.isRefused() { settings.notifiesExports = false }
         }
+        // Back from System Settings with notifications allowed there, the
+        // switch that sent the user off goes on by itself.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            guard awaitsNotices else { return }
+            Task {
+                guard await ExportNotice.isAllowed() else { return }
+                awaitsNotices = false
+                settings.notifiesExports = true
+            }
+        }
     }
 
     /// Turning it on asks macOS, which asks the user the first time. When
-    /// they have refused, the switch goes back and a note says where to
-    /// allow it.
+    /// macOS refuses, the switch goes back and a sheet offers to open
+    /// System Settings at Twine's notifications, where one switch allows
+    /// them (a note at the top of the window was too easy to miss).
     private func notifyExports(_ on: Bool) {
         settings.notifiesExports = on
+        awaitsNotices = false
         guard on else { return }
         Task {
             guard await !ExportNotice.allow() else { return }
             settings.notifiesExports = false
-            library.say("Allow notifications for Twine in System Settings")
+            let alert = NSAlert()
+            alert.messageText = "Twine is not allowed to send notifications."
+            alert.informativeText = "Turn on Allow notifications for Twine in System Settings."
+            alert.addButton(withTitle: "Open System Settings")
+            alert.addButton(withTitle: "Cancel")
+            alert.beginSheetModal(for: MainWindow.window) { response in
+                guard response == .alertFirstButtonReturn else { return }
+                awaitsNotices = true
+                ExportNotice.openSystemSettings()
+            }
         }
     }
 
