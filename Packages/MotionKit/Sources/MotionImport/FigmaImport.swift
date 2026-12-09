@@ -179,8 +179,16 @@ public enum FigmaImport {
         guard isPayload(text),
               let payload = try? JSONDecoder().decode(FigmaPayload.self, from: FileSafety.numbersHeld(Data(text.utf8))),
               payload.format == FigmaPayload.formatName else { throw ReadError.notAPayload }
+        return try read(payload, budget: budget)
+    }
+
+    /// A payload already read: the plugin's, or one made from Figma's own
+    /// copy (`FigmaClipboard`), whose downloaded pictures come as
+    /// `pictures`, by Figma's hash.
+    public static func read(_ payload: FigmaPayload, pictures: [String: Data] = [:],
+                            budget: SVGImport.Budget = SVGImport.Budget()) throws -> Result {
         guard payload.version <= 1 else { throw ReadError.newerVersion }
-        var builder = FigmaBuilder(images: payload.images, budget: budget)
+        var builder = FigmaBuilder(images: payload.images, pictures: pictures, budget: budget)
         let layers = FileSafety.held(Finite.layers(builder.layers(payload.nodes, parent: .identity)))
         guard !builder.tooComplex else { throw ReadError.tooComplex }
         let boxes = layers.compactMap(Arrangement.box(of:))
@@ -194,6 +202,8 @@ public enum FigmaImport {
 
 private struct FigmaBuilder {
     let images: [String: String]
+    /// Pictures downloaded for a copy from Figma itself, by hash.
+    let pictures: [String: Data]
     var media: [SVGImport.EmbeddedMedia] = []
     /// Figma image hashes already added, by the id Twine gave them.
     private var added: [String: UUID] = [:]
@@ -203,8 +213,9 @@ private struct FigmaBuilder {
     /// Set when an SVG was past the budget or its own limits.
     private(set) var tooComplex = false
 
-    init(images: [String: String], budget: SVGImport.Budget) {
+    init(images: [String: String], pictures: [String: Data], budget: SVGImport.Budget) {
         self.images = images
+        self.pictures = pictures
         self.budget = budget
     }
 
@@ -472,7 +483,8 @@ private struct FigmaBuilder {
     /// A picture fill's bytes as an asset of the project, once each.
     private mutating func image(_ hash: String) -> UUID? {
         if let known = added[hash] { return known }
-        guard let text = images[hash], let data = Data(base64Encoded: text), let asset = add(data, name: "Picture") else { return nil }
+        guard let data = pictures[hash] ?? images[hash].flatMap({ Data(base64Encoded: $0) }),
+              let asset = add(data, name: "Picture") else { return nil }
         added[hash] = asset.id
         return asset.id
     }

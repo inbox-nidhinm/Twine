@@ -18,7 +18,9 @@ Figma has no icon setting for a plugin run from a folder, so a development plugi
 
 ## Using it
 
-Select a frame or some layers, run the plugin, and press **Copy**. In Twine, press ⌘V. The panel shows a picture of what is selected, with its size and how many layers it holds.
+Select a frame or some layers, run the plugin, and press **Copy**. In Twine, press ⌘V.
+
+Twine also pastes Figma's own copy, with no plugin: select, press ⌘C in Figma, ⌘V in Twine (it needs the internet for pictures, and Figma can change its copy with any update). The plugin is for when that fails, and for what only Figma can draw: text Twine cannot set comes in as letter shapes without the plugin, but as a picture Figma drew with it. The panel shows a picture of what is selected, with its size and how many layers it holds.
 
 - It comes in centred, at its exact size. The composition keeps its own size, empty or not: change it yourself if you want it to match.
 - Text in one style comes in as Twine text. If its font is not on the Mac, a stand-in shows until it is installed, and Twine says which fonts are missing.

@@ -849,6 +849,11 @@ enum SelfTest {
                 // without touching the clipboard in use.
                 guard let text = try? String(contentsOfFile: parts[1], encoding: .utf8) else { log("PASTEFIGMA unreadable"); break }
                 controller.pasteFromFigma(text)
+            case "pastefigmacopy":
+                // As Paste with Figma's own copy on the clipboard (its HTML
+                // saved to a file), downloading its pictures from Figma.
+                guard let html = try? String(contentsOfFile: parts[1], encoding: .utf8) else { log("PASTEFIGMACOPY unreadable"); break }
+                controller.pasteFigmaCopy(html)
             case "pasteimage", "pastefile":
                 // As Paste with a copied picture (its bytes as `parts[2]`: png,
                 // tiff or jpeg, png by default) or a file copied in the Finder,

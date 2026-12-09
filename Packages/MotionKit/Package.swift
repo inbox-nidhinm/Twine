@@ -37,7 +37,11 @@ let package = Package(
         // Reads SVG files into editable layers, and draws the parts it cannot
         // make editable (text, mostly) as pictures, with the system's own SVG
         // drawing, which is why it alone may use AppKit.
-        .target(name: "MotionImport", dependencies: ["MotionModel", "MotionEvaluation", "MotionEditing"]),
+        .target(name: "MotionImport", dependencies: ["MotionModel", "MotionEvaluation", "MotionEditing", "CZstd"]),
+        // The official Zstandard decoder (zstd 1.5.7, decompression only, BSD
+        // licence), which Figma's clipboard needs and macOS lacks. Its
+        // README says where it came from; nothing in it is edited.
+        .target(name: "CZstd"),
         // Twine's tools for AI apps, through the Model Context Protocol:
         // reading the project, changing it by commands, and the protocol's
         // messages. The app hosts it on a private socket.

@@ -860,7 +860,6 @@ final class EditorController {
     /// One undo step. Fonts this Mac lacks are named in a notice; the text
     /// shows in a stand-in until they are installed.
     func pasteFromFigma(_ text: String) {
-        guard let document else { return }
         Task { @MainActor in
             // Read on a worker thread, pictures and all, as an SVG is, with
             // a notice once it has taken a moment.
@@ -868,31 +867,72 @@ final class EditorController {
             defer { editor.finishWork(work, done: nil) }
             guard let read = await Task.detached(priority: .userInitiated, operation: { try? FigmaImport.read(text) }).value
             else { return editor.showNotice("Couldn't read what was copied from Figma. Copy it again with the Twine plugin.") }
-            var commands: [EditorCommand] = []
-            // Whole pixels, so edges that were crisp in Figma stay so.
-            let c = project.composition
-            let offset = Vec2((Double(c.width) / 2 - read.bounds.center.x).rounded(),
-                              (Double(c.height) / 2 - read.bounds.center.y).rounded())
-            for item in read.media where !project.media.contains(where: { $0.contentHash == item.asset.contentHash }) {
-                do { try await document.stage(item.data, as: item.asset.fileName) } catch {
-                    return editor.showNotice("Couldn't copy the pictures from Figma into the project.")
-                }
-                commands.append(.addMedia(item.asset))
-            }
-            let layers = read.layers.map { $0.translated(by: offset) }.map { reusingKnownPictures($0, from: read.media) }
-            commands.append(.insertLayers(layers, parentID: nil, index: nil))
-            guard perform(.batch(commands, name: "Paste from Figma")) else { return }
-            select(layers.map(\.id))
-            var notes: [String] = []
-            if !read.missingFonts.isEmpty {
-                let names = read.missingFonts.joined(separator: ", ")
-                notes.append(read.missingFonts.count == 1 ? "\(names) isn't installed, so a stand-in font shows until it is."
-                                                          : "\(names) aren't installed, so a stand-in font shows until they are.")
-            }
-            notes += read.warnings.prefix(2)
-            if read.warnings.count > 2 { notes.append("And \(read.warnings.count - 2) more left out.") }
-            if !notes.isEmpty { editor.showNotice(notes.joined(separator: " ")) }
+            await insertFromFigma(read)
         }
+    }
+
+    /// Pastes Figma's own copy (⌘C in Figma, no plugin): read on a worker
+    /// thread, its pictures downloaded from Figma's links, then built as
+    /// the plugin's copy is. Pictures that could not be downloaded are left
+    /// out, and said so.
+    func pasteFigmaCopy(_ html: String) {
+        Task { @MainActor in
+            let work = editor.beginWork("Pasting from Figma", after: 0.4)
+            defer { editor.finishWork(work, done: nil) }
+            let copy: FigmaClipboard.Copy
+            do {
+                copy = try await Task.detached(priority: .userInitiated) { try FigmaClipboard.read(html: html) }.value
+            } catch {
+                return editor.showNotice("Couldn't read this copy from Figma. Paste it with the Twine plugin instead.")
+            }
+            var pictures: [String: Data] = [:]
+            if !copy.pictureLinks.isEmpty {
+                pictures = await FigmaPictures.download(copy.pictureLinks) { [editor] done, total in
+                    editor.updateWork(work, text: "Downloading pictures from Figma", fraction: total > 0 ? Double(done) / Double(total) : nil)
+                }
+                editor.updateWork(work, text: "Pasting from Figma", fraction: nil)
+            }
+            let payload = copy.payload
+            let found = pictures
+            guard let read = await Task.detached(priority: .userInitiated, operation: { try? FigmaImport.read(payload, pictures: found) }).value
+            else { return editor.showNotice("Couldn't read this copy from Figma. Paste it with the Twine plugin instead.") }
+            let missing = copy.pictureLinks.count - pictures.count
+            await insertFromFigma(read, firstNote: missing > 0
+                ? (missing == 1 ? "A picture couldn't be downloaded from Figma, so it was left out."
+                                : "\(missing) pictures couldn't be downloaded from Figma, so they were left out.")
+                : nil)
+        }
+    }
+
+    /// Puts what was read from Figma in the middle of the composition, as
+    /// one undo step, and says what was missing or left out.
+    private func insertFromFigma(_ read: FigmaImport.Result, firstNote: String? = nil) async {
+        guard let document else { return }
+        var commands: [EditorCommand] = []
+        // Whole pixels, so edges that were crisp in Figma stay so.
+        let c = project.composition
+        let offset = Vec2((Double(c.width) / 2 - read.bounds.center.x).rounded(),
+                          (Double(c.height) / 2 - read.bounds.center.y).rounded())
+        for item in read.media where !project.media.contains(where: { $0.contentHash == item.asset.contentHash }) {
+            do { try await document.stage(item.data, as: item.asset.fileName) } catch {
+                return editor.showNotice("Couldn't copy the pictures from Figma into the project.")
+            }
+            commands.append(.addMedia(item.asset))
+        }
+        let layers = read.layers.map { $0.translated(by: offset) }.map { reusingKnownPictures($0, from: read.media) }
+        commands.append(.insertLayers(layers, parentID: nil, index: nil))
+        guard perform(.batch(commands, name: "Paste from Figma")) else { return }
+        select(layers.map(\.id))
+        var notes: [String] = []
+        if !read.missingFonts.isEmpty {
+            let names = read.missingFonts.joined(separator: ", ")
+            notes.append(read.missingFonts.count == 1 ? "\(names) isn't installed, so a stand-in font shows until it is."
+                                                      : "\(names) aren't installed, so a stand-in font shows until they are.")
+        }
+        notes += read.warnings.prefix(2)
+        if read.warnings.count > 2 { notes.append("And \(read.warnings.count - 2) more left out.") }
+        if let firstNote { notes.insert(firstNote, at: 0) }
+        if !notes.isEmpty { editor.showNotice(notes.joined(separator: " ")) }
     }
 
     /// A pasted layer's pictures taken from the project where it already has
@@ -1727,10 +1767,23 @@ final class EditorController {
         editor.focus = focus
     }
 
+    /// The clipboard's change count when it was last checked for a copy
+    /// from Figma, and whether it held one: menus ask often, and a large
+    /// copy is megabytes of HTML.
+    private static var figmaCheck: (changeCount: Int, isCopy: Bool)?
+
+    /// Whether `board` holds Figma's own copy.
+    static func holdsFigmaCopy(_ board: NSPasteboard) -> Bool {
+        if let check = figmaCheck, board == NSPasteboard.general, check.changeCount == board.changeCount { return check.isCopy }
+        let isCopy = board.types?.contains(.html) == true && board.string(forType: .html).map(FigmaClipboard.isCopy) == true
+        if board == NSPasteboard.general { figmaCheck = (board.changeCount, isCopy) }
+        return isCopy
+    }
+
     var canPaste: Bool {
         let board = NSPasteboard.general
         if board.data(forType: Self.pasteboardType) != nil || board.data(forType: Self.actionPasteboardType) != nil
-            || board.string(forType: .string).map(FigmaImport.isPayload) == true { return true }
+            || board.string(forType: .string).map(FigmaImport.isPayload) == true || Self.holdsFigmaCopy(board) { return true }
         // Copied files are pasted only when they can be imported (their icons are not).
         if let files = MediaImport.copiedFiles(on: board) { return !files.isEmpty }
         return board.canReadItem(withDataConformingToTypes: [UTType.image.identifier])
@@ -1744,8 +1797,9 @@ final class EditorController {
     /// Files copied in the Finder are imported, and a copied picture comes in
     /// as an imported one does. `board` is the clipboard, or the test kit's own.
     func paste(from board: NSPasteboard = .general) {
-        // A copy from the Twine plugin in Figma.
+        // A copy from the Twine plugin in Figma, or Figma's own copy.
         if let text = board.string(forType: .string), FigmaImport.isPayload(text) { return pasteFromFigma(text) }
+        if Self.holdsFigmaCopy(board), let html = board.string(forType: .html) { return pasteFigmaCopy(html) }
         // Copying clears the pasteboard, so it holds layers or actions, never both.
         if board.data(forType: Self.actionPasteboardType) != nil { return pasteActions() }
         if let data = board.data(forType: Self.pasteboardType) {
