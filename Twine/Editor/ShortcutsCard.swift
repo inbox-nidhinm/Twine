@@ -30,8 +30,11 @@ struct ShortcutsCard: View {
                 .overlay(alignment: .bottom) { Rectangle().fill(Theme.border).frame(height: Theme.hairline) }
 
                 ScrollView {
+                    // The columns stand between hairlines that run the whole
+                    // height of the list.
                     HStack(alignment: .top, spacing: pad) {
-                        ForEach(Array(Self.columns.enumerated()), id: \.offset) { _, column in
+                        ForEach(Array(Self.columns.enumerated()), id: \.offset) { place, column in
+                            if place > 0 { Rectangle().fill(Theme.border).frame(width: Theme.hairline) }
                             VStack(alignment: .leading, spacing: Theme.space16) {
                                 ForEach(Array(column.enumerated()), id: \.element.title) { index, group in
                                     // A hairline between one section and the next, as Home's.
@@ -40,14 +43,17 @@ struct ShortcutsCard: View {
                                 }
                             }
                             .frame(width: columnWidth, alignment: .leading)
+                            .padding(.vertical, pad)
                         }
                     }
-                    .padding(pad)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, pad)
                 }
                 .frame(maxHeight: 560)
                 .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(width: columnWidth * CGFloat(Self.columns.count) + pad * CGFloat(Self.columns.count + 1))
+            .frame(width: columnWidth * CGFloat(Self.columns.count) + pad * CGFloat(Self.columns.count * 2)
+                   + Theme.hairline * CGFloat(Self.columns.count - 1))
             .floatingPanel()
             .onExitCommand(perform: dismiss)
         }
@@ -121,7 +127,7 @@ struct ShortcutsCard: View {
                     s("Distance to another layer", "⌥", "hover"),
                     s("Move the anchor", "⌘", "anchor"),
                     s("Select inside a group", "⌘", "click"),
-                    s("Go in to a group's layers, out", "Return", "⇧Return"),
+                    s("Into a group, out of it", "Return", "⇧Return"),
                     s("Next layer, previous", "Tab", "⇧Tab"),
                     s("Flip across, down", "⇧H", "⇧V"),
                     s("Opacity: 40%, 45%, 100%", "4", "4 5", "0"),
