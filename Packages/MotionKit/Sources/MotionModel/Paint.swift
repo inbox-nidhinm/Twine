@@ -293,6 +293,10 @@ public struct Stroke: Codable, Sendable, Equatable, Identifiable {
     public var dotted: Bool = false
     /// How much of the path is drawn, and which way it grows.
     public var trim: TrimRange = .whole
+    /// A width for each side of a rectangle or frame, as Figma's borders;
+    /// nil for one width all round. `width` is then the widest. Solid
+    /// lines only: dashes and trim are for one width.
+    public var sides: StrokeSides?
 
     /// A dotted stroke's gap, or a dashed one's.
     public var gap: Double { dashPattern.count > 1 ? dashPattern[1] : dashPattern.first ?? 0 }
@@ -312,7 +316,7 @@ public struct Stroke: Codable, Sendable, Equatable, Identifiable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, isEnabled, paint, width, alignment, cap, join, dashPattern, dashOffset, dotted, trim, trimStart, trimEnd
+        case id, isEnabled, paint, width, alignment, cap, join, dashPattern, dashOffset, dotted, trim, trimStart, trimEnd, sides
     }
 
     public init(from decoder: Decoder) throws {
@@ -327,6 +331,7 @@ public struct Stroke: Codable, Sendable, Equatable, Identifiable {
         dashPattern = try c.decode([Double].self, forKey: .dashPattern)
         dashOffset = try c.decode(Double.self, forKey: .dashOffset)
         dotted = try c.decodeIfPresent(Bool.self, forKey: .dotted) ?? false
+        sides = try c.decodeIfPresent(StrokeSides.self, forKey: .sides)
         if let trim = try c.decodeIfPresent(TrimRange.self, forKey: .trim) {
             self.trim = trim
         } else {
@@ -349,6 +354,7 @@ public struct Stroke: Codable, Sendable, Equatable, Identifiable {
         try c.encode(dashOffset, forKey: .dashOffset)
         if dotted { try c.encode(dotted, forKey: .dotted) }
         if trim != .whole { try c.encode(trim, forKey: .trim) }
+        try c.encodeIfPresent(sides, forKey: .sides)
     }
 }
 
@@ -357,6 +363,26 @@ public struct Stroke: Codable, Sendable, Equatable, Identifiable {
 /// is only meaningful on closed paths; open paths always draw centred.
 public enum StrokeAlignment: String, Codable, Sendable, CaseIterable {
     case center, inside, outside
+}
+
+/// A stroke's width on each side of a box.
+public struct StrokeSides: Codable, Sendable, Hashable {
+    public var top: Double
+    public var right: Double
+    public var bottom: Double
+    public var left: Double
+
+    public init(top: Double, right: Double, bottom: Double, left: Double) {
+        self.top = top
+        self.right = right
+        self.bottom = bottom
+        self.left = left
+    }
+
+    public init(all width: Double) { self.init(top: width, right: width, bottom: width, left: width) }
+
+    public var widest: Double { max(top, right, bottom, left, 0) }
+    public var isEven: Bool { top == right && right == bottom && bottom == left }
 }
 
 public enum LineCap: String, Codable, Sendable, CaseIterable {

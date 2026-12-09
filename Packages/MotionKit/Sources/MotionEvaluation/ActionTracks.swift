@@ -622,7 +622,11 @@ public struct ActionTracks: Sendable {
             case .stroke: if let stroke = state.stroke { state.stroke = walk(stroke, list.compactMap(Self.strokeStep), at: time) }
             case .trim: if let trim = state.trim { state.trim = walk(trim, list.compactMap(Self.trimStep), at: time) }
             case .cornerRadius:
-                if let radii = state.cornerRadii { state.cornerRadii = walk(radii, list.compactMap(Self.cornerStep), at: time) }
+                if let radii = state.cornerRadii {
+                    // The actions carry radii only: the smoothing is the design's.
+                    state.cornerRadii = walk(radii, list.compactMap(Self.cornerStep), at: time)
+                    state.cornerRadii?.smoothing = radii.smoothing
+                }
             case .shadow: state.shadow = walk(state.shadow, list.compactMap(Self.shadowStep), at: time)
             case .innerShadow:
                 state.innerShadow = InnerShadow(walk(state.innerShadow.shadow, list.compactMap(Self.innerShadowStep), at: time))

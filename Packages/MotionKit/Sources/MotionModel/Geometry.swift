@@ -101,12 +101,37 @@ public struct CornerRadii: AnimatableValue, Hashable {
     public var topRight: Double
     public var bottomRight: Double
     public var bottomLeft: Double
+    /// Figma's corner smoothing, 0 to 1: how far each corner eases into its
+    /// sides in place of a plain quarter circle (0.6 is iOS's). Left out of
+    /// files at 0.
+    public var smoothing: Double
 
-    public init(topLeft: Double, topRight: Double, bottomRight: Double, bottomLeft: Double) {
+    public init(topLeft: Double, topRight: Double, bottomRight: Double, bottomLeft: Double, smoothing: Double = 0) {
         self.topLeft = topLeft
         self.topRight = topRight
         self.bottomRight = bottomRight
         self.bottomLeft = bottomLeft
+        self.smoothing = smoothing
+    }
+
+    private enum CodingKeys: String, CodingKey { case topLeft, topRight, bottomRight, bottomLeft, smoothing }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        topLeft = try c.decode(Double.self, forKey: .topLeft)
+        topRight = try c.decode(Double.self, forKey: .topRight)
+        bottomRight = try c.decode(Double.self, forKey: .bottomRight)
+        bottomLeft = try c.decode(Double.self, forKey: .bottomLeft)
+        smoothing = try c.decodeIfPresent(Double.self, forKey: .smoothing) ?? 0
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(topLeft, forKey: .topLeft)
+        try c.encode(topRight, forKey: .topRight)
+        try c.encode(bottomRight, forKey: .bottomRight)
+        try c.encode(bottomLeft, forKey: .bottomLeft)
+        if smoothing != 0 { try c.encode(smoothing, forKey: .smoothing) }
     }
 
     public init(all radius: Double) {

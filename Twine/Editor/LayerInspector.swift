@@ -280,6 +280,16 @@ struct LayerInspector: View {
                         corner(.cornerBottomRight, r.bottomRight) { c, v in c.bottomRight = v }
                     }
                 }
+                if perCorner || r.smoothing > 0 {
+                    LabeledRow(label: "Smoothing") {
+                        UnitField(value: r.smoothing * 100, decimals: 0, suffix: "%", accepts: { $0 >= 0 && $0 <= 100 }) { v in
+                            guard case .rectangle(var radii) = layer.shapeGeometry else { return }
+                            radii.smoothing = v / 100
+                            setRadii(radii)
+                        }
+                    }
+                    .help("Corner smoothing, as in Figma: the corners ease into the sides. 60% is the iOS corner.")
+                }
             }
         case .polygon(let sides, let corner):
             VStack(alignment: .leading, spacing: Theme.space8) {
@@ -1024,6 +1034,22 @@ enum StrokeLine: CaseIterable {
 /// The stroke settings that are set once and left: trim, ends, corners and
 /// dashes. Raised from the Stroke section's settings button, and reads the
 /// layer afresh each time, so it follows every edit while it is up.
+extension StrokeSettings {
+    /// One side's width. Sides that differ make a solid border of its own
+    /// widths; set them alike again and it is one stroke as before.
+    fileprivate func side(_ unit: String, _ value: Double, _ name: String, _ path: WritableKeyPath<StrokeSides, Double>) -> some View {
+        UnitField(unit: unit, value: value, decimals: 1, accepts: { $0 >= 0 }) { v in
+            edit { s in
+                var sides = s.sides ?? StrokeSides(all: s.width)
+                sides[keyPath: path] = v
+                s.sides = sides.isEven ? nil : sides
+                if sides.widest > 0 { s.width = sides.widest }
+            }
+        }
+        .help("\(name) side's width. A side at 0 has no line.")
+    }
+}
+
 private struct StrokeSettings: View {
     let layerID: UUID
     /// Which of the layer's strokes, by id, so it stays the same one as
@@ -1050,6 +1076,21 @@ private struct StrokeSettings: View {
                     }
                 }
                 .help("How much of the line is drawn. Animate it with a Trim action to draw a line on.")
+            }
+            if case .rectangle? = layer.look?.geometry {
+                let sides = stroke.sides ?? StrokeSides(all: stroke.width)
+                titled("Sides") {
+                    VStack(spacing: Theme.space8) {
+                        HStack(spacing: Theme.space8) {
+                            side("T", sides.top, "Top", \.top)
+                            side("R", sides.right, "Right", \.right)
+                        }
+                        HStack(spacing: Theme.space8) {
+                            side("B", sides.bottom, "Bottom", \.bottom)
+                            side("L", sides.left, "Left", \.left)
+                        }
+                    }
+                }
             }
             titled("Ends") {
                 SegmentRow(selection: stroke.cap, options: LineCap.allCases, title: { $0.rawValue.capitalized }) { c in

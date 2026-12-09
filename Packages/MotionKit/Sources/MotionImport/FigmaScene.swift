@@ -182,21 +182,14 @@ struct FigmaScene {
                 n.kind = "frame"
                 look(f, into: &n)
                 n.radii = radii(f)
+                n.smoothing = f["cornerSmoothing"]?.double
                 n.clips = type == "SECTION" ? false : !(f["frameMaskDisabled"]?.bool ?? false)
-                if f["borderStrokeWeightsIndependent"]?.bool == true, n.strokes?.isEmpty == false {
-                    let sides = ["borderTopWeight", "borderRightWeight", "borderBottomWeight", "borderLeftWeight"]
-                        .map { f[$0]?.double ?? n.strokeWeight ?? 0 }
-                    if Set(sides).count > 1 {
-                        n.strokes = nil
-                        warn("\(n.name) has a different border on each side, which was left out.")
-                    }
-                }
             }
         case "ROUNDED_RECTANGLE", "RECTANGLE":
             n.kind = "rectangle"
             n.radii = radii(f)
             look(f, into: &n)
-            if (f["cornerSmoothing"]?.double ?? 0) > 0 { warn("\(n.name)'s corner smoothing was left out.") }
+            n.smoothing = f["cornerSmoothing"]?.double
         case "ELLIPSE":
             n.kind = "ellipse"
             if let arc = f["arcData"] {
@@ -267,6 +260,10 @@ struct FigmaScene {
         guard !strokes.isEmpty else { return }
         n.strokes = strokes
         n.strokeWeight = f["strokeWeight"]?.double ?? 1
+        if f["borderStrokeWeightsIndependent"]?.bool == true {
+            n.strokeSides = ["borderTopWeight", "borderRightWeight", "borderBottomWeight", "borderLeftWeight"]
+                .map { f[$0]?.double ?? n.strokeWeight ?? 0 }
+        }
         n.strokeAlign = f["strokeAlign"]?.string ?? "CENTER"
         let dash = f["dashPattern"]?.list.compactMap(\.double) ?? []
         n.dash = dash.isEmpty ? nil : dash

@@ -55,7 +55,8 @@ extension CornerRadii: Interpolatable {
         CornerRadii(topLeft: max(0, lerp(a.topLeft, b.topLeft, t)),
                     topRight: max(0, lerp(a.topRight, b.topRight, t)),
                     bottomRight: max(0, lerp(a.bottomRight, b.bottomRight, t)),
-                    bottomLeft: max(0, lerp(a.bottomLeft, b.bottomLeft, t)))
+                    bottomLeft: max(0, lerp(a.bottomLeft, b.bottomLeft, t)),
+                    smoothing: min(max(lerp(a.smoothing, b.smoothing, t), 0), 1))
     }
 }
 

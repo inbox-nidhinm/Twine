@@ -708,6 +708,15 @@ private func resolve(_ shape: ShapeContent, size: Size2, state: LayerState, pict
         // falling phase gives.
         var phase = stroke.dashOffset - travel.distance
         if period > 0 { phase = phase.truncatingRemainder(dividingBy: period); if phase < 0 { phase += period } }
+        if let sides = stroke.sides, !sides.isEven, case .rectangle(let radii) = shape.geometry {
+            // A Stroke action's width is the widest side's: the rest follow.
+            let k = sides.widest > 0 ? width / sides.widest : 1
+            let scaled = StrokeSides(top: max(sides.top, 0) * k, right: max(sides.right, 0) * k,
+                                     bottom: max(sides.bottom, 0) * k, left: max(sides.left, 0) * k)
+            return ResolvedStroke(paint: resolve(stroke.paint, size: size, pictures: pictures), width: width, alignment: .center,
+                                  cap: .butt, join: .miter, dashPattern: [], dashOffset: 0, trimmed: nil,
+                                  band: ShapePaths.border(size, radii: radii, sides: scaled, alignment: stroke.alignment, outline: path))
+        }
         let trim = stroke.trim
         let trimmed = trim == .whole && !travel.followsTrim ? nil : PathTrim.trimmed(path, trim, growing: travel.followsTrim)
         return ResolvedStroke(paint: resolve(stroke.paint, size: size, pictures: pictures),
@@ -722,7 +731,7 @@ private func resolve(_ shape: ShapeContent, size: Size2, state: LayerState, pict
         resolved.fillBlends = shape.fills.filter(\.isEnabled).map(\.blendMode)
     }
     switch shape.geometry {
-    case .rectangle(let radii) where radii.isUniform:
+    case .rectangle(let radii) where radii.isUniform && radii.smoothing <= 0:
         resolved.roundedBox = min(max(radii.topLeft, 0), max(min(size.width, size.height), 0) / 2)
     case .ellipse(let arc) where arc.isWhole && arc.innerRadius <= 0 && size.width == size.height:
         resolved.roundedBox = max(size.width, 0) / 2

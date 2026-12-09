@@ -23,6 +23,7 @@ public enum LottieOmission: String, CaseIterable, Sendable {
     case angularGradients = "Angular gradients"
     case ovalGradients = "Oval radial gradients"
     case tiledPictures = "Tiled pictures"
+    case unevenBorders = "Borders with a width for each side"
     case pictureStrokes = "Picture strokes"
     case linearBurn = "Linear Burn"
     case fillBlends = "Fills' blend modes"

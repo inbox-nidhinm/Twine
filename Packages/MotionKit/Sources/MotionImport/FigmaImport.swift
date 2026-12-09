@@ -39,12 +39,16 @@ public struct FigmaPayload: Codable, Sendable {
         public var fills: [Paint]?
         public var strokes: [Paint]?
         public var strokeWeight: Double?
+        /// A border's width on each side: top, right, bottom, left.
+        public var strokeSides: [Double]?
         public var strokeAlign: String?
         public var dash: [Double]?
         public var cap: String?
         public var join: String?
         /// Top-left, top-right, bottom-right, bottom-left.
         public var radii: [Double]?
+        /// Figma's corner smoothing, 0 to 1.
+        public var smoothing: Double?
         public var effects: [Effect]?
         public var clips: Bool?
         public var isMask: Bool?
@@ -510,8 +514,13 @@ private struct FigmaBuilder {
     }
 
     private func radii(_ node: FigmaPayload.Node) -> CornerRadii {
-        guard let r = node.radii, r.count == 4 else { return CornerRadii(all: node.radii?.first ?? 0) }
-        return CornerRadii(topLeft: r[0], topRight: r[1], bottomRight: r[2], bottomLeft: r[3])
+        let smoothing = min(max(node.smoothing ?? 0, 0), 1)
+        guard let r = node.radii, r.count == 4 else {
+            var all = CornerRadii(all: node.radii?.first ?? 0)
+            all.smoothing = smoothing
+            return all
+        }
+        return CornerRadii(topLeft: r[0], topRight: r[1], bottomRight: r[2], bottomLeft: r[3], smoothing: smoothing)
     }
 
     // MARK: Paints
@@ -547,7 +556,8 @@ private struct FigmaBuilder {
     }
 
     private mutating func strokes(_ node: FigmaPayload.Node, closed: Bool) -> [Stroke] {
-        guard let weight = node.strokeWeight, weight > 0 else { return [] }
+        let weight = max(node.strokeWeight ?? 0, node.strokeSides?.max() ?? 0)
+        guard weight > 0 else { return [] }
         return (node.strokes ?? []).compactMap { paint in
             guard let p = self.paint(paint, size: Size2(node.width, node.height)), !p.isImage else { return nil }
             var stroke = Stroke(isEnabled: paint.visible ?? true, paint: p, width: weight)
@@ -555,6 +565,11 @@ private struct FigmaBuilder {
             stroke.cap = node.cap == "ROUND" ? .round : node.cap == "SQUARE" ? .square : .butt
             stroke.join = node.join == "ROUND" ? .round : node.join == "BEVEL" ? .bevel : .miter
             if let dash = node.dash, dash.contains(where: { $0 > 0 }) { stroke.dashPattern = dash.count % 2 == 1 ? dash + dash : dash }
+            if let s = node.strokeSides, s.count == 4, Set(s).count > 1, node.kind == "rectangle" || node.kind == "frame" {
+                stroke.sides = StrokeSides(top: max(s[0], 0), right: max(s[1], 0), bottom: max(s[2], 0), left: max(s[3], 0))
+                stroke.width = stroke.sides?.widest ?? weight
+                stroke.dashPattern = []
+            }
             return stroke
         }
     }

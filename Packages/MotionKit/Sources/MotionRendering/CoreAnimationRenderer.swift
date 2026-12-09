@@ -1005,6 +1005,11 @@ final class Node {
         let path = shape.area
         var covered: CGPath? = shape.isClosed && !shape.fills.isEmpty ? path : nil
         for stroke in shape.strokes where stroke.width > 0 {
+            if let area = stroke.band {
+                let band = area.cgPath.normalized(using: .evenOdd)
+                covered = covered.map { $0.union(band) } ?? band
+                continue
+            }
             let dashed = stroke.drawnPath ?? (stroke.dashPattern.isEmpty ? path
                 : path.copy(dashingWithPhase: stroke.dashOffset, lengths: stroke.dashPattern.map { CGFloat($0) }))
             let doubled = stroke.alignment != .center
@@ -1722,7 +1727,13 @@ private final class PaintLayers {
         let ink: CGColor
         if case .solid(let color) = paint { ink = color.cgColor } else { ink = CGColor(gray: 0, alpha: 1) }
 
-        if let stroke {
+        if let band = stroke?.band {
+            // Uneven sides: the border's own area, filled.
+            shape.path = band.cgPath
+            shape.fillRule = .evenOdd
+            shape.fillColor = ink
+            shape.strokeColor = nil
+        } else if let stroke {
             let doubled = stroke.alignment != .center
             shape.fillColor = nil
             shape.strokeColor = ink

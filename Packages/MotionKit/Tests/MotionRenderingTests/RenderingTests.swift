@@ -946,3 +946,26 @@ private enum BlendMaths {
         #expect(!(String(data: try JSONEncoder().encode(content), encoding: .utf8) ?? "").contains("hidesFill"))
     }
 }
+
+/// A border with a width of its own on each side.
+@Suite(.serialized) struct UnevenBorderTests {
+    @Test func aBorderCanHaveOneSideOnly() throws {
+        var box = shape(fill: RGBA(1, 1, 1), at: Vec2(12, 12), size: Size2(40, 40))
+        var stroke = Stroke(paint: .solid(RGBA(1, 0, 0)), width: 6, alignment: .inside)
+        stroke.sides = StrokeSides(top: 0, right: 0, bottom: 6, left: 2)
+        box.look?.strokes = [stroke]
+        let image = try render(Project(composition: Composition(width: 64, height: 64, background: Background(color: RGBA(0, 0, 0))),
+                                       layers: [box]))
+        // Red along the bottom, six deep; a thin red left edge; none at the top or right.
+        #expect(pixel(image, 32, 49).g < 30 && pixel(image, 32, 44).g > 220)
+        #expect(pixel(image, 13, 30).g < 30 && pixel(image, 16, 30).g > 220)
+        #expect(pixel(image, 32, 14).g > 220 && pixel(image, 49, 30).g > 220)
+        // Outside: the same widths beyond the box.
+        stroke.alignment = .outside
+        box.look?.strokes = [stroke]
+        let outside = try render(Project(composition: Composition(width: 64, height: 64, background: Background(color: RGBA(0, 0, 0))),
+                                         layers: [box]))
+        #expect(pixel(outside, 32, 55).r > 220 && pixel(outside, 32, 49).g > 220)
+        #expect(pixel(outside, 32, 9).r < 30 && pixel(outside, 56, 30).r < 30)
+    }
+}

@@ -283,6 +283,10 @@ public struct ResolvedStroke: Sendable, Equatable {
     /// subpaths starts, which `dashOffset` is added to.
     public var trimmed: BezierPath?
     public var dashStarts: [Double] = []
+    /// A border of uneven sides, already an area: an outer and an inner
+    /// outline, filled between (even-odd) in place of stroking the path.
+    /// `alignment` is then `.center`, the area being where it belongs.
+    public var band: BezierPath? = nil
 }
 
 public struct ResolvedText: Sendable, Equatable {

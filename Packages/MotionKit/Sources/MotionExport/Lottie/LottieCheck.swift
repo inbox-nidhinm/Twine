@@ -38,6 +38,7 @@ struct LottieOmissions {
             if look.fillBlends.contains(where: { $0 != .normal }) { found.insert(.fillBlends) }
             for stroke in look.strokes {
                 if case .image = stroke.paint { found.insert(.pictureStrokes) } else { note(stroke.paint) }
+                if stroke.band != nil { found.insert(.unevenBorders) }
             }
         }
     }

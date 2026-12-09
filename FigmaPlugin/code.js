@@ -207,7 +207,7 @@ async function describe(node, context) {
     case "GROUP":
       return await container(node, base, "group", context);
     case "RECTANGLE":
-      return Object.assign(base, { kind: "rectangle", radii: radii(node) }, look(node, context));
+      return Object.assign(base, { kind: "rectangle", radii: radii(node), smoothing: node.cornerSmoothing || undefined }, look(node, context));
     case "ELLIPSE":
       return Object.assign(base, {
         kind: "ellipse",
@@ -247,7 +247,7 @@ async function container(node, base, kind, context) {
   }
   const out = Object.assign(base, { kind: kind, children: children }, effectsOf(node));
   if (kind === "frame") {
-    Object.assign(out, look(node, context), { radii: radii(node), clips: node.type === "SECTION" ? false : !!node.clipsContent });
+    Object.assign(out, look(node, context), { radii: radii(node), smoothing: node.cornerSmoothing || undefined, clips: node.type === "SECTION" ? false : !!node.clipsContent });
     // A frame is not flattened, or what it holds would be too; a paint
     // Twine lacks is left out instead, and said so.
     const lacking = (node.fills === figma.mixed ? [] : node.fills).concat(node.strokes).filter(function (p) {
@@ -289,7 +289,6 @@ function flattenAs(node) {
     const regions = node.vectorNetwork && node.vectorNetwork.regions;
     if (regions && regions.some(function (r) { return r.fills && r.fills.length; })) return "svg";
   }
-  if (node.type === "RECTANGLE" && node.cornerSmoothing > 0) return "svg";
   return null;
 }
 
@@ -319,7 +318,6 @@ function paintsNeedPicture(node) {
     }
   }
   if ("strokes" in node && node.strokes.some(function (p) { return p.visible !== false && p.type === "IMAGE"; })) return true;
-  if (hasUnevenBorder(node)) return true;
   return false;
 }
 
@@ -423,6 +421,9 @@ function look(node, context) {
   if ("strokes" in node && node.strokes.length) {
     out.strokes = paints(node.strokes, context);
     out.strokeWeight = node.strokeWeight === figma.mixed ? 0 : node.strokeWeight;
+    if (hasUnevenBorder(node)) {
+      out.strokeSides = [node.strokeTopWeight, node.strokeRightWeight, node.strokeBottomWeight, node.strokeLeftWeight];
+    }
     out.strokeAlign = node.strokeAlign;
     out.dash = node.dashPattern && node.dashPattern.length ? node.dashPattern.slice() : undefined;
     out.cap = node.strokeCap === figma.mixed ? "NONE" : node.strokeCap;
