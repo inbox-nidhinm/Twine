@@ -1753,9 +1753,13 @@ struct EffectsSection: View {
                     UnitField(unit: "Radius", value: t.radius, decimals: 1, accepts: { $0 >= 0 && $0 <= 200 }) { v in
                         editTexture(index) { $0.radius = v }
                     }
-                    .help("How far the layer's edges and insides are pushed about, in pixels")
+                    .help("How far the layer's insides, and its edges when they are rough, are pushed about, in pixels")
                 }
                 .rowButton { eyeButton(effect, index) }
+                SegmentRow(selection: t.clips, options: [true, false], title: { $0 ? "Clean edges" : "Rough edges" }) { clips in
+                    editTexture(index) { $0.clips = clips }
+                }
+                .help("Clean edges keeps the layer's outline and roughens only what is inside it. Rough edges pushes the outline about too.")
             case .hatching(let h):
                 HatchingRows(hatching: h, controller: controller, ids: ids, index: index) {
                     eyeButton(effect, index)

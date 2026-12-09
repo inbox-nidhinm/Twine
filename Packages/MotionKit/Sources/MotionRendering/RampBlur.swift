@@ -51,6 +51,8 @@ final class RampBlurPass {
         var columns: Int
         var rows: Int
         var noise: NoiseEffect?
+        /// A grain's width in the picture's pixels.
+        var cell: Double = 0
     }
 
     /// `input` with `work` done to it: roughened, then grained, then
@@ -73,20 +75,31 @@ final class RampBlurPass {
                 let field = CIImage(cgImage: map, options: [.colorSpace: NSNull()])
                     .transformed(by: CGAffineTransform(scaleX: extent.width / CGFloat(columns - 1), y: extent.height / CGFloat(rows - 1)))
                     .cropped(to: extent)
+                let plain = image
                 image = image.clampedToExtent()
                     .applyingFilter("CIDisplacementDistortion", parameters: ["inputDisplacementImage": field,
                                                                              kCIInputScaleKey: texture.radius * scale * 2])
                     .cropped(to: extent)
+                if texture.clips {
+                    // The layer's own outline: where the push brought in
+                    // nothing the layer shows as it was, and nothing
+                    // shows outside it.
+                    image = image.applyingFilter("CISourceOverCompositing", parameters: [kCIInputBackgroundImageKey: plain])
+                        .applyingFilter("CISourceInCompositing", parameters: [kCIInputBackgroundImageKey: plain])
+                        .cropped(to: extent)
+                }
             }
         }
         if let noise = work.noise {
-            let cell = max(noise.size * scale, 1)
-            let columns = min(max(Int((extent.width / cell).rounded(.up)), 1), 2048)
-            let rows = min(max(Int((extent.height / cell).rounded(.up)), 1), 2048)
-            let key = GrainKey(columns: columns, rows: rows, noise: noise)
-            if grain?.key != key, let made = Self.grains(noise, columns: columns, rows: rows) { grain = (key, made) }
+            // The grain is drawn at the picture's own size, up to a limit.
+            let columns = min(max(Int(extent.width), 1), 2048)
+            let rows = min(max(Int(extent.height), 1), 2048)
+            // Figma's blobs are a little wider than its size says.
+            let cell = max(noise.size * 1.25 * scale * Double(columns) / Double(extent.width), 1)
+            let key = GrainKey(columns: columns, rows: rows, noise: noise, cell: cell)
+            if grain?.key != key, let made = Self.grains(noise, columns: columns, rows: rows, cell: cell) { grain = (key, made) }
             if let grains = grain?.image {
-                let over = CIImage(cgImage: grains, options: [.colorSpace: NSNull()]).samplingNearest()
+                let over = CIImage(cgImage: grains, options: [.colorSpace: NSNull()])
                     .transformed(by: CGAffineTransform(scaleX: extent.width / CGFloat(columns), y: extent.height / CGFloat(rows)))
                     .cropped(to: extent)
                 // Only where the layer draws.
@@ -132,31 +145,85 @@ final class RampBlurPass {
         var bytes = [UInt8](repeating: 0, count: columns * rows * 4)
         var random = Random(state: 0x2545F4914F6CDD1D)
         for i in 0..<(columns * rows) { fill(&random, &bytes, i * 4) }
-        guard let provider = CGDataProvider(data: Data(bytes) as CFData) else { return nil }
-        return CGImage(width: columns, height: rows, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: columns * 4,
-                       space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
-                       provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+        return picture(columns: columns, rows: rows, bytes)
     }
 
-    /// One cell a grain: drawn or not by the density, in its colour.
-    private static func grains(_ noise: NoiseEffect, columns: Int, rows: Int) -> CGImage? {
-        func put(_ c: RGBA, _ alpha: Double, _ bytes: inout [UInt8], _ at: Int) {
-            let a = min(max(alpha, 0), 1)
+    /// A number from 0 to 1 for a place on the grain's lattice: the same
+    /// whatever size the picture is drawn at.
+    private static func chance(_ i: Int, _ j: Int, _ salt: UInt64) -> Double {
+        var z = UInt64(truncatingIfNeeded: i) &* 0x9E3779B97F4A7C15 ^ UInt64(truncatingIfNeeded: j) &* 0xC2B2AE3D27D4EB4F ^ salt
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        z ^= z >> 31
+        return Double(z >> 11) / Double(1 << 53)
+    }
+
+    /// Figma's grain: soft blobs `cell` pixels wide, where a smooth noise
+    /// falls under a level set so that half the density is covered.
+    private static func grains(_ noise: NoiseEffect, columns: Int, rows: Int, cell: Double) -> CGImage? {
+        let across = Int(Double(columns) / cell) + 2, down = Int(Double(rows) / cell) + 2
+        var lattice = [Float](repeating: 0, count: across * down)
+        for j in 0..<down { for i in 0..<across { lattice[j * across + i] = Float(chance(i, j, 1)) } }
+        var field = [Float](repeating: 0, count: columns * rows)
+        for y in 0..<rows {
+            let v = (Double(y) + 0.5) / cell
+            let j = min(Int(v), down - 2)
+            var fy = Float(v - Double(j)); fy = fy * fy * (3 - 2 * fy)
+            for x in 0..<columns {
+                let u = (Double(x) + 0.5) / cell
+                let i = min(Int(u), across - 2)
+                var fx = Float(u - Double(i)); fx = fx * fx * (3 - 2 * fx)
+                let a = lattice[j * across + i], b = lattice[j * across + i + 1]
+                let c = lattice[(j + 1) * across + i], d = lattice[(j + 1) * across + i + 1]
+                field[y * columns + x] = (a + (b - a) * fx) * (1 - fy) + (c + (d - c) * fx) * fy
+            }
+        }
+        // The level that covers the wanted share, from a sample of the field.
+        let step = max(field.count / 65_536, 1)
+        let sample = stride(from: 0, to: field.count, by: step).map { field[$0] }.sorted()
+        func level(_ share: Double) -> Float {
+            sample[min(max(Int(share * Double(sample.count)), 0), sample.count - 1)]
+        }
+        let cover = min(max(noise.density, 0), 1) * 0.5
+        let two = noise.tone == .duo
+        let low = level(two ? cover / 2 : cover), high = level(1 - cover / 2)
+        // A soft edge about a pixel wide.
+        let soft = Float(min(max(1 / cell, 0.02), 0.25))
+        var bytes = [UInt8](repeating: 0, count: columns * rows * 4)
+        func put(_ c: RGBA, _ strength: Float, _ at: Int) {
+            let a = min(max(c.a, 0), 1) * Double(strength)
             bytes[at] = UInt8((min(max(c.r, 0), 1) * a * 255).rounded())
             bytes[at + 1] = UInt8((min(max(c.g, 0), 1) * a * 255).rounded())
             bytes[at + 2] = UInt8((min(max(c.b, 0), 1) * a * 255).rounded())
             bytes[at + 3] = UInt8((a * 255).rounded())
         }
-        return picture(columns: columns, rows: rows) { random, bytes, at in
-            let chance = random.next(), pick = random.next(), r = random.next(), g = random.next(), b = random.next()
-            guard chance < noise.density else { return }
-            switch noise.tone {
-            case .mono: put(noise.color, noise.color.a, &bytes, at)
-            case .duo: pick < 0.5 ? put(noise.color, noise.color.a, &bytes, at) : put(noise.second, noise.second.a, &bytes, at)
-            case .multi: put(RGBA(r, g, b), noise.color.a, &bytes, at)
+        guard cover > 0 else { return picture(columns: columns, rows: rows, bytes) }
+        for y in 0..<rows {
+            for x in 0..<columns {
+                let value = field[y * columns + x], at = (y * columns + x) * 4
+                let under = min(max((low - value) / soft + 0.5, 0), 1)
+                if under > 0 {
+                    if noise.tone == .multi {
+                        let i = Int((Double(x) + 0.5) / cell + 0.5), j = Int((Double(y) + 0.5) / cell + 0.5)
+                        put(RGBA(chance(i, j, 2), chance(i, j, 3), chance(i, j, 4), noise.color.a), under, at)
+                    } else {
+                        put(noise.color, under, at)
+                    }
+                } else if two {
+                    let over = min(max((value - high) / soft + 0.5, 0), 1)
+                    if over > 0 { put(noise.second, over, at) }
+                }
             }
         }
+        return picture(columns: columns, rows: rows, bytes)
+    }
+
+    private static func picture(columns: Int, rows: Int, _ bytes: [UInt8]) -> CGImage? {
+        guard let provider = CGDataProvider(data: Data(bytes) as CFData) else { return nil }
+        return CGImage(width: columns, height: rows, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: columns * 4,
+                       space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                       provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }
 
     /// A push for each cell: red across and green down, grey for none.

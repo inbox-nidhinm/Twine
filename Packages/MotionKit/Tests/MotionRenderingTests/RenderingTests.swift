@@ -1026,7 +1026,7 @@ private enum BlendMaths {
     }
 
     @Test func noiseSpecklesTheLayerAndNothingElse() throws {
-        let image = try render([.noise(NoiseEffect(tone: .mono, size: 2, density: 0.5, color: RGBA(0, 0, 0, 1)))])
+        let image = try render([.noise(NoiseEffect(tone: .mono, size: 2, density: 1, color: RGBA(0, 0, 0, 1)))])
         var dark = 0, light = 0
         for y in stride(from: 17, to: 47, by: 2) {
             for x in stride(from: 17, to: 47, by: 2) {
@@ -1034,17 +1034,17 @@ private enum BlendMaths {
                 if p.r < 40 && p.g < 40 { dark += 1 } else if p.g > 215 { light += 1 }
             }
         }
-        // About half the grains are drawn, and the ground outside stays as it was.
-        #expect(dark > 60 && light > 60, "\(dark) dark, \(light) light")
+        // At full density about half is grained, and the ground outside stays as it was.
+        #expect(dark > 50 && light > 50, "\(dark) dark, \(light) light")
         #expect(pixel(image, 6, 6).r > 220 && pixel(image, 6, 6).g < 30 && pixel(image, 56, 30).g < 30)
         // The same grains every time.
-        let again = try render([.noise(NoiseEffect(tone: .mono, size: 2, density: 0.5, color: RGBA(0, 0, 0, 1)))])
+        let again = try render([.noise(NoiseEffect(tone: .mono, size: 2, density: 1, color: RGBA(0, 0, 0, 1)))])
         #expect(pixel(image, 21, 23).r == pixel(again, 21, 23).r && pixel(image, 33, 41).r == pixel(again, 33, 41).r)
     }
 
     @Test func textureRoughensTheEdge() throws {
         let plain = try render([])
-        let rough = try render([.texture(TextureEffect(size: 3, radius: 5))])
+        let rough = try render([.texture(TextureEffect(size: 3, radius: 5, clips: false))])
         // Along the top edge some of the ground shows inside the box and some of the box outside it.
         var changed = 0
         for x in 18..<46 {
@@ -1053,6 +1053,11 @@ private enum BlendMaths {
         #expect(changed > 8, "\(changed) changed")
         // The middle is still the box.
         #expect(pixel(rough, 32, 32).g > 220)
+        // Clipped to its shape, the edge stays where it was.
+        let clean = try render([.texture(TextureEffect(size: 3, radius: 5, clips: true))])
+        for x in 18..<46 {
+            for y in [14, 15, 17, 18] { #expect(abs(pixel(plain, x, y).g - pixel(clean, x, y).g) < 30) }
+        }
     }
 }
 

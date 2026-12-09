@@ -367,6 +367,7 @@ struct FigmaScene {
                 effect.density = e["density"]?.double
                 effect.secondaryColor = e["secondaryColor"].map(Self.color)
                 effect.opacity = e["opacity"]?.double
+                effect.clipToShape = e["clipToShape"]?.bool
             }
             if let o = e["offset"] { effect.offset = FigmaPayload.Offset(x: o["x"]?.double ?? 0, y: o["y"]?.double ?? 0) }
             effect.radius = e["radius"]?.double

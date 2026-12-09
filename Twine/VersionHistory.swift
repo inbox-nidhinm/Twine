@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 337
+    static let pushes = 338
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -66,6 +66,8 @@ enum VersionHistory {
             "A cropped picture can be turned to any angle inside its crop: Angle in the picture's Adjust card.",
             "More comes across from Figma as itself, by the plugin and by a plain copy and paste: a text's stroke and its OpenType features, boolean shapes as one merged shape, luminance masks, picture adjustments, progressive blurs, corner smoothing, borders with a different width on each side, diamond gradients, arrowheads, crops turned to any angle, several pictures on one layer, Noise and Texture. Each used to arrive as a flat picture, as letter shapes or not at all.",
         ], fixes: [
+            "Noise is drawn as Figma draws it: soft blobs, half the layer at full density, in place of square specks.",
+            "A Texture keeps the layer's outline clean, as Figma's Clip to shape does, with Rough edges as the other choice.",
             "A coloured word in a text no longer tints the words after it.",
             "Text set from the middle or the bottom of a fixed box in Figma lands there when pasted.",
             "Nested bullets are discs at every level, as Figma draws them.",

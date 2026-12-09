@@ -144,6 +144,8 @@ public struct FigmaPayload: Codable, Sendable {
         public var density: Double?
         public var secondaryColor: Color?
         public var opacity: Double?
+        /// Texture: whether the layer keeps its outline (Figma's default).
+        public var clipToShape: Bool?
     }
 
     public struct Offset: Codable, Sendable {
@@ -794,7 +796,7 @@ private struct FigmaBuilder {
             }
             kind = .noise(noise.held)
         case "TEXTURE":
-            kind = .texture(TextureEffect(size: e.noiseSize ?? 4, radius: e.radius ?? 4).held)
+            kind = .texture(TextureEffect(size: e.noiseSize ?? 4, radius: e.radius ?? 4, clips: e.clipToShape ?? true).held)
         default: return nil
         }
         return Effect(isEnabled: e.visible ?? true, kind: kind)

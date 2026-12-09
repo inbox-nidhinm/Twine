@@ -519,6 +519,7 @@ function effectsOf(node) {
       out.noiseSize = typeof e.noiseSize === "number" ? e.noiseSize : e.noiseSize && e.noiseSize.x;
       if (typeof e.density === "number") out.density = e.density;
       if (typeof e.opacity === "number") out.opacity = e.opacity;
+      if (typeof e.clipToShape === "boolean") out.clipToShape = e.clipToShape;
       if (e.secondaryColor) out.secondaryColor = { r: e.secondaryColor.r, g: e.secondaryColor.g, b: e.secondaryColor.b, a: e.secondaryColor.a };
     }
     if (e.color) out.color = { r: e.color.r, g: e.color.g, b: e.color.b, a: e.color.a };

@@ -9,9 +9,9 @@ public struct NoiseEffect: Codable, Sendable, Hashable {
     }
 
     public var tone: Tone
-    /// A grain's side in pixels.
+    /// How wide a grain is, in pixels: grains are soft blobs, as Figma's.
     public var size: Double
-    /// 0 to 1: how many of the grains are drawn.
+    /// 0 to 1: how much is grained. All the way is half the layer.
     public var density: Double
     /// The grain's colour, its alpha the strength; a multicolour grain
     /// takes only the alpha.
@@ -46,14 +46,29 @@ public struct TextureEffect: Codable, Sendable, Hashable {
     public var size: Double
     /// How far a part can be pushed, in pixels.
     public var radius: Double
+    /// Figma's Clip to shape: the layer keeps its own outline, and only
+    /// what is inside it is roughened. Off, the edges are pushed too.
+    public var clips: Bool
 
-    public init(size: Double = 4, radius: Double = 4) {
+    public init(size: Double = 4, radius: Double = 4, clips: Bool = true) {
         self.size = size
         self.radius = radius
+        self.clips = clips
+    }
+
+    private enum CodingKeys: String, CodingKey { case size, radius, clips }
+
+    /// Files from before `clips` roughened their edges.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        size = try c.decode(Double.self, forKey: .size)
+        radius = try c.decode(Double.self, forKey: .radius)
+        clips = try c.decodeIfPresent(Bool.self, forKey: .clips) ?? false
     }
 
     public var held: TextureEffect {
-        TextureEffect(size: size.isFinite ? min(max(size, 0.5), 256) : 4, radius: radius.isFinite ? min(max(radius, 0), 200) : 4)
+        TextureEffect(size: size.isFinite ? min(max(size, 0.5), 256) : 4, radius: radius.isFinite ? min(max(radius, 0), 200) : 4,
+                      clips: clips)
     }
 
     public var isVisible: Bool { radius > 0 }
