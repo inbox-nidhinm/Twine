@@ -82,18 +82,28 @@ struct TabBar: View {
 
     /// A named tab with the close button that hovering shows, and the
     /// hairline after it.
-    private func namedTab(_ name: String, on: Bool, over: Bool, closes: Bool,
+    private func namedTab(_ name: String, on: Bool, over: Bool, closes: Bool, dot: Bool = false,
                           show: @escaping () -> Void, close: @escaping () -> Void) -> some View {
         HStack(spacing: 0) {
             ZStack(alignment: .trailing) {
                 Button(action: show) {
-                    Text(name)
-                        .font(ThemeFont.label)
-                        .foregroundStyle(on ? Theme.textPrimary : Theme.textSecondary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .frame(maxWidth: Theme.tabWidestName, alignment: .leading)
-                        .fixedSize(horizontal: true, vertical: false)
+                    HStack(spacing: Theme.space6) {
+                        // A project tagged Production on Home: a dot before
+                        // its name, the accent on the showing tab, grey on
+                        // the others.
+                        if dot {
+                            Circle()
+                                .fill(on ? Theme.accent : Theme.textTertiary)
+                                .frame(width: Theme.tabDot, height: Theme.tabDot)
+                        }
+                        Text(name)
+                            .font(ThemeFont.label)
+                            .foregroundStyle(on ? Theme.textPrimary : Theme.textSecondary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .frame(maxWidth: Theme.tabWidestName, alignment: .leading)
+                            .fixedSize(horizontal: true, vertical: false)
+                    }
                         .padding(.leading, Theme.tabPad)
                         // The close button's room, kept whether or not it
                         // shows, so a tab never changes width under the pointer.
@@ -127,6 +137,7 @@ struct TabBar: View {
         let over = hovered == id
         let isDragged = dragged == id
         return namedTab(document.name, on: open.active === document, over: over, closes: over && !isDragged,
+                        dot: HomeWindowController.shared.library.isLatest(document.fileURL),
                         show: { open.show(document) }, close: { open.close(document) })
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { widths[id] = $0 }
         .onHover { inside in

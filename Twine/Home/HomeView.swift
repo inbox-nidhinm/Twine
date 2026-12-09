@@ -518,7 +518,7 @@ struct HomeView: View {
                     renaming = item.url
                 },
                 .item("Duplicate") { library.duplicate(item) },
-                .item(library.isLatest(item) ? "Remove Latest Tag" : "Tag as Latest") {
+                .item(library.isLatest(item) ? "Remove Production Tag" : "Tag as Production") {
                     library.setLatest(item, !library.isLatest(item))
                 },
                 .item("Show in Finder") { library.reveal(item) },
@@ -693,17 +693,22 @@ private struct ViewModeButton: View {
     }
 }
 
-/// The mark on a project tagged Latest: the current one of its folder's
-/// versions.
+/// The mark on a project tagged as the one in production: the current one
+/// of its folder's versions. It read Latest for its first day (10 December
+/// 2026), which the code's names still say.
 struct LatestTag: View {
     var body: some View {
-        Text("Latest")
+        // As the user drew it (10 December 2026): PROD in capitals inside
+        // an outlined, round-cornered box, with no fill.
+        Text("PROD")
             .font(ThemeFont.caption.weight(.semibold))
-            .foregroundStyle(Theme.textOnColor)
-            .padding(.horizontal, Theme.space6)
+            .kerning(Theme.hairline / 2)
+            .foregroundStyle(Theme.textPrimary)
+            .padding(.horizontal, Theme.space5)
             .frame(height: Theme.latestTag)
-            .background(Capsule().fill(Theme.accent))
+            .overlay(RoundedRectangle(cornerRadius: Theme.radiusRow)
+                .strokeBorder(Theme.textPrimary, lineWidth: Theme.hairline))
             .fixedSize()
-            .accessibilityLabel("Latest")
+            .accessibilityLabel("Production")
     }
 }

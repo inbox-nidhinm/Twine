@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 327
+    static let pushes = 328
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -43,7 +43,7 @@ enum VersionHistory {
         .init(date: "8 December 2026", title: "Project tabs", features: [
             "Several projects open at once, each in a tab. A bar along the top of the window holds the window's buttons, Home as the first tab, a tab for every open project and a plus button. Opening a project, from Home, the Finder, File > Open or an AI app, adds a tab and shows it; one already open shows its tab again. Hover a tab for its close button, and drag tabs sideways to put them in another order; Home stays first. The bar is a little lighter than the canvas, its tabs run its full height with a line between each, and each tab is as wide as its name.",
             "Choose the frame a project shows on Home: right-click the playhead (or anywhere on the ruler) and pick Use This Frame as Thumbnail. Many videos open on an empty frame, and their pictures could not be told apart; Use First Frame as Thumbnail puts it back.",
-            "Tag a project as Latest from its right-click menu on Home, to mark which of a folder's versions is the current one. A small blue Latest tag shows beside its name, in its folder and in All Projects; tagging another in the same folder moves the tag.",
+            "Tag a project as Production from its right-click menu on Home, to mark which of a folder's versions is the current one. A small outlined PROD tag shows beside its name, in its folder and in All Projects, and its tab has a dot before its name, blue while it is showing and grey otherwise; tagging another in the same folder moves the tag.",
             "The plus button opens a New project tab without making a file: pick Blank project or Start with template, or open a project from the list under them, which shows the ones opened lately and, as you type in its search field, every project by name. Whatever you pick opens in that tab's place. Its search field is the size of the search card's.",
             "Search is an icon at the right end of the tab bar, on Home and in every project: click it (or press ⌘K) for the search card.",
             "Every tab keeps its own state: selection, playhead, zoom and place on the canvas, Animate or Design, the panels shown, open groups, scroll places and undo. Going to another tab pauses playback and leaves the rest as it is, and coming back finds it exactly so. Undo, the menus, dropped files, export and AI apps act on the tab showing, and each project saves by itself. A tab out of sight draws nothing; an export started there carries on.",

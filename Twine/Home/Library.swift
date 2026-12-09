@@ -135,6 +135,8 @@ final class Library {
     }
 
     func isLatest(_ item: Item) -> Bool { latest.contains(item.url.standardizedFileURL.path) }
+    /// The same for a project by its file, as the tab bar asks.
+    func isLatest(_ url: URL?) -> Bool { url.map { latest.contains($0.standardizedFileURL.path) } ?? false }
 
     /// Tags `item` Latest, taking the tag from any other project beside it
     /// (in its folder, or loose with it), or takes its tag away.
