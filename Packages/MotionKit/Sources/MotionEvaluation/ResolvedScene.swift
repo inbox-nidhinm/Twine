@@ -165,6 +165,8 @@ public struct ResolvedLayer: Sendable, Equatable, Identifiable {
     /// The Charcoal Hatching shader over all the layer draws, held to its
     /// ranges, or `.none`.
     public var hatching: HatchingState = .none
+    /// Figma's Noise and Texture, worked into a picture of the layer.
+    public var surface: SurfaceState = .plain
     /// A page curl, or `.none`; never curled right off, which `resolve`
     /// makes a fade to nothing.
     public var curl: Curl = .none
@@ -248,6 +250,9 @@ public enum ResolvedPaint: Sendable, Equatable {
     /// `center` and the point `toward` which the first stop lies, in
     /// pixels; the stops go a whole turn clockwise from there.
     case angular(stops: [GradientStop], center: Vec2, toward: Vec2)
+    /// As `radial`, but the last stop lies on a diamond: its points at
+    /// the edge point and opposite it, and `aspect` times as far across.
+    case diamond(stops: [GradientStop], center: Vec2, edge: Vec2, aspect: Double)
     /// Held by reference, so the other paints stay small to copy.
     indirect case image(ResolvedImage)
 }
@@ -265,6 +270,8 @@ public struct ResolvedImage: Sendable, Equatable {
     public var opacity: Double
     /// Colour adjustments, nil for none.
     public var adjust: ImageAdjust? = nil
+    /// Degrees clockwise on top of the quarter turns, about the frame's middle.
+    public var angle = 0.0
 }
 
 public struct ResolvedStroke: Sendable, Equatable {
@@ -287,6 +294,10 @@ public struct ResolvedStroke: Sendable, Equatable {
     /// outline, filled between (even-odd) in place of stroking the path.
     /// `alignment` is then `.center`, the area being where it belongs.
     public var band: BezierPath? = nil
+    /// The heads on an open line's ends: the first stroked at the stroke's
+    /// width, the second filled.
+    public var headLines: BezierPath? = nil
+    public var headFills: BezierPath? = nil
 }
 
 public struct ResolvedText: Sendable, Equatable {
@@ -578,6 +589,23 @@ public enum BlurRampState: Sendable, Equatable {
 
     public var ramp: BlurRamp? {
         if case .ramp(let r) = self { return r }
+        return nil
+    }
+}
+
+/// A layer's first Noise and first Texture, kept out of line as
+/// `HatchingState` is.
+public enum SurfaceState: Sendable, Equatable {
+    case plain
+    indirect case worked(noise: NoiseEffect?, texture: TextureEffect?)
+
+    public var noise: NoiseEffect? {
+        if case .worked(let n, _) = self { return n }
+        return nil
+    }
+
+    public var texture: TextureEffect? {
+        if case .worked(_, let t) = self { return t }
         return nil
     }
 }

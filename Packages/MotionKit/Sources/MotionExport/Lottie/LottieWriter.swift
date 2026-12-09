@@ -21,9 +21,13 @@ public enum LottieOmission: String, CaseIterable, Sendable {
     case order = "Changing layer order"
     case video = "Video"
     case angularGradients = "Angular gradients"
+    case diamondGradients = "Diamond gradients"
     case ovalGradients = "Oval radial gradients"
     case tiledPictures = "Tiled pictures"
     case unevenBorders = "Borders with a width for each side"
+    case arrowHeads = "Arrowheads"
+    case surface = "Noise and Texture"
+    case turnedPictures = "Pictures turned inside their crop"
     case pictureStrokes = "Picture strokes"
     case linearBurn = "Linear Burn"
     case fillBlends = "Fills' blend modes"
@@ -561,7 +565,7 @@ final class LottieWriter {
         switch paint {
         case .linear(let stops, _, _): .gradientFill(radial: false, stops: max(stops.count, 1))
         case .radial(let stops, _, _, _): .gradientFill(radial: true, stops: max(stops.count, 1))
-        case .solid, .angular, .image: .solidFill
+        case .solid, .angular, .diamond, .image: .solidFill
         }
     }
 
@@ -572,7 +576,7 @@ final class LottieWriter {
             return .gradientStroke(radial: false, stops: max(stops.count, 1), cap: stroke.cap, join: stroke.join, dashes: dashes)
         case .radial(let stops, _, _, _):
             return .gradientStroke(radial: true, stops: max(stops.count, 1), cap: stroke.cap, join: stroke.join, dashes: dashes)
-        case .solid, .angular, .image:
+        case .solid, .angular, .diamond, .image:
             return .stroke(cap: stroke.cap, join: stroke.join, dashes: dashes)
         }
     }
@@ -589,7 +593,7 @@ final class LottieWriter {
     private static func solidColor(_ paint: ResolvedPaint) -> RGBA {
         switch paint {
         case .solid(let c): return c
-        case .linear(let stops, _, _), .radial(let stops, _, _, _), .angular(let stops, _, _):
+        case .linear(let stops, _, _), .radial(let stops, _, _, _), .angular(let stops, _, _), .diamond(let stops, _, _, _):
             guard !stops.isEmpty else { return .clear }
             let n = Double(stops.count)
             return RGBA(stops.map(\.color.r).reduce(0, +) / n, stops.map(\.color.g).reduce(0, +) / n,

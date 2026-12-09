@@ -41,6 +41,13 @@ public struct FigmaPayload: Codable, Sendable {
         public var strokeWeight: Double?
         /// A border's width on each side: top, right, bottom, left.
         public var strokeSides: [Double]?
+        /// Figma's caps on an open line's two ends, where they are arrows
+        /// or the like; for a vector, `caps` holds each end's by place
+        /// instead, as [x, y] with the name in `capNames`.
+        public var startCap: String?
+        public var endCap: String?
+        public var caps: [[Double]]?
+        public var capNames: [String]?
         public var strokeAlign: String?
         public var dash: [Double]?
         public var cap: String?
@@ -130,6 +137,13 @@ public struct FigmaPayload: Codable, Sendable {
         public var startRadius: Double?
         public var rampStart: [Double]?
         public var rampEnd: [Double]?
+        /// Noise: MONOTONE, DUOTONE or MULTITONE, its grain size, density,
+        /// second colour and (multitone) strength. Texture shares the size.
+        public var noiseType: String?
+        public var noiseSize: Double?
+        public var density: Double?
+        public var secondaryColor: Color?
+        public var opacity: Double?
     }
 
     public struct Offset: Codable, Sendable {
@@ -164,6 +178,17 @@ public struct FigmaPayload: Codable, Sendable {
 
 /// The plugin's copy made into Twine layers.
 public enum FigmaImport {
+    /// Figma's end caps that are heads; its plain ones are the stroke's cap.
+    static func head(_ cap: String?) -> ArrowHead {
+        switch cap {
+        case "ARROW_LINES": .lines
+        case "ARROW_EQUILATERAL", "TRIANGLE_FILLED": .triangle
+        case "CIRCLE_FILLED": .circle
+        case "DIAMOND_FILLED": .diamond
+        default: .none
+        }
+    }
+
     /// The most sides or points a pasted polygon or star keeps, as many as
     /// the inspector offers.
     static let maxPoints = 60
@@ -402,6 +427,22 @@ private struct FigmaBuilder {
         let closed = subpaths.allSatisfy(\.isClosed)
         var content = ShapeContent(geometry: .path(local), fills: fills(node), strokes: strokes(node, closed: closed))
         content.fillRule = !parts.isEmpty && parts.allSatisfy({ $0.rule == "EVENODD" }) ? .evenOdd : .nonZero
+        // Heads are kept on the vector's points in Figma: each end of the
+        // first open stretch takes the one at its place.
+        if let caps = node.caps, let names = node.capNames, caps.count == names.count,
+           let open = subpaths.first(where: { !$0.isClosed && $0.points.count >= 2 }) {
+            func head(at p: Vec2) -> ArrowHead {
+                for (i, c) in caps.enumerated() where c.count == 2 && abs(c[0] - p.x) < 0.01 && abs(c[1] - p.y) < 0.01 {
+                    return FigmaImport.head(names[i])
+                }
+                return .none
+            }
+            let start = head(at: open.points[0].position), end = head(at: open.points[open.points.count - 1].position)
+            for i in content.strokes.indices {
+                content.strokes[i].startHead = start
+                content.strokes[i].endHead = end
+            }
+        }
         let layer = Layer(name: node.name, content: .shape(content), size: Size2(bounds.width, bounds.height), position: .zero)
         return (layer, Vec2(bounds.minX, bounds.minY))
     }
@@ -525,15 +566,12 @@ private struct FigmaBuilder {
 
     // MARK: Paints
 
-    /// A layer's fills, bottom first, with one picture at most: the topmost
-    /// shown (or the topmost, when none is). Pictures stacked under it cannot
-    /// be seen through it, so they are left out, as the plugin leaves them out
-    /// of the copy.
+    /// A layer's fills, bottom first, every picture among them: one under
+    /// another shows through where the upper one is see-through, faded or
+    /// blended (until 9 December 2026 only the topmost came in).
     private mutating func fills(_ node: FigmaPayload.Node) -> [Fill] {
         let paints = node.fills ?? []
-        let top = paints.lastIndex { $0.type == "IMAGE" && $0.visible != false } ?? paints.lastIndex { $0.type == "IMAGE" }
-        return paints.enumerated().compactMap { i, paint in
-            guard paint.type != "IMAGE" || i == top else { return nil }
+        return paints.compactMap { paint in
             return self.paint(paint, size: Size2(node.width, node.height)).map {
                 Fill(isEnabled: paint.visible ?? true, paint: $0, blendMode: Self.blend(paint.blend))
             }
@@ -546,7 +584,7 @@ private struct FigmaBuilder {
     /// the picture (a tint) go with it; those under it stay the frame's.
     /// Nil, and the fills unchanged, when the frame has no picture.
     private func background(of fills: inout [Fill], size: Size2, radii: CornerRadii) -> Layer? {
-        guard let i = fills.lastIndex(where: { $0.paint.isImage }) else { return nil }
+        guard let i = fills.firstIndex(where: { $0.paint.isImage }) else { return nil }
         let lifted = Array(fills[i...])
         fills.removeSubrange(i...)
         var layer = Layer(name: "Background", content: .shape(ShapeContent(geometry: .rectangle(cornerRadii: radii), fills: lifted)),
@@ -565,6 +603,10 @@ private struct FigmaBuilder {
             stroke.cap = node.cap == "ROUND" ? .round : node.cap == "SQUARE" ? .square : .butt
             stroke.join = node.join == "ROUND" ? .round : node.join == "BEVEL" ? .bevel : .miter
             if let dash = node.dash, dash.contains(where: { $0 > 0 }) { stroke.dashPattern = dash.count % 2 == 1 ? dash + dash : dash }
+            if !closed {
+                stroke.startHead = FigmaImport.head(node.startCap)
+                stroke.endHead = FigmaImport.head(node.endCap)
+            }
             if let s = node.strokeSides, s.count == 4, Set(s).count > 1, node.kind == "rectangle" || node.kind == "frame" {
                 stroke.sides = StrokeSides(top: max(s[0], 0), right: max(s[1], 0), bottom: max(s[2], 0), left: max(s[3], 0))
                 stroke.width = stroke.sides?.widest ?? weight
@@ -586,7 +628,7 @@ private struct FigmaBuilder {
         switch paint.type {
         case "SOLID":
             return .solid(Self.rgba(paint.color, opacity: opacity))
-        case "GRADIENT_LINEAR", "GRADIENT_RADIAL", "GRADIENT_ANGULAR":
+        case "GRADIENT_LINEAR", "GRADIENT_RADIAL", "GRADIENT_ANGULAR", "GRADIENT_DIAMOND":
             let stops = (paint.stops ?? []).map { GradientStop(position: $0.position, color: Self.rgba($0.color, opacity: opacity)) }
             guard !stops.isEmpty else { return nil }
             // Figma's transform takes the box into the gradient's space; its
@@ -604,6 +646,10 @@ private struct FigmaBuilder {
                 let mirrored = t.a * t.d - t.b * t.c < 0
                 let turned = mirrored ? stops.map { GradientStop(position: 1 - $0.position, color: $0.color) } : stops
                 return .angularGradient(Gradient(stops: turned, start: center, end: edge))
+            }
+            if paint.type == "GRADIENT_DIAMOND" {
+                return .diamondGradient(Gradient.radial(stops: stops, center: center, edge: edge,
+                                                        edgeAcross: t.apply(Vec2(0.5, 1)), in: size))
             }
             // Figma's circle reaches to both (1, 0.5) and (0.5, 1): an oval
             // once its transform stretches one more than the other.
@@ -623,7 +669,21 @@ private struct FigmaBuilder {
                 // picture's corners come back through the inverse.
                 if let inverse = Self.affine(paint.imageTransform ?? [1, 0, 0, 1, 0, 0]).inverted {
                     let o = inverse.apply(.zero), x = inverse.apply(Vec2(1, 0)), y = inverse.apply(Vec2(0, 1))
-                    p.crop = ImageCrop(x: o.x, y: o.y, width: x.x - o.x, height: y.y - o.y)
+                    // In pixels, where an angle is an angle: the picture's
+                    // top edge gives its turn, its sides its size, and the
+                    // crop box is the picture level about the same middle.
+                    // A slant in the crop is not kept.
+                    let w = max(size.width, 1e-9), h = max(size.height, 1e-9)
+                    let across = Vec2((x.x - o.x) * w, (x.y - o.y) * h), down = Vec2((y.x - o.x) * w, (y.y - o.y) * h)
+                    let angle = atan2(across.y, across.x) * 180 / .pi
+                    if abs(angle) < 0.01 {
+                        p.crop = ImageCrop(x: o.x, y: o.y, width: x.x - o.x, height: y.y - o.y)
+                    } else {
+                        let wide = hypot(across.x, across.y), tall = hypot(down.x, down.y)
+                        let middle = Vec2(o.x * w + (across.x + down.x) / 2, o.y * h + (across.y + down.y) / 2)
+                        p.crop = ImageCrop(x: (middle.x - wide / 2) / w, y: (middle.y - tall / 2) / h, width: wide / w, height: tall / h)
+                        p.angle = angle
+                    }
                 }
             default: p.mode = .fill
             }
@@ -683,6 +743,22 @@ private struct FigmaBuilder {
                                 refraction: e.refraction ?? standard.refraction, depth: e.depth ?? standard.depth,
                                 dispersion: e.dispersion ?? standard.dispersion, frost: e.radius ?? standard.frost,
                                 splay: e.splay ?? standard.splay).held)
+        case "NOISE":
+            var noise = NoiseEffect(size: e.noiseSize ?? 1, density: e.density ?? 0.5)
+            switch e.noiseType {
+            case "DUOTONE":
+                noise.tone = .duo
+                noise.color = rgba(e.color)
+                noise.second = rgba(e.secondaryColor)
+            case "MULTITONE":
+                noise.tone = .multi
+                noise.color = RGBA(0, 0, 0, e.opacity ?? 1)
+            default:
+                noise.color = rgba(e.color)
+            }
+            kind = .noise(noise.held)
+        case "TEXTURE":
+            kind = .texture(TextureEffect(size: e.noiseSize ?? 4, radius: e.radius ?? 4).held)
         default: return nil
         }
         return Effect(isEnabled: e.visible ?? true, kind: kind)

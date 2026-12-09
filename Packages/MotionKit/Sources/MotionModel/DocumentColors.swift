@@ -21,7 +21,7 @@ extension Project {
         func add(_ paint: Paint) {
             switch paint {
             case .solid(let c): add(c)
-            case .linearGradient(let g), .radialGradient(let g), .angularGradient(let g): g.stops.forEach { add($0.color) }
+            case .linearGradient(let g), .radialGradient(let g), .angularGradient(let g), .diamondGradient(let g): g.stops.forEach { add($0.color) }
             case .image: break
             }
         }
@@ -30,7 +30,10 @@ extension Project {
                 switch effect.kind {
                 case .dropShadow(let s), .innerShadow(let s): add(s.color)
                 case .hatching(let h): add(h.paper); add(h.ink)
-                case .layerBlur, .backgroundBlur, .glass: break
+                case .noise(let n):
+                    if n.tone != .multi { add(n.color) }
+                    if n.tone == .duo { add(n.second) }
+                case .layerBlur, .backgroundBlur, .glass, .texture: break
                 }
             }
         }

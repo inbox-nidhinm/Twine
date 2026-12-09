@@ -146,7 +146,8 @@ public final class CoreAnimationRenderer: SceneRenderer {
         var shown: [(Node, IOSurface?, Size2, Double)] = []
         for i in rampIndices where i < scene.layers.count {
             let layer = scene.layers[i]
-            guard let node = nodes[layer.id], let ramp = layer.blurRamp.ramp, layer.size.width > 0, layer.size.height > 0 else { continue }
+            guard let node = nodes[layer.id], layer.size.width > 0, layer.size.height > 0 else { continue }
+            let ramp = layer.blur > 0 ? layer.blurRamp.ramp : nil
             if Self.isFadedOut(layer, in: scene) {
                 shown.append((node, nil, layer.size, 0))
                 continue
@@ -155,7 +156,7 @@ public final class CoreAnimationRenderer: SceneRenderer {
             kept[layer.id] = ramper
             // A Gaussian reaches about three deviations: one and a half
             // times the blur as Figma measures it.
-            let margin = (max(layer.blur, ramp.startRadius, 0) * 1.5).rounded(.up)
+            let margin = ((ramp.map { max(layer.blur, $0.startRadius, 0) * 1.5 } ?? 0) + (layer.surface.texture?.radius ?? 0)).rounded(.up)
             let wide = layer.size.width + margin * 2, tall = layer.size.height + margin * 2
             var perPoint = Double(min(node.pixelScale, screenScale ?? node.pixelScale)) * Double(Self.stretch(of: layer, in: scene))
             if holdsTextScale, let held = ramper.pixelsPerPoint { perPoint = held }
@@ -171,8 +172,10 @@ public final class CoreAnimationRenderer: SceneRenderer {
                 func point(_ p: Vec2) -> CGPoint {
                     CGPoint(x: (margin + p.x * layer.size.width) * sx, y: (margin + p.y * layer.size.height) * sy)
                 }
-                surface = ramper.pass.draw(drawn, generation: ramper.picture.generation, start: max(ramp.startRadius, 0) * sx,
-                                           end: layer.blur * sx, from: point(ramp.start), to: point(ramp.end))
+                let work = RampBlurPass.Work(
+                    ramp: ramp.map { .init(start: max($0.startRadius, 0) * sx, end: layer.blur * sx, from: point($0.start), to: point($0.end)) },
+                    noise: layer.surface.noise, texture: layer.surface.texture, pixelsPerPoint: sx)
+                surface = ramper.pass.draw(drawn, generation: ramper.picture.generation, work: work)
             }
             shown.append((node, surface, layer.size, margin))
         }
@@ -386,6 +389,7 @@ public final class CoreAnimationRenderer: SceneRenderer {
         bare.blendMode = .normal
         bare.blur = 0
         bare.blurRamp = .even
+        bare.surface = .plain
         bare.mask = nil
         bare.reveal = .none
         bare.curl = .none
@@ -496,7 +500,7 @@ public final class CoreAnimationRenderer: SceneRenderer {
             if case .spread = layers[i].motion { node.setMotionZoom(Self.stretch(of: layers[i], in: scene)) }
             node.update(layers[i], media: media)
             if layers[i].glass != .none { glassAt.append(i) }
-            if layers[i].hatching != .none { hatchAt.append(i) } else if layers[i].blurRamp != .even, layers[i].blur > 0 { rampAt.append(i) }
+            if layers[i].hatching != .none { hatchAt.append(i) } else if (layers[i].blurRamp != .even && layers[i].blur > 0) || layers[i].surface != .plain { rampAt.append(i) }
         }
         glassIndices = glassAt
         hatchIndices = hatchAt
@@ -911,7 +915,7 @@ final class Node {
             container.filters = filters.isEmpty ? nil : filters
         }
         updateReveal(layer.reveal, size: layer.size)
-        updateShade((layer.hatching != .none && !ignoresBlend) || Self.ramps(layer, ignoresBlend))
+        updateShade((layer.hatching != .none && !ignoresBlend) || Self.worked(layer, ignoresBlend))
 
         switch layer.content {
         case .shape(let shape):
@@ -1017,6 +1021,11 @@ final class Node {
                                    lineJoin: stroke.join.cg, miterLimit: 10)
             if stroke.alignment == .inside { band = band.intersection(path) }
             if stroke.alignment == .outside { band = band.subtracting(path) }
+            if let lines = stroke.headLines {
+                band = band.union(lines.cgPath.copy(strokingWithWidth: stroke.width, lineCap: stroke.cap.cg, lineJoin: stroke.join.cg,
+                                                    miterLimit: 10))
+            }
+            if let fills = stroke.headFills { band = band.union(fills.cgPath) }
             covered = covered.map { $0.union(band) } ?? band
         }
         return covered
@@ -1031,7 +1040,7 @@ final class Node {
         return paints.map { paint -> Double in
             switch paint {
             case .solid(let c): return c.a
-            case .linear(let stops, _, _), .radial(let stops, _, _, _), .angular(let stops, _, _): return stops.map(\.color.a).max() ?? 0
+            case .linear(let stops, _, _), .radial(let stops, _, _, _), .angular(let stops, _, _), .diamond(let stops, _, _, _): return stops.map(\.color.a).max() ?? 0
             case .image(let image): return image.opacity
             }
         }.max() ?? 1
@@ -1139,6 +1148,12 @@ final class Node {
     /// it: not for a mask's node or a hatched layer, whose blur stays even.
     static func ramps(_ layer: ResolvedLayer, _ ignoresBlend: Bool) -> Bool {
         layer.blurRamp != .even && layer.blur > 0 && layer.hatching == .none && !ignoresBlend
+    }
+
+    /// Whether what the layer draws is shown as a picture of it, worked on:
+    /// a progressive blur, Noise or Texture.
+    static func worked(_ layer: ResolvedLayer, _ ignoresBlend: Bool) -> Bool {
+        ramps(layer, ignoresBlend) || (layer.surface != .plain && layer.hatching == .none && !ignoresBlend)
     }
 
     private func updateShade(_ hatched: Bool) {
@@ -1642,6 +1657,36 @@ private final class PaintLayers {
     /// a tiled one, the replicators that repeat it across and down.
     private var holder: CALayer?
     private var picture: CALayer?
+    /// An open line's heads, inside `shape` so they take its paint: the
+    /// first stroked, the second filled. Made when a stroke first has one.
+    private var heads: (lines: CAShapeLayer, fills: CAShapeLayer)?
+
+    private func showHeads(_ stroke: ResolvedStroke, ink: CGColor) {
+        guard stroke.headLines != nil || stroke.headFills != nil || heads != nil else { return }
+        if heads == nil {
+            let made = (lines: CAShapeLayer(), fills: CAShapeLayer())
+            for l in [made.lines, made.fills] {
+                l.anchorPoint = .zero
+                l.actions = Node.noActions
+                l.contentsScale = shape.contentsScale
+                shape.addSublayer(l)
+            }
+            made.lines.fillColor = nil
+            made.fills.strokeColor = nil
+            heads = made
+        }
+        guard let heads else { return }
+        heads.lines.path = stroke.headLines?.cgPath
+        heads.lines.strokeColor = ink
+        heads.lines.lineWidth = stroke.width
+        heads.lines.lineCap = stroke.cap.ca
+        heads.lines.lineJoin = stroke.join.ca
+        heads.fills.path = stroke.headFills?.cgPath
+        heads.fills.fillColor = ink
+    }
+
+    /// A diamond gradient's four quarters, inside `gradient`.
+    private var diamond: [CAGradientLayer] = []
     private var across: CAReplicatorLayer?
     private var down: CAReplicatorLayer?
     private let flipsContents: Bool
@@ -1707,6 +1752,8 @@ private final class PaintLayers {
 
     func setContentsScale(_ scale: CGFloat) {
         for layer in [root, shape, alignmentMask] { layer.contentsScale = scale }
+        heads?.lines.contentsScale = scale
+        heads?.fills.contentsScale = scale
         gradient?.contentsScale = scale
     }
 
@@ -1734,6 +1781,7 @@ private final class PaintLayers {
             shape.fillColor = ink
             shape.strokeColor = nil
         } else if let stroke {
+            showHeads(stroke, ink: ink)
             let doubled = stroke.alignment != .center
             shape.fillColor = nil
             shape.strokeColor = ink
@@ -1817,6 +1865,43 @@ private final class PaintLayers {
             gradient.locations = stops.map { NSNumber(value: $0.position) }
             gradient.startPoint = unit(center)
             gradient.endPoint = unit(toward)
+        case .diamond(let stops, let center, let edge, let aspect):
+            // Four straight gradients, one a quarter, in a space where the
+            // diamond is square on: along x plus y each grows evenly.
+            let dx = edge.x - center.x, dy = edge.y - center.y
+            let radius = max(hypot(dx, dy), 1e-6)
+            gradient.colors = nil
+            placeTurned(gradient, center: center, radius: radius, angle: atan2(dy, dx), aspect: aspect, covering: box)
+            if diamond.isEmpty {
+                diamond = (0..<4).map { _ in
+                    let part = CAGradientLayer()
+                    part.anchorPoint = .zero
+                    part.actions = Node.noActions
+                    part.type = .axial
+                    gradient.addSublayer(part)
+                    return part
+                }
+            }
+            let size = gradient.bounds.size
+            let middle = CGPoint(x: gradient.startPoint.x * size.width, y: gradient.startPoint.y * size.height)
+            for (i, part) in diamond.enumerated() {
+                let right = i % 2 == 0, lower = i < 2
+                let frame = CGRect(x: right ? middle.x : 0, y: lower ? middle.y : 0,
+                                   width: max(right ? size.width - middle.x : middle.x, 0),
+                                   height: max(lower ? size.height - middle.y : middle.y, 0))
+                part.isHidden = frame.width <= 0 || frame.height <= 0
+                guard !part.isHidden else { continue }
+                part.frame = frame
+                part.contentsScale = gradient.contentsScale
+                part.colors = stops.map(\.color.cgColor)
+                part.locations = stops.map { NSNumber(value: $0.position) }
+                // From the corner at the diamond's middle, half the reach
+                // along each side: the stops then count x plus y.
+                let from = CGPoint(x: right ? 0 : 1, y: lower ? 0 : 1)
+                part.startPoint = from
+                part.endPoint = CGPoint(x: from.x + (right ? 1 : -1) * radius / 2 / frame.width,
+                                        y: from.y + (lower ? 1 : -1) * radius / 2 / frame.height)
+            }
         case .solid, .image:
             break
         }
@@ -1877,7 +1962,7 @@ extension PaintLayers {
         picture.transform = CATransform3DIdentity
         picture.bounds = CGRect(origin: .zero, size: upright)
         picture.position = CGPoint(x: frame.center.x, y: frame.center.y)
-        let turn = Affine.rotation(degrees: Double(image.turns) * 90).caTransform
+        let turn = Affine.rotation(degrees: Double(image.turns) * 90 + image.angle).caTransform
         picture.transform = flipsContents ? CATransform3DConcat(CATransform3DMakeScale(1, -1, 1), turn) : turn
 
         guard let across, let down, frame.width > 0, frame.height > 0 else { return }
@@ -2086,6 +2171,7 @@ extension ResolvedPaint {
         case .linear: return "linear"
         case .radial: return "radial"
         case .angular: return "angular"
+        case .diamond: return "diamond"
         case .image(let image): return image.tiles ? "tiles" : "image"
         }
     }

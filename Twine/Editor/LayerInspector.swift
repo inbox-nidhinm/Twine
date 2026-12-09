@@ -751,6 +751,15 @@ private struct PictureAdjustSettings: View {
         if let layer = controller.project.layer(withID: layerID), let paint = layer.picture?.paint {
             let adjust = paint.adjust ?? ImageAdjust()
             VStack(alignment: .leading, spacing: Theme.space8) {
+                if paint.mode == .crop {
+                    LabeledRow(label: "Angle") {
+                        UnitField(value: paint.angle ?? 0, decimals: 1, suffix: "°", accepts: { $0 >= -360 && $0 <= 360 }) { v in
+                            let edited = PictureEditing.editingPicture(layer) { $0.angle = v == 0 ? nil : v }
+                            controller.perform(.batch([.updateLayers([edited])], name: "Picture Angle"))
+                        }
+                    }
+                    .help("Turns the picture inside its crop, clockwise, about the crop's middle")
+                }
                 ForEach(ImageAdjust.settings, id: \.name) { s in
                     LabeledRow(label: s.name) {
                         UnitField(value: adjust[keyPath: s.key] * 100, decimals: 0, accepts: { $0 >= -100 && $0 <= 100 }) { v in
@@ -1092,6 +1101,16 @@ private struct StrokeSettings: View {
                     }
                 }
             }
+            if layer.look?.geometry.isClosed == false {
+                MenuRow(label: "Start", value: stroke.startHead.title, entries: {
+                    ArrowHead.allCases.map { h in .item(h.title, checked: h == stroke.startHead) { edit { $0.startHead = h } } }
+                })
+                .help("What the line's start carries: an arrow, a triangle, a circle or a diamond")
+                MenuRow(label: "End", value: stroke.endHead.title, entries: {
+                    ArrowHead.allCases.map { h in .item(h.title, checked: h == stroke.endHead) { edit { $0.endHead = h } } }
+                })
+                .help("What the line's end carries: an arrow, a triangle, a circle or a diamond")
+            }
             titled("Ends") {
                 SegmentRow(selection: stroke.cap, options: LineCap.allCases, title: { $0.rawValue.capitalized }) { c in
                     edit { $0.cap = c }
@@ -1174,7 +1193,7 @@ struct PaintEditor: View {
         switch paint {
         case .solid(let color):
             colorRow(color, first: true) { c in .solid(c) }
-        case .linearGradient(let g), .radialGradient(let g), .angularGradient(let g):
+        case .linearGradient(let g), .radialGradient(let g), .angularGradient(let g), .diamondGradient(let g):
             let editing = controller.editor.gradient.flatMap { $0.layerID == layer.id && $0.slot == slot ? $0 : nil }
             GradientStopsEditor(
                 gradient: g, title: title, picked: editing?.stop,
@@ -1242,6 +1261,7 @@ extension Paint {
         case .linearGradient: return "Linear"
         case .radialGradient: return "Radial"
         case .angularGradient: return "Angular"
+        case .diamondGradient: return "Diamond"
         case .image: return "Image"
         }
     }
@@ -1270,7 +1290,7 @@ extension Paint {
         } else {
             return self
         }
-        let centred = { (k: GradientKind?) in k == .radial || k == .angular }
+        let centred = { (k: GradientKind?) in k == .radial || k == .angular || k == .diamond }
         if gradientKind != target, !(centred(gradientKind) && centred(target)) {
             g.start = target == .linear ? Vec2(0, 0.5) : Vec2(0.5, 0.5)
             g.end = Vec2(1, 0.5)
@@ -1485,9 +1505,9 @@ struct EffectsSection: View {
         VStack(alignment: .leading, spacing: Theme.space8) {
             HeaderRow(title: "Effects") {
                 IconButton(icon: .plus, help: isMixed ? "Replace the different effects with one"
-                                              : canHoldSpace ? "Add a shadow, a blur, glass, hatching, 3D, a skew, a tilt or a bend"
-                                              : others.isEmpty ? "Add a shadow, a blur, glass, hatching, a skew, a tilt or a bend"
-                                              : "Add a shadow, a blur, glass or hatching") {
+                                              : canHoldSpace ? "Add a shadow, a blur, glass, hatching, noise, texture, 3D, a skew, a tilt or a bend"
+                                              : others.isEmpty ? "Add a shadow, a blur, glass, hatching, noise, texture, a skew, a tilt or a bend"
+                                              : "Add a shadow, a blur, glass, hatching, noise or texture") {
                     var entries: [MenuEntry] = [.item("Drop Shadow", icon: .shadow) { add(.dropShadow(DropShadow())) }]
                     // These follow a shape's outline, so only shapes and
                     // frames have them.
@@ -1504,6 +1524,8 @@ struct EffectsSection: View {
                         entries.append(.item("Glass", icon: .glass) { add(.glass(Glass())) })
                     }
                     entries.append(.item("Charcoal Hatching", icon: .filter) { add(.hatching(Hatching())) })
+                    entries.append(.item("Noise", icon: .filter) { add(.noise(NoiseEffect())) })
+                    entries.append(.item("Texture", icon: .filter) { add(.texture(TextureEffect())) })
                     let addsSpace = canHoldSpace && !showsSpace
                     if addsSpace || (canWarp && !(showsSkew && showsTilt && showsBend)) {
                         entries.append(.separator)
@@ -1693,6 +1715,47 @@ struct EffectsSection: View {
                 rampRows(b.ramp) { ramp in editBackgroundBlur(index) { $0.ramp = ramp } }
             case .glass(let g):
                 glassRows(g, effect: effect, index: index)
+            case .noise(let n):
+                SegmentRow(selection: n.tone, options: NoiseEffect.Tone.allCases,
+                           title: { $0 == .mono ? "Mono" : $0 == .duo ? "Duo" : "Multi" }) { tone in
+                    editNoise(index) { $0.tone = tone }
+                }
+                .help("One colour of grain, two colours, or every colour")
+                .rowButton { eyeButton(effect, index) }
+                if n.tone != .multi {
+                    noiseColor(index, n.color, "Noise") { $0.color = $1 }
+                }
+                if n.tone == .duo {
+                    noiseColor(index, n.second, "Second Colour") { $0.second = $1 }
+                }
+                HStack(spacing: Theme.space8) {
+                    UnitField(unit: "Size", value: n.size, decimals: 1, step: 0.1, accepts: { $0 >= 0.25 && $0 <= 64 }) { v in
+                        editNoise(index) { $0.size = v }
+                    }
+                    .help("How big each grain is, in pixels")
+                    UnitField(value: n.density * 100, decimals: 0, suffix: "%", accepts: { $0 >= 0 && $0 <= 100 }) { v in
+                        editNoise(index) { $0.density = v / 100 }
+                    }
+                    .help("Density: how many of the grains are drawn")
+                    if n.tone == .multi {
+                        UnitField(value: n.color.a * 100, decimals: 0, suffix: "%", accepts: { $0 >= 0 && $0 <= 100 }) { v in
+                            editNoise(index) { $0.color.a = v / 100 }
+                        }
+                        .help("Noise opacity")
+                    }
+                }
+            case .texture(let t):
+                HStack(spacing: Theme.space8) {
+                    UnitField(unit: "Size", value: t.size, decimals: 1, accepts: { $0 >= 0.5 && $0 <= 256 }) { v in
+                        editTexture(index) { $0.size = v }
+                    }
+                    .help("The grain of the roughness: small is gritty, large is wavy")
+                    UnitField(unit: "Radius", value: t.radius, decimals: 1, accepts: { $0 >= 0 && $0 <= 200 }) { v in
+                        editTexture(index) { $0.radius = v }
+                    }
+                    .help("How far the layer's edges and insides are pushed about, in pixels")
+                }
+                .rowButton { eyeButton(effect, index) }
             case .hatching(let h):
                 HatchingRows(hatching: h, controller: controller, ids: ids, index: index) {
                     eyeButton(effect, index)
@@ -1753,6 +1816,42 @@ struct EffectsSection: View {
         }
     }
 
+
+    private func editNoise(_ index: Int, _ change: @escaping (inout NoiseEffect) -> Void) {
+        edit(index) { e in
+            if case .noise(var noise) = e.kind {
+                change(&noise)
+                e.kind = .noise(noise)
+            }
+        }
+    }
+
+    private func editTexture(_ index: Int, _ change: @escaping (inout TextureEffect) -> Void) {
+        edit(index) { e in
+            if case .texture(var texture) = e.kind {
+                change(&texture)
+                e.kind = .texture(texture)
+            }
+        }
+    }
+
+    /// A grain colour: its well, its hex and its strength.
+    private func noiseColor(_ index: Int, _ color: RGBA, _ title: String, _ set: @escaping (inout NoiseEffect, RGBA) -> Void) -> some View {
+        HStack(spacing: Theme.space8) {
+            ColorWell(color: color, size: Theme.control, title: title,
+                      onChange: { c in editNoise(index) { set(&$0, c) } },
+                      onBegin: { controller.begin(title) },
+                      onEnd: { controller.end() })
+            HexField(color: color) { c in editNoise(index) { set(&$0, c) } }
+            UnitField(value: color.a * 100, decimals: 0, suffix: "%", accepts: { $0 >= 0 && $0 <= 100 }) { v in
+                var next = color
+                next.a = v / 100
+                editNoise(index) { set(&$0, next) }
+            }
+            .frame(width: Theme.labelWidth)
+            .help("\(title) opacity")
+        }
+    }
 
     private func editBackgroundBlur(_ index: Int, _ change: @escaping (inout BackgroundBlur) -> Void) {
         edit(index) { e in
@@ -1819,6 +1918,8 @@ extension Effect {
         case .backgroundBlur: return "Background Blur"
         case .glass: return "Glass"
         case .hatching: return "Charcoal Hatching"
+        case .noise: return "Noise"
+        case .texture: return "Texture"
         }
     }
 
@@ -1830,7 +1931,7 @@ extension Effect {
         case .layerBlur: return .layerBlur
         case .backgroundBlur: return .backgroundBlur
         case .glass: return .glass
-        case .hatching: return .filter
+        case .hatching, .noise, .texture: return .filter
         }
     }
 }

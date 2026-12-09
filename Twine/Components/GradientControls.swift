@@ -244,7 +244,7 @@ private final class GradientBarView: NSView {
 extension Paint {
     /// A radial or angular gradient: one drawn round its start, whose
     /// canvas handles are a centre and a point on its circle.
-    var isCentred: Bool { gradientKind == .radial || gradientKind == .angular }
+    var isCentred: Bool { gradientKind == .radial || gradientKind == .angular || gradientKind == .diamond }
 }
 
 extension GradientKind {
@@ -254,6 +254,7 @@ extension GradientKind {
         case "Linear": self = .linear
         case "Radial": self = .radial
         case "Angular": self = .angular
+        case "Diamond": self = .diamond
         default: return nil
         }
     }

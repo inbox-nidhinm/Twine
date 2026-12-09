@@ -268,24 +268,21 @@ struct FigmaScene {
         let dash = f["dashPattern"]?.list.compactMap(\.double) ?? []
         n.dash = dash.isEmpty ? nil : dash
         n.cap = f["strokeCap"]?.string
+        if FigmaImport.head(n.cap) != .none {
+            n.startCap = n.cap
+            n.endCap = n.cap
+        }
         n.join = f["strokeJoin"]?.string
     }
 
-    /// Paints Twine draws, with one picture at most (the topmost shown), as
-    /// the plugin keeps them.
+    /// Paints Twine draws, every picture among them, as the plugin keeps them.
     private mutating func paints(_ list: [Kiwi.Value], owner: String, blends: Bool = false) -> [FigmaPayload.Paint] {
-        let top = list.lastIndex { $0["type"]?.string == "IMAGE" && $0["visible"]?.bool != false }
-            ?? list.lastIndex { $0["type"]?.string == "IMAGE" }
         var out: [FigmaPayload.Paint] = []
-        for (i, p) in list.enumerated() {
-            guard var type = p["type"]?.string else { continue }
-            if type == "IMAGE" && i != top { continue }
+        for p in list {
+            guard let type = p["type"]?.string else { continue }
             let visible = p["visible"]?.bool ?? true
             switch type {
-            case "SOLID", "GRADIENT_LINEAR", "GRADIENT_RADIAL", "GRADIENT_ANGULAR", "IMAGE": break
-            case "GRADIENT_DIAMOND":
-                type = "GRADIENT_RADIAL"
-                if visible { warn("\(owner) has a diamond gradient, which came in as a radial one.") }
+            case "SOLID", "GRADIENT_LINEAR", "GRADIENT_RADIAL", "GRADIENT_ANGULAR", "GRADIENT_DIAMOND", "IMAGE": break
             default:
                 if visible { warn("\(owner) is painted with something Twine lacks, which was left out.") }
                 continue
@@ -350,6 +347,8 @@ struct FigmaScene {
             switch type {
             case "DROP_SHADOW", "INNER_SHADOW", "BACKGROUND_BLUR", "GLASS": break
             case "FOREGROUND_BLUR": type = "LAYER_BLUR"
+            case "NOISE": break
+            case "GRAIN": type = "TEXTURE"
             default:
                 if visible { warn("\(owner) has an effect Twine lacks, which was left out.") }
                 continue
@@ -361,6 +360,14 @@ struct FigmaScene {
                 effect.rampEnd = [b["x"]?.double ?? 0.5, b["y"]?.double ?? 1]
             }
             effect.color = e["color"].map(Self.color)
+            if type == "NOISE" || type == "TEXTURE" {
+                effect.noiseType = e["noiseType"]?.string
+                // A number, or one each way: the first is taken.
+                effect.noiseSize = e["noiseSize"]?.double ?? e["noiseSize"]?["x"]?.double
+                effect.density = e["density"]?.double
+                effect.secondaryColor = e["secondaryColor"].map(Self.color)
+                effect.opacity = e["opacity"]?.double
+            }
             if let o = e["offset"] { effect.offset = FigmaPayload.Offset(x: o["x"]?.double ?? 0, y: o["y"]?.double ?? 0) }
             effect.radius = e["radius"]?.double
             effect.spread = e["spread"]?.double
@@ -574,6 +581,18 @@ struct FigmaScene {
             return r > 0 ? [Self.round(p(i).x), Self.round(p(i).y), r] : nil
         }
         n.corners = corners.isEmpty ? nil : corners
+        // Heads on its ends: a point's own cap, or the vector's.
+        let cap = f["strokeCap"]?.string
+        var caps: [[Double]] = [], capNames: [String] = []
+        for i in net.points.indices {
+            guard let name = styles[net.pointStyles[i]]?["strokeCap"]?.string ?? cap, FigmaImport.head(name) != .none else { continue }
+            caps.append([Self.round(p(i).x), Self.round(p(i).y)])
+            capNames.append(name)
+        }
+        if !caps.isEmpty {
+            n.caps = caps
+            n.capNames = capNames
+        }
 
         /// One segment's curve from where it starts, either way round.
         func curve(_ s: Int, reversed: Bool) -> String {

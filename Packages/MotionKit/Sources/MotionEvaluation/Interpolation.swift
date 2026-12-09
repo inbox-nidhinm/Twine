@@ -146,10 +146,10 @@ extension Paint: Interpolatable {
     /// every stop in this colour.
     func gradient(shapedLike other: Paint) -> MotionModel.Gradient {
         switch self {
-        case .linearGradient(let g), .radialGradient(let g), .angularGradient(let g): return g
+        case .linearGradient(let g), .radialGradient(let g), .angularGradient(let g), .diamondGradient(let g): return g
         case .solid(let color):
             switch other {
-            case .linearGradient(var g), .radialGradient(var g), .angularGradient(var g):
+            case .linearGradient(var g), .radialGradient(var g), .angularGradient(var g), .diamondGradient(var g):
                 g.stops = g.stops.map { GradientStop(position: $0.position, color: color) }
                 return g
             case .solid, .image:

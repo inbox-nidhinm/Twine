@@ -137,12 +137,10 @@ private func near(_ a: Double, _ b: Double, _ e: Double = 1e-6) -> Bool { abs(a 
         #expect(background.size == Size2(200, 100) && background.transform.position == Vec2(100, 50))
         #expect(background.look?.geometry == .rectangle(cornerRadii: CornerRadii(all: 12)))
         let fills = background.look?.fills ?? []
-        try #require(fills.count == 2, "\(fills.map(\.paint))")
-        #expect(fills[0].paint.imagePaint?.mode == .fit, "only the top picture, in its own mode")
-        #expect(fills[1].paint == .color(RGBA(1, 1, 1, 0.2)))
-        // Only the one picture is kept, and it is the picture fill Replace works on.
-        #expect(r.media.count == 1)
-        #expect(background.picture?.index == 0)
+        try #require(fills.count == 4, "\(fills.map(\.paint))")
+        #expect(fills[0].paint.imagePaint?.mode == .fill && fills[2].paint.imagePaint?.mode == .fit, "every picture, each in its own mode")
+        #expect(fills[3].paint == .color(RGBA(1, 1, 1, 0.2)))
+        #expect(background.picture != nil)
     }
 
     @Test func aMaskMasksWhatIsInFrontOfIt() throws {
@@ -174,13 +172,14 @@ private func near(_ a: Double, _ b: Double, _ e: Double = 1e-6) -> Bool { abs(a 
           {"type": "IMAGE", "image": "h1", "scaleMode": "CROP", "imageTransform": [0.5, 0, 0, 1, 0, 0], "opacity": 0.5}]}
         """##, images: ##"{"h1": "\##(png)"}"##)
         let r = try FigmaImport.read(json)
-        // Of the two pictures stacked on P, only the top one comes in.
+        // Both pictures stacked on P come in, the lower one under the upper.
         let fills = try #require(r.layers.first?.look?.fills)
-        try #require(fills.count == 2)
+        try #require(fills.count == 3)
+        guard case .image(let under) = fills[1].paint, under.mode == .crop else { Issue.record("no lower picture"); return }
         guard case .linearGradient(let g) = fills[0].paint else { Issue.record("no gradient"); return }
         #expect(g.start == Vec2(0, 0.5) && g.end == Vec2(1, 0.5))
         let alone = try #require(r.layers.last?.look?.fills)
-        guard case .image(let crop) = alone.first?.paint, case .image(let fit) = fills[1].paint else { Issue.record("no pictures"); return }
+        guard case .image(let crop) = alone.first?.paint, case .image(let fit) = fills[2].paint else { Issue.record("no pictures"); return }
         #expect(crop.mode == .crop && crop.crop == ImageCrop(x: 0, y: 0, width: 2, height: 1) && crop.opacity == 0.5)
         #expect(fit.mode == .fit && fit.quarterTurns == 1 && fit.mediaID == crop.mediaID)
         #expect(r.media.count == 1)
@@ -285,6 +284,21 @@ private func near(_ a: Double, _ b: Double, _ e: Double = 1e-6) -> Bool { abs(a 
 
     /// A boolean shape the copy gave no outline for is merged here: a
     /// square with a smaller one taken out of its corner covers 300.
+    /// A crop turned in Figma keeps its turn: here a quarter turn about the middle of a square.
+    @Test func aTurnedCropKeepsItsAngle() throws {
+        let png = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 4, pixelsHigh: 4, bitsPerSample: 8, samplesPerPixel: 4,
+                                                hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)?
+            .representation(using: .png, properties: [:])).base64EncodedString()
+        let json = payload(##"""
+        {"kind": "rectangle", "name": "T", "transform": [1, 0, 0, 1, 0, 0], "width": 100, "height": 100, "fills": [
+          {"type": "IMAGE", "image": "h1", "scaleMode": "CROP", "imageTransform": [0, -1, 1, 0, 0, 1]}]}
+        """##, images: ##"{"h1": "\##(png)"}"##)
+        let r = try FigmaImport.read(json)
+        guard case .image(let p) = r.layers.first?.look?.fills.first?.paint else { Issue.record("no picture"); return }
+        #expect(abs((p.angle ?? 0) - 90) < 1e-6)
+        #expect(abs(p.crop.x) < 1e-9 && abs(p.crop.y) < 1e-9 && abs(p.crop.width - 1) < 1e-9 && abs(p.crop.height - 1) < 1e-9)
+    }
+
     @Test func booleanShapesAreMerged() throws {
         func boolean(_ op: String) -> String {
             payload(##"""

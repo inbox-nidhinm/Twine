@@ -107,6 +107,7 @@ enum ProjectOutline {
         case .linearGradient: return "linear gradient"
         case .radialGradient: return "radial gradient"
         case .angularGradient: return "angular gradient"
+        case .diamondGradient: return "diamond gradient"
         case .image: return "picture"
         }
     }
@@ -147,6 +148,8 @@ extension EffectKind {
         case .backgroundBlur: return "backgroundBlur"
         case .glass: return "glass"
         case .hatching: return "hatching"
+        case .noise: return "noise"
+        case .texture: return "texture"
         }
     }
 }

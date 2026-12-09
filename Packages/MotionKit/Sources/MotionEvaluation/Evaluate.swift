@@ -472,7 +472,7 @@ private func resolve(_ layer: Layer, state: LayerState, parent: UUID?, pictures:
         var color = text.color
         switch state.fill {
         case .solid(let c): color = c
-        case .linearGradient(let g), .radialGradient(let g), .angularGradient(let g): color = g.stops.first?.color ?? color
+        case .linearGradient(let g), .radialGradient(let g), .angularGradient(let g), .diamondGradient(let g): color = g.stops.first?.color ?? color
         case .image, nil: break
         }
         let resolved = ResolvedText(text: shown.text, swap: shown.swap, fontFamily: text.fontFamily,
@@ -491,7 +491,7 @@ private func resolve(_ layer: Layer, state: LayerState, parent: UUID?, pictures:
             let color: RGBA
             switch look.paint {
             case .solid(let c): color = c
-            case .linearGradient(let g), .radialGradient(let g), .angularGradient(let g): color = g.stops.first?.color ?? .black
+            case .linearGradient(let g), .radialGradient(let g), .angularGradient(let g), .diamondGradient(let g): color = g.stops.first?.color ?? .black
             case .image: color = .black
             }
             drawn.stroke = ResolvedTextStroke(color: color, width: look.width, alignment: stroke.alignment, join: stroke.join)
@@ -532,7 +532,7 @@ private func resolve(_ layer: Layer, state: LayerState, parent: UUID?, pictures:
         case .innerShadow(let s):
             if layer.look != nil { shown(drivenInner ? s : state.innerShadow.shadow).map { innerShadows.append($0) } }
             drivenInner = true
-        case .layerBlur, .backgroundBlur, .glass, .hatching:
+        case .layerBlur, .backgroundBlur, .glass, .hatching, .noise, .texture:
             break
         }
     }
@@ -589,6 +589,14 @@ private func resolve(_ layer: Layer, state: LayerState, parent: UUID?, pictures:
         let held = h.held
         if held.isVisible { resolved.hatching = .hatching(held) }
         break
+    }
+    if layer.effects.count > 0 {
+        var noise: NoiseEffect?, texture: TextureEffect?
+        for effect in layer.effects where effect.isEnabled {
+            if case .noise(let n) = effect.kind, noise == nil, n.held.isVisible { noise = n.held }
+            if case .texture(let t) = effect.kind, texture == nil, t.held.isVisible { texture = t.held }
+        }
+        if noise != nil || texture != nil { resolved.surface = .worked(noise: noise, texture: texture) }
     }
     if state.curl.isGone { resolved.opacity = 0 } else { resolved.curl = state.curl }
     return resolved
@@ -719,12 +727,18 @@ private func resolve(_ shape: ShapeContent, size: Size2, state: LayerState, pict
         }
         let trim = stroke.trim
         let trimmed = trim == .whole && !travel.followsTrim ? nil : PathTrim.trimmed(path, trim, growing: travel.followsTrim)
-        return ResolvedStroke(paint: resolve(stroke.paint, size: size, pictures: pictures),
-                              width: width,
-                              alignment: closed ? stroke.alignment : .center,
-                              cap: stroke.dotted ? .round : stroke.cap, join: stroke.join,
-                              dashPattern: pattern, dashOffset: phase,
-                              trimmed: trimmed?.path, dashStarts: trimmed?.starts ?? [])
+        var made = ResolvedStroke(paint: resolve(stroke.paint, size: size, pictures: pictures),
+                                  width: width,
+                                  alignment: closed ? stroke.alignment : .center,
+                                  cap: stroke.dotted ? .round : stroke.cap, join: stroke.join,
+                                  dashPattern: pattern, dashOffset: phase,
+                                  trimmed: trimmed?.path, dashStarts: trimmed?.starts ?? [])
+        if !closed, stroke.startHead != .none || stroke.endHead != .none {
+            // On the ends of what is drawn, so a line drawn on by a Trim carries its head along.
+            (made.headLines, made.headFills) = ArrowHeads.heads(on: trimmed?.path ?? path, start: stroke.startHead,
+                                                                end: stroke.endHead, width: width)
+        }
+        return made
     }
     var resolved = ResolvedShape(path: path, isClosed: closed, fillRule: shape.fillRule, fills: fills, strokes: strokes)
     if shape.fills.contains(where: { $0.isEnabled && $0.blendMode != .normal }) {
@@ -753,11 +767,16 @@ private func resolve(_ paint: Paint, size: Size2, pictures: [UUID: Size2]) -> Re
                        aspect: min(max(g.aspect, MotionModel.Gradient.aspects.lowerBound), MotionModel.Gradient.aspects.upperBound))
     case .angularGradient(let g):
         return .angular(stops: g.stops.sorted { $0.position < $1.position }, center: px(g.start), toward: px(g.end))
+    case .diamondGradient(let g):
+        return .diamond(stops: g.stops.sorted { $0.position < $1.position }, center: px(g.start), edge: px(g.end),
+                        aspect: min(max(g.aspect, MotionModel.Gradient.aspects.lowerBound), MotionModel.Gradient.aspects.upperBound))
     case .image(let p):
-        return .image(ResolvedImage(mediaID: p.mediaID,
+        var image = ResolvedImage(mediaID: p.mediaID,
                                     frame: ImagePlacement.frame(of: p, box: size, picture: pictures[p.mediaID]),
                                     turns: p.turns, tiles: p.mode == .tile, opacity: min(max(p.opacity, 0), 1),
-                                    adjust: p.adjust.flatMap { $0.isNone ? nil : $0 }))
+                                    adjust: p.adjust.flatMap { $0.isNone ? nil : $0 })
+        if p.mode == .crop, let angle = p.angle, angle.isFinite { image.angle = angle }
+        return .image(image)
     }
 }
 

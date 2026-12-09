@@ -57,7 +57,7 @@ public enum SelectionColors {
         func add(_ paint: Paint, at place: Place, drawn: Bool) {
             switch paint {
             case .solid(let c): add(c, at: place, drawn: drawn)
-            case .linearGradient(let g), .radialGradient(let g), .angularGradient(let g):
+            case .linearGradient(let g), .radialGradient(let g), .angularGradient(let g), .diamondGradient(let g):
                 let kind = paint.gradientKind ?? .linear
                 let key = Key.gradient(kind, g.stops.sorted { $0.position < $1.position }.map(StopKey.init))
                 note(key, .gradient(g, kind), place, drawn)
@@ -103,7 +103,7 @@ public enum SelectionColors {
                 switch effect.kind {
                 case .dropShadow(let s), .innerShadow(let s):
                     add(s.color, at: .shadow(layer: id, id: effect.id), drawn: effect.isEnabled)
-                case .layerBlur, .backgroundBlur, .glass, .hatching: break
+                case .layerBlur, .backgroundBlur, .glass, .hatching, .noise, .texture: break
                 }
             }
             // Front first, as the layers panel lists them.
@@ -203,7 +203,7 @@ public enum SelectionColors {
                     case .innerShadow(var s):
                         s.color = recolor(s.color)
                         l.effects[i].kind = .innerShadow(s)
-                    case .layerBlur, .backgroundBlur, .glass, .hatching: break
+                    case .layerBlur, .backgroundBlur, .glass, .hatching, .noise, .texture: break
                     }
                 }
                 if found { changedLayers.insert(layer) }

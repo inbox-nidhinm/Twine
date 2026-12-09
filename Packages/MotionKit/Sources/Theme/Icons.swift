@@ -53,6 +53,7 @@ public enum Icon: String, CaseIterable, Sendable {
     case distributeH
     case distributeV
     case fillAngular
+    case fillDiamond
     case fillImage
     case fillLinear
     case fillRadial
@@ -337,6 +338,11 @@ public enum Icon: String, CaseIterable, Sendable {
         case .fillAngular: return [   // Inspector/fill-angular.svg
             "M16.5557 4.6188C15.7488 4.071 14.8724 3.6485 13.9552 3.3602C12.7981 2.9965 12.2195 2.8146 11.6098 3.2715C11 3.7284 11 4.4705 11 5.9547L11 10.5064C11 11.7697 11 12.4013 11.2341 12.9676C11.4683 13.534 11.9122 13.9761 12.8 14.8604L15.999 18.0466C17.0421 19.0855 17.5637 19.605 18.3116 19.4823C19.0596 19.3597 19.3367 18.8125 19.8911 17.7182C20.3153 16.881 20.6251 15.9835 20.8079 15.0499C21.1937 13.0788 20.9957 11.0358 20.2388 9.179C19.4819 7.3223 18.2002 5.7354 16.5557 4.6188Z",
             "M14 20.4184C13.0736 20.7934 12.0609 20.9999 11 20.9999C6.5817 20.9999 3 17.4182 3 12.9999C3 9.5629 5.1674 6.6322 8.2099 5.4999"
+        ]
+        case .fillDiamond: return [   // Inspector/fill-diamond.svg
+            "M12 2L22 12L12 22L2 12L6.5 7.5",
+            "M5 12L12 19L19 12L12 5",
+            "M12 16L16 12L12 8"
         ]
         case .fillImage: return [   // Inspector/fill-image.svg
             "M7.5 9C8.32843 9 9 8.32843 9 7.5C9 6.67157 8.32843 6 7.5 6C6.67157 6 6 6.67157 6 7.5C6 8.32843 6.67157 9 7.5 9Z",

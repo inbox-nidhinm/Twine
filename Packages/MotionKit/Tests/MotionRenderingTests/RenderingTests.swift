@@ -969,3 +969,89 @@ private enum BlendMaths {
         #expect(pixel(outside, 32, 9).r < 30 && pixel(outside, 56, 30).r < 30)
     }
 }
+
+/// Figma's diamond gradient: the stops count across plus down from the middle.
+@Suite(.serialized) struct DiamondGradientTests {
+    @Test func aDiamondGradientRunsToItsPoints() throws {
+        var box = shape(fill: RGBA(1, 1, 1), at: Vec2(0, 0), size: Size2(64, 64))
+        let stops = [GradientStop(position: 0, color: RGBA(1, 1, 1)), GradientStop(position: 1, color: RGBA(0, 0, 0))]
+        box.look?.fills = [Fill(paint: .diamondGradient(Gradient(stops: stops, start: Vec2(0.5, 0.5), end: Vec2(1, 0.5))))]
+        let image = try render(Project(composition: Composition(width: 64, height: 64, background: Background(color: RGBA(1, 0, 0))),
+                                       layers: [box]))
+        // White in the middle, half way along an arm mid grey, black at a point.
+        #expect(pixel(image, 32, 32).r > 235)
+        #expect(abs(pixel(image, 48, 32).r - pixel(image, 32, 16).r) < 12)
+        #expect(pixel(image, 62, 32).r < 25 && pixel(image, 32, 2).r < 25)
+        // Along a diagonal the two distances add: a quarter each way is as dark as half along an arm,
+        // where a radial gradient would be lighter.
+        #expect(abs(pixel(image, 40, 40).r - pixel(image, 48, 32).r) < 8)
+        // Past the diamond the last stop goes on: the corners are black, with no gap or seam.
+        #expect(pixel(image, 2, 2).r < 25 && pixel(image, 61, 61).r < 25 && pixel(image, 2, 2).g < 25)
+        #expect(abs(pixel(image, 32, 20).r - pixel(image, 31, 20).r) < 6 && abs(pixel(image, 20, 32).r - pixel(image, 20, 31).r) < 6)
+    }
+}
+
+/// Heads on the ends of an open line.
+@Suite(.serialized) struct ArrowHeadTests {
+    @Test func aLineCarriesItsHeads() throws {
+        var line = shape(fill: RGBA(1, 1, 1), at: Vec2(12, 32), size: Size2(40, 0))
+        line.transform.anchor = .zero
+        line.look?.geometry = .line
+        line.look?.fills = []
+        var stroke = Stroke(paint: .solid(RGBA(1, 1, 1)), width: 2)
+        stroke.endHead = .triangle
+        line.look?.strokes = [stroke]
+        let image = try render(Project(composition: Composition(width: 64, height: 64, background: Background(color: RGBA(0, 0, 0))),
+                                       layers: [line]))
+        // The triangle is wide at its base near the end, and the start has nothing.
+        #expect(pixel(image, 48, 30).r > 200 && pixel(image, 48, 34).r > 200)
+        #expect(pixel(image, 14, 29).r < 30)
+        stroke.endHead = .none
+        stroke.startHead = .circle
+        line.look?.strokes = [stroke]
+        let other = try render(Project(composition: Composition(width: 64, height: 64, background: Background(color: RGBA(0, 0, 0))),
+                                       layers: [line]))
+        #expect(pixel(other, 12, 30).r > 200 && pixel(other, 48, 29).r < 30, "\(pixel(other, 12, 30).r)")
+    }
+}
+
+/// Figma's Noise and Texture, worked into a picture of the layer.
+@Suite(.serialized) struct SurfaceEffectTests {
+    private func render(_ kinds: [EffectKind]) throws -> CGImage {
+        var box = shape(fill: RGBA(1, 1, 1), at: Vec2(16, 16), size: Size2(32, 32))
+        box.transform.anchor = .zero
+        box.effects = kinds.map { Effect(kind: $0) }
+        return try MotionRenderingTests.render(Project(composition: Composition(width: 64, height: 64, background: Background(color: RGBA(1, 0, 0))),
+                                                       layers: [box]))
+    }
+
+    @Test func noiseSpecklesTheLayerAndNothingElse() throws {
+        let image = try render([.noise(NoiseEffect(tone: .mono, size: 2, density: 0.5, color: RGBA(0, 0, 0, 1)))])
+        var dark = 0, light = 0
+        for y in stride(from: 17, to: 47, by: 2) {
+            for x in stride(from: 17, to: 47, by: 2) {
+                let p = pixel(image, x, y)
+                if p.r < 40 && p.g < 40 { dark += 1 } else if p.g > 215 { light += 1 }
+            }
+        }
+        // About half the grains are drawn, and the ground outside stays as it was.
+        #expect(dark > 60 && light > 60, "\(dark) dark, \(light) light")
+        #expect(pixel(image, 6, 6).r > 220 && pixel(image, 6, 6).g < 30 && pixel(image, 56, 30).g < 30)
+        // The same grains every time.
+        let again = try render([.noise(NoiseEffect(tone: .mono, size: 2, density: 0.5, color: RGBA(0, 0, 0, 1)))])
+        #expect(pixel(image, 21, 23).r == pixel(again, 21, 23).r && pixel(image, 33, 41).r == pixel(again, 33, 41).r)
+    }
+
+    @Test func textureRoughensTheEdge() throws {
+        let plain = try render([])
+        let rough = try render([.texture(TextureEffect(size: 3, radius: 5))])
+        // Along the top edge some of the ground shows inside the box and some of the box outside it.
+        var changed = 0
+        for x in 18..<46 {
+            for y in [14, 15, 16, 17] where abs(pixel(plain, x, y).g - pixel(rough, x, y).g) > 80 { changed += 1 }
+        }
+        #expect(changed > 8, "\(changed) changed")
+        // The middle is still the box.
+        #expect(pixel(rough, 32, 32).g > 220)
+    }
+}

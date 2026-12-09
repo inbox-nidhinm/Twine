@@ -111,7 +111,7 @@ extension CanvasNSView {
             CGPoint(x: start.x + (end.x - start.x) * stop.position, y: start.y + (end.y - start.y) * stop.position)
         }
         var across: CGPoint?
-        if case .radialGradient = paint { across = view(GradientEditing.acrossPoint(of: gradient, in: size)) }
+        if paint.gradientKind == .radial || paint.gradientKind == .diamond { across = view(GradientEditing.acrossPoint(of: gradient, in: size)) }
         return GradientPlace(edit: edit, layer: layer, paint: paint, gradient: gradient, action: action, size: size, world: world,
                              toLocal: toLocal, start: start, end: end, stops: stops, across: across)
     }
@@ -131,7 +131,15 @@ extension CanvasNSView {
             let reach = place.across == nil ? r : r * place.gradient.aspect
             var toView = CGAffineTransform(rotationAngle: atan2(e.y - c.y, e.x - c.x))
                 .concatenating(CGAffineTransform(translationX: c.x, y: c.y)).concatenating(world)
-            circle = CGPath(ellipseIn: CGRect(x: -r, y: -reach, width: r * 2, height: reach * 2), transform: &toView)
+            if place.paint.gradientKind == .diamond {
+                let outline = CGMutablePath()
+                outline.addLines(between: [CGPoint(x: r, y: 0), CGPoint(x: 0, y: reach), CGPoint(x: -r, y: 0), CGPoint(x: 0, y: -reach)],
+                                 transform: toView)
+                outline.closeSubpath()
+                circle = outline
+            } else {
+                circle = CGPath(ellipseIn: CGRect(x: -r, y: -reach, width: r * 2, height: reach * 2), transform: &toView)
+            }
         }
         return CanvasOverlay.GradientMarks(
             start: place.start, end: place.end, circle: circle, across: place.across,

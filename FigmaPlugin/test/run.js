@@ -159,19 +159,18 @@ vm.runInNewContext(code, { figma: figma, __html__: "", console: console, Math: M
   const kinds = frame.children.map(function (c) { return c.name + ":" + c.kind; });
   assert.deepStrictEqual(kinds, ["Photo:rectangle", "Title:text", "Mixed:picture", "Leaning:picture", "Slanted:rectangle", "Sheared:text", "Icon:vector",
     "Painted Regions:svg", "Masked:group", "Dial:ellipse", "Rule:line", "Note:picture", "Rounded Polygon:polygon", "Stacked:frame"]);
-  assert.deepStrictEqual(frame.fills.map(function (f) { return f.type; }).join(), "SOLID", "the diamond gradient is left out");
+  assert.deepStrictEqual(frame.fills.map(function (f) { return f.type; }).join(), "SOLID,GRADIENT_DIAMOND", "a diamond gradient travels as a gradient");
   const dial = frame.children[9].fills[0];
   assert.strictEqual(dial.type, "GRADIENT_ANGULAR", "an angular gradient travels as a gradient");
   assert.deepStrictEqual(dial.transform, [0, -1, 1, 0, 0, 1]);
   assert.strictEqual(dial.stops.length, 2);
-  assert.deepStrictEqual(frame.effects.map(function (e) { return e.type; }).join(), "DROP_SHADOW", "noise is left out");
-  assert(payload.warnings.some(function (w) { return w.indexOf("Card") === 0; }), "the left-out gradient is said");
+  assert.deepStrictEqual(frame.effects.map(function (e) { return e.type; }).join(), "DROP_SHADOW,NOISE", "noise travels as an effect");
   assert.ok(payload.images["photo-hash"], "the photo travels with the copy");
   const stacked = frame.children[frame.children.length - 1];
   assert.deepStrictEqual(frame.children[12].fills.map(function (f) { return f.blend || "NORMAL"; }), ["NORMAL", "MULTIPLY"],
     "a fill keeps its own blend mode");
-  assert.deepStrictEqual(stacked.fills.map(function (f) { return f.image || f.type; }), ["SOLID", "top"], "only the top picture is kept");
-  assert(!payload.images["under-1"] && !payload.images["under-2"] && payload.images["top"], "and only it is copied");
+  assert.deepStrictEqual(stacked.fills.map(function (f) { return f.image || f.type; }), ["SOLID", "under-1", "under-2", "top"], "every picture is kept");
+  assert(payload.images["under-1"] && payload.images["under-2"] && payload.images["top"], "and each is copied");
   assert.strictEqual(frame.children[1].text.letterSpacing, -0.48);
   assert.strictEqual(frame.children[8].children[0].isMask, true);
   assert.deepStrictEqual(frame.children[6].corners, [[24, 0, 4]], "a vector's rounded point travels");

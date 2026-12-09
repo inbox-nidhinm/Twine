@@ -90,3 +90,48 @@ private final class OnePicture: MediaProvider {
         #expect(wild.held.exposure == 1 && wild.held.tint == 0)
     }
 }
+
+/// Two pictures on one layer: the lower shows through the faded upper one.
+private final class TwoPictures: MediaProvider {
+    let red: CGImage, blue: CGImage
+    let redID = UUID(), blueID = UUID()
+    init() {
+        func flat(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat) -> CGImage {
+            let context = CGContext(data: nil, width: 8, height: 8, bitsPerComponent: 8, bytesPerRow: 32,
+                                    space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            context.setFillColor(CGColor(srgbRed: r, green: g, blue: b, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+            return context.makeImage()!
+        }
+        red = flat(1, 0, 0)
+        blue = flat(0, 0, 1)
+    }
+    func image(_ mediaID: UUID) -> CGImage? { mediaID == redID ? red : blue }
+    func videoFrame(_ mediaID: UUID, at time: Double) -> CGImage? { nil }
+}
+
+@Suite(.serialized) struct StackedPictureTests {
+    @Test func aLowerPictureShowsThroughAFadedUpperOne() throws {
+        let media = TwoPictures()
+        var layer = Layer(name: "P", content: .shape(ShapeContent(geometry: .rectangle(cornerRadii: .zero), fills: [
+            Fill(paint: .image(ImagePaint(mediaID: media.redID))),
+            Fill(paint: .image(ImagePaint(mediaID: media.blueID, opacity: 0.5))),
+        ])), size: Size2(16, 16), position: .zero)
+        layer.transform.anchor = .zero
+        var project = Project(composition: Composition(width: 16, height: 16, background: Background(isTransparent: true)),
+                              layers: [layer])
+        project.media = [media.redID, media.blueID].map {
+            MediaAsset(id: $0, kind: .image, fileName: "\($0).png", originalName: "p.png", contentHash: "\($0)", pixelWidth: 8, pixelHeight: 8)
+        }
+        let renderer = try #require(OffscreenRenderer(pixelWidth: 16, pixelHeight: 16))
+        renderer.media = media
+        let image = try #require(renderer.image(of: evaluate(project, at: 0)))
+        var bytes = [UInt8](repeating: 0, count: 4)
+        let context = CGContext(data: &bytes, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        context.draw(image, in: CGRect(x: -8, y: -8, width: 16, height: 16))
+        #expect(bytes[0] > 90 && bytes[0] < 165 && bytes[2] > 90 && bytes[2] < 165 && bytes[1] < 20, "\(bytes)")
+    }
+}

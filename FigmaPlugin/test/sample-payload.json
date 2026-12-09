@@ -580,6 +580,25 @@
        "type": "IMAGE",
        "visible": true,
        "opacity": 1,
+       "image": "under-1",
+       "scaleMode": "FILL",
+       "rotation": 0
+      },
+      {
+       "type": "IMAGE",
+       "visible": true,
+       "opacity": 1,
+       "image": "under-2",
+       "scaleMode": "FILL",
+       "rotation": 0,
+       "filters": {
+        "exposure": 0.5
+       }
+      },
+      {
+       "type": "IMAGE",
+       "visible": true,
+       "opacity": 1,
        "image": "top",
        "scaleMode": "FILL",
        "rotation": 0
@@ -610,6 +629,10 @@
       "y": 8
      },
      "spread": 0
+    },
+    {
+     "type": "NOISE",
+     "visible": true
     }
    ],
    "fills": [
@@ -623,6 +646,20 @@
       "b": 1,
       "a": 1
      }
+    },
+    {
+     "type": "GRADIENT_DIAMOND",
+     "visible": true,
+     "opacity": 1,
+     "stops": [],
+     "transform": [
+      1,
+      0,
+      0,
+      1,
+      0,
+      0
+     ]
     }
    ],
    "strokes": [
@@ -653,9 +690,9 @@
  ],
  "images": {
   "photo-hash": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP4z8DwHwQZ/gMAG/0D/eqA0WQAAAAASUVORK5CYII=",
+  "under-1": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP4z8DwHwQZ/gMAG/0D/eqA0WQAAAAASUVORK5CYII=",
+  "under-2": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP4z8DwHwQZ/gMAG/0D/eqA0WQAAAAASUVORK5CYII=",
   "top": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP4z8DwHwQZ/gMAG/0D/eqA0WQAAAAASUVORK5CYII="
  },
- "warnings": [
-  "Card is painted with a gradient Twine lacks, which was left out."
- ]
+ "warnings": []
 }

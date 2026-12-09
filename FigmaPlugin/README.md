@@ -27,9 +27,9 @@ Twine also pastes Figma's own copy, with no plugin: select, press ⌘C in Figma,
 - Skewed layers, frames and text come in as themselves, slanted as in Figma.
 - Linear, radial and angular gradients come in as Twine gradients, with their handles where Figma had them.
 - A text's stroke and OpenType features, picture adjustments (exposure, contrast and the rest), luminance masks and progressive blurs come in as Twine's own.
-- What Twine cannot hold comes in as a sharp picture Figma drew: text with mixed styles, italics, underlines or lists; diamond gradients; FigJam items. Vectors painted region by region come in through Figma's own SVG.
+- What Twine cannot hold comes in as a sharp picture Figma drew: text with mixed styles, italics, underlines or lists; FigJam items. Vectors painted region by region come in through Figma's own SVG.
 - Corner smoothing and borders with a different width on each side come in as Twine's own.
-- Figma's newer effects (noise, texture) are left out, and Twine says so.
+- Diamond gradients, arrowheads, turned crops, several pictures on one layer, Noise and Texture come in as Twine's own.
 
 ## Files
 

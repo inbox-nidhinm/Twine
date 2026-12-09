@@ -26,7 +26,7 @@ struct PaintControls: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.space8) {
             if allowsGradients {
-                SegmentRow(selection: paint.kindName, options: ["Solid", "Linear", "Radial", "Angular"], title: { $0 },
+                SegmentRow(selection: paint.kindName, options: ["Solid", "Linear", "Radial", "Angular", "Diamond"], title: { $0 },
                            icon: Icon.fillKind) { kind in
                     edit.commit(paint.converted(to: kind))
                 }
@@ -34,7 +34,7 @@ struct PaintControls: View {
             switch paint {
             case .solid(let color):
                 colorRow(color) { .solid($0) }
-            case .linearGradient(let g), .radialGradient(let g), .angularGradient(let g):
+            case .linearGradient(let g), .radialGradient(let g), .angularGradient(let g), .diamondGradient(let g):
                 GradientStopsEditor(gradient: g, title: title, picked: picked, pick: { picked = $0 },
                                     edit: GradientCallbacks(commit: { edit.commit(paint.withGradient($0)) },
                                                             live: { edit.live(paint.withGradient($0)) },
@@ -202,6 +202,10 @@ struct PaintSwatch: View {
             case .angularGradient(let g):
                 AngularGradient(stops: g.swiftUIStops, center: UnitPoint(x: g.start.x, y: g.start.y),
                                 angle: .radians(atan2(g.end.y - g.start.y, g.end.x - g.start.x)))
+            case .diamondGradient(let g):
+                // A swatch is too small to tell a diamond from a circle.
+                RadialGradient(stops: g.swiftUIStops, center: UnitPoint(x: g.start.x, y: g.start.y),
+                               startRadius: 0, endRadius: size * hypot(g.end.x - g.start.x, g.end.y - g.start.y))
             case .image:
                 Theme.panelRaised
                 IconView(.image, size: size * 0.6)
@@ -228,6 +232,7 @@ extension Icon {
         case "Linear": .fillLinear
         case "Radial": .fillRadial
         case "Angular": .fillAngular
+        case "Diamond": .fillDiamond
         case "Image": .fillImage
         default: .fillSolid
         }

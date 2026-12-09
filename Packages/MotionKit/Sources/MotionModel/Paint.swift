@@ -47,6 +47,10 @@ public enum Paint: AnimatableValue {
     /// Round its start (the centre), from the direction of its end, a whole
     /// turn clockwise, as Figma's angular gradient (4 October 2026).
     case angularGradient(Gradient)
+    /// Out from its start (the centre) in a diamond whose point is its
+    /// end, as wide across as `aspect` says, as Figma's diamond gradient
+    /// (9 December 2026).
+    case diamondGradient(Gradient)
     /// A picture, as Figma paints one: every picture is a fill on a shape.
     /// Held by reference, so every paint stays as small to copy as a
     /// gradient: paints are copied in every layer's state on every frame.
@@ -62,7 +66,7 @@ public enum Paint: AnimatableValue {
     /// The gradient a linear, radial or angular paint draws.
     public var gradient: Gradient? {
         switch self {
-        case .linearGradient(let g), .radialGradient(let g), .angularGradient(let g): g
+        case .linearGradient(let g), .radialGradient(let g), .angularGradient(let g), .diamondGradient(let g): g
         case .solid, .image: nil
         }
     }
@@ -73,6 +77,7 @@ public enum Paint: AnimatableValue {
         case .linearGradient: .linear
         case .radialGradient: .radial
         case .angularGradient: .angular
+        case .diamondGradient: .diamond
         case .solid, .image: nil
         }
     }
@@ -83,6 +88,7 @@ public enum Paint: AnimatableValue {
         case .linear: .linearGradient(gradient)
         case .radial: .radialGradient(gradient)
         case .angular: .angularGradient(gradient)
+        case .diamond: .diamondGradient(gradient)
         }
     }
 
@@ -102,7 +108,7 @@ public enum Paint: AnimatableValue {
 }
 
 extension Paint: Codable {
-    private enum Kind: String, Codable { case solid, linearGradient, radialGradient, angularGradient, image }
+    private enum Kind: String, Codable { case solid, linearGradient, radialGradient, angularGradient, diamondGradient, image }
     private enum CodingKeys: String, CodingKey { case type, color, gradient, image }
 
     public init(from decoder: Decoder) throws {
@@ -112,6 +118,7 @@ extension Paint: Codable {
         case .linearGradient: self = .linearGradient(try c.decode(Gradient.self, forKey: .gradient))
         case .radialGradient: self = .radialGradient(try c.decode(Gradient.self, forKey: .gradient))
         case .angularGradient: self = .angularGradient(try c.decode(Gradient.self, forKey: .gradient))
+        case .diamondGradient: self = .diamondGradient(try c.decode(Gradient.self, forKey: .gradient))
         case .image: self = .image(try c.decode(ImagePaint.self, forKey: .image))
         }
     }
@@ -130,6 +137,9 @@ extension Paint: Codable {
             try c.encode(gradient, forKey: .gradient)
         case .angularGradient(let gradient):
             try c.encode(Kind.angularGradient, forKey: .type)
+            try c.encode(gradient, forKey: .gradient)
+        case .diamondGradient(let gradient):
+            try c.encode(Kind.diamondGradient, forKey: .type)
             try c.encode(gradient, forKey: .gradient)
         case .image(let image):
             try c.encode(Kind.image, forKey: .type)
@@ -156,6 +166,10 @@ public struct ImagePaint: AnimatableValue, Hashable {
     public var opacity: Double
     /// Colour adjustments; nil, and left out of files, when there are none.
     public var adjust: ImageAdjust?
+    /// Crop only: degrees clockwise the picture is turned about the middle
+    /// of its crop box, on top of its quarter turns, as a crop turned in
+    /// Figma is. Nil, and left out of files, when level.
+    public var angle: Double?
 
     public init(mediaID: UUID, mode: ImageScaleMode = .fill, crop: ImageCrop = .whole,
                 quarterTurns: Int = 0, tileScale: Double = 1, opacity: Double = 1) {
@@ -263,7 +277,7 @@ public struct Gradient: AnimatableValue {
 /// The three ways a gradient is drawn: along its line, out from its start
 /// to the circle through its end, or round its start.
 public enum GradientKind: String, CaseIterable, Sendable {
-    case linear, radial, angular
+    case linear, radial, angular, diamond
 }
 
 public struct GradientStop: AnimatableValue, Hashable {
@@ -297,6 +311,10 @@ public struct Stroke: Codable, Sendable, Equatable, Identifiable {
     /// nil for one width all round. `width` is then the widest. Solid
     /// lines only: dashes and trim are for one width.
     public var sides: StrokeSides?
+    /// What an open line's ends carry: an arrow, a triangle, a circle or a
+    /// diamond, as Figma's. Left out of files at none.
+    public var startHead = ArrowHead.none
+    public var endHead = ArrowHead.none
 
     /// A dotted stroke's gap, or a dashed one's.
     public var gap: Double { dashPattern.count > 1 ? dashPattern[1] : dashPattern.first ?? 0 }
@@ -316,7 +334,7 @@ public struct Stroke: Codable, Sendable, Equatable, Identifiable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, isEnabled, paint, width, alignment, cap, join, dashPattern, dashOffset, dotted, trim, trimStart, trimEnd, sides
+        case id, isEnabled, paint, width, alignment, cap, join, dashPattern, dashOffset, dotted, trim, trimStart, trimEnd, sides, startHead, endHead
     }
 
     public init(from decoder: Decoder) throws {
@@ -332,6 +350,8 @@ public struct Stroke: Codable, Sendable, Equatable, Identifiable {
         dashOffset = try c.decode(Double.self, forKey: .dashOffset)
         dotted = try c.decodeIfPresent(Bool.self, forKey: .dotted) ?? false
         sides = try c.decodeIfPresent(StrokeSides.self, forKey: .sides)
+        startHead = try c.decodeIfPresent(ArrowHead.self, forKey: .startHead) ?? .none
+        endHead = try c.decodeIfPresent(ArrowHead.self, forKey: .endHead) ?? .none
         if let trim = try c.decodeIfPresent(TrimRange.self, forKey: .trim) {
             self.trim = trim
         } else {
@@ -355,6 +375,8 @@ public struct Stroke: Codable, Sendable, Equatable, Identifiable {
         if dotted { try c.encode(dotted, forKey: .dotted) }
         if trim != .whole { try c.encode(trim, forKey: .trim) }
         try c.encodeIfPresent(sides, forKey: .sides)
+        if startHead != .none { try c.encode(startHead, forKey: .startHead) }
+        if endHead != .none { try c.encode(endHead, forKey: .endHead) }
     }
 }
 
@@ -387,6 +409,21 @@ public struct StrokeSides: Codable, Sendable, Hashable {
 
 public enum LineCap: String, Codable, Sendable, CaseIterable {
     case butt, round, square
+}
+
+/// What sits on an end of an open line.
+public enum ArrowHead: String, Codable, Sendable, CaseIterable {
+    case none, lines, triangle, circle, diamond
+
+    public var title: String {
+        switch self {
+        case .none: "None"
+        case .lines: "Arrow"
+        case .triangle: "Triangle"
+        case .circle: "Circle"
+        case .diamond: "Diamond"
+        }
+    }
 }
 
 public enum LineJoin: String, Codable, Sendable, CaseIterable {

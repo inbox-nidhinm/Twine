@@ -44,7 +44,7 @@ import MotionEditing
         // Turned a quarter in Figma: it starts pointing down.
         guard case .angularGradient(let dial)? = card.children[9].look?.fills.first?.paint else { Issue.record("no angular gradient"); return }
         #expect(close(dial.start, Vec2(0.5, 0.5)) && close(dial.end, Vec2(0.5, 1)) && dial.stops.map(\.position) == [0, 1])
-        #expect(card.effects.count == 1 && r.warnings.count == 1)
+        #expect(card.effects.count == 2, "the shadow and the noise")
         // The stand-in gives the photo and every drawing the same bytes,
         // which are kept once.
         #expect(r.media.count == 1)

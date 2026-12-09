@@ -125,7 +125,7 @@ public struct LayerStyle: Codable, Sendable, Equatable {
     private static func color(of paint: Paint) -> RGBA? {
         switch paint {
         case .solid(let c): return c
-        case .linearGradient(let g), .radialGradient(let g), .angularGradient(let g):
+        case .linearGradient(let g), .radialGradient(let g), .angularGradient(let g), .diamondGradient(let g):
             return GradientEditing.order(of: g).first.map { g.stops[$0].color }
         case .image: return nil
         }

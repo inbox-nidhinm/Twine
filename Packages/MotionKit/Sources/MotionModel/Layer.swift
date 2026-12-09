@@ -599,11 +599,15 @@ public enum EffectKind: Sendable, Equatable {
     /// The Charcoal Hatching shader: the layer drawn again as charcoal
     /// lines on paper. Any layer.
     case hatching(Hatching)
+    /// Figma's Noise: grain over the layer. Any layer.
+    case noise(NoiseEffect)
+    /// Figma's Texture: the layer's picture roughened. Any layer.
+    case texture(TextureEffect)
 }
 
 extension EffectKind: Codable {
-    private enum Kind: String, Codable { case dropShadow, innerShadow, layerBlur, backgroundBlur, glass, hatching }
-    private enum CodingKeys: String, CodingKey { case type, shadow, blur, glass, hatching }
+    private enum Kind: String, Codable { case dropShadow, innerShadow, layerBlur, backgroundBlur, glass, hatching, noise, texture }
+    private enum CodingKeys: String, CodingKey { case type, shadow, blur, glass, hatching, noise, texture }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -614,6 +618,8 @@ extension EffectKind: Codable {
         case .backgroundBlur: self = .backgroundBlur(try c.decode(BackgroundBlur.self, forKey: .blur))
         case .glass: self = .glass(try c.decode(Glass.self, forKey: .glass))
         case .hatching: self = .hatching(try c.decode(Hatching.self, forKey: .hatching))
+        case .noise: self = .noise(try c.decode(NoiseEffect.self, forKey: .noise))
+        case .texture: self = .texture(try c.decode(TextureEffect.self, forKey: .texture))
         }
     }
 
@@ -626,6 +632,8 @@ extension EffectKind: Codable {
         case .backgroundBlur(let v): try c.encode(Kind.backgroundBlur, forKey: .type); try c.encode(v, forKey: .blur)
         case .glass(let v): try c.encode(Kind.glass, forKey: .type); try c.encode(v, forKey: .glass)
         case .hatching(let v): try c.encode(Kind.hatching, forKey: .type); try c.encode(v, forKey: .hatching)
+        case .noise(let v): try c.encode(Kind.noise, forKey: .type); try c.encode(v, forKey: .noise)
+        case .texture(let v): try c.encode(Kind.texture, forKey: .type); try c.encode(v, forKey: .texture)
         }
     }
 }

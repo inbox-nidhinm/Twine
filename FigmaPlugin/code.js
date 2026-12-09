@@ -271,7 +271,7 @@ async function container(node, base, kind, context) {
 
 /// The paints Twine draws as they are: everything else (diamond gradients,
 /// video) makes a layer a picture, or is left out of a frame.
-const DRAWN_PAINTS = ["SOLID", "GRADIENT_LINEAR", "GRADIENT_RADIAL", "GRADIENT_ANGULAR", "IMAGE"];
+const DRAWN_PAINTS = ["SOLID", "GRADIENT_LINEAR", "GRADIENT_RADIAL", "GRADIENT_ANGULAR", "GRADIENT_DIAMOND", "IMAGE"];
 
 /// "picture" for what Figma must draw, "svg" for vectors Figma writes out,
 /// "skip" for what draws nothing, or nothing for a layer Twine can build.
@@ -313,7 +313,6 @@ function paintsNeedPicture(node) {
       if (!blends && p.blendMode && p.blendMode !== "NORMAL" && p.blendMode !== "PASS_THROUGH") return true;
       if (p.type === "IMAGE") {
         if ((p.rotation || 0) % 90 !== 0) return true;
-        if (p.scaleMode === "CROP" && p.imageTransform && (Math.abs(p.imageTransform[0][1]) > 1e-6 || Math.abs(p.imageTransform[1][0]) > 1e-6)) return true;
       }
     }
   }
@@ -427,22 +426,30 @@ function look(node, context) {
     out.strokeAlign = node.strokeAlign;
     out.dash = node.dashPattern && node.dashPattern.length ? node.dashPattern.slice() : undefined;
     out.cap = node.strokeCap === figma.mixed ? "NONE" : node.strokeCap;
+    // Heads on a line's ends. A vector keeps them on its points (sent by
+    // place); a line with one cap has it on both ends, and a line whose
+    // ends differ is taken to be Figma's arrow: a head on its end.
+    const HEADS = ["ARROW_LINES", "ARROW_EQUILATERAL", "TRIANGLE_FILLED", "CIRCLE_FILLED", "DIAMOND_FILLED"];
+    const vertices = node.vectorNetwork && node.vectorNetwork.vertices;
+    if (vertices) {
+      const caps = [], names = [];
+      for (const v of vertices) {
+        if (HEADS.indexOf(v.strokeCap) >= 0) { caps.push([v.x, v.y]); names.push(v.strokeCap); }
+      }
+      if (caps.length) { out.caps = caps; out.capNames = names; }
+    } else if (node.type === "LINE") {
+      if (HEADS.indexOf(node.strokeCap) >= 0) { out.startCap = node.strokeCap; out.endCap = node.strokeCap; }
+      else if (node.strokeCap === figma.mixed) out.endCap = "ARROW_LINES";
+    }
     out.join = node.strokeJoin === figma.mixed ? "MITER" : node.strokeJoin;
   }
   return out;
 }
 
-/// A layer's fills with only one picture among them: the topmost shown, or
-/// the topmost when none is shown. Pictures stacked under it cannot be seen
-/// through it, so they are not copied (the user's choice).
+/// A layer's fills, every picture among them (until 9 December 2026 only
+/// the topmost was copied).
 function keptPaints(list) {
-  if (!list || list === figma.mixed) return list;
-  let top = -1;
-  for (let i = list.length - 1; i >= 0; i--) {
-    if (list[i].type === "IMAGE" && list[i].visible !== false) { top = i; break; }
-  }
-  if (top < 0) for (let i = list.length - 1; i >= 0; i--) { if (list[i].type === "IMAGE") { top = i; break; } }
-  return list.filter(function (p, i) { return p.type !== "IMAGE" || i === top; });
+  return list;
 }
 
 function paints(list, context) {
@@ -451,7 +458,7 @@ function paints(list, context) {
     const out = { type: p.type, visible: p.visible !== false, opacity: p.opacity === undefined ? 1 : p.opacity };
     if (p.blendMode && p.blendMode !== "NORMAL" && p.blendMode !== "PASS_THROUGH") out.blend = p.blendMode;
     if (p.type === "SOLID") out.color = { r: p.color.r, g: p.color.g, b: p.color.b, a: 1 };
-    if (p.type === "GRADIENT_LINEAR" || p.type === "GRADIENT_RADIAL" || p.type === "GRADIENT_ANGULAR") {
+    if (p.type === "GRADIENT_LINEAR" || p.type === "GRADIENT_RADIAL" || p.type === "GRADIENT_ANGULAR" || p.type === "GRADIENT_DIAMOND") {
       out.stops = p.gradientStops.map(function (s) {
         return { position: s.position, color: { r: s.color.r, g: s.color.g, b: s.color.b, a: s.color.a } };
       });
@@ -480,7 +487,7 @@ function paints(list, context) {
 function effectsOf(node) {
   if (!("effects" in node)) return {};
   const effects = node.effects.filter(function (e) {
-    return ["DROP_SHADOW", "INNER_SHADOW", "LAYER_BLUR", "BACKGROUND_BLUR", "GLASS"].indexOf(e.type) >= 0;
+    return ["DROP_SHADOW", "INNER_SHADOW", "LAYER_BLUR", "BACKGROUND_BLUR", "GLASS", "NOISE", "TEXTURE"].indexOf(e.type) >= 0;
   }).map(function (e) {
     const out = { type: e.type, visible: e.visible !== false, radius: e.radius };
     if (e.type === "GLASS") {
@@ -494,6 +501,13 @@ function effectsOf(node) {
       out.startRadius = e.startRadius || 0;
       out.rampStart = [e.startOffset.x, e.startOffset.y];
       out.rampEnd = [e.endOffset.x, e.endOffset.y];
+    }
+    if (e.type === "NOISE" || e.type === "TEXTURE") {
+      out.noiseType = e.noiseType;
+      out.noiseSize = typeof e.noiseSize === "number" ? e.noiseSize : e.noiseSize && e.noiseSize.x;
+      if (typeof e.density === "number") out.density = e.density;
+      if (typeof e.opacity === "number") out.opacity = e.opacity;
+      if (e.secondaryColor) out.secondaryColor = { r: e.secondaryColor.r, g: e.secondaryColor.g, b: e.secondaryColor.b, a: e.secondaryColor.a };
     }
     if (e.color) out.color = { r: e.color.r, g: e.color.g, b: e.color.b, a: e.color.a };
     if (e.offset) out.offset = { x: e.offset.x, y: e.offset.y };

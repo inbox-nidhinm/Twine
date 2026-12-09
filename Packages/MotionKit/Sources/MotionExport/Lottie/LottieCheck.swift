@@ -16,6 +16,7 @@ struct LottieOmissions {
         if layer.backgroundBlur != nil { found.insert(.backgroundBlur) }
         if layer.glass != .none { found.insert(.glass) }
         if layer.hatching != .none { found.insert(.hatching) }
+        if layer.surface != .plain { found.insert(.surface) }
         if layer.curl != .none { found.insert(.pageCurls) }
         if layer.motion != .none { found.insert(.motionBlur) }
         if layer.placed != .none || layer.warp.tilt.isTilted || layer.warp.bend != .zero { found.insert(.depth) }
@@ -39,6 +40,7 @@ struct LottieOmissions {
             for stroke in look.strokes {
                 if case .image = stroke.paint { found.insert(.pictureStrokes) } else { note(stroke.paint) }
                 if stroke.band != nil { found.insert(.unevenBorders) }
+                if stroke.headLines != nil || stroke.headFills != nil { found.insert(.arrowHeads) }
             }
         }
     }
@@ -46,10 +48,12 @@ struct LottieOmissions {
     mutating func note(_ paint: ResolvedPaint) {
         switch paint {
         case .angular: found.insert(.angularGradients)
+        case .diamond: found.insert(.diamondGradients)
         case .radial(_, _, _, let aspect): if abs(aspect - 1) > 1e-6 { found.insert(.ovalGradients) }
         case .image(let image):
             if image.tiles { found.insert(.tiledPictures) }
             if image.adjust != nil { found.insert(.pictureAdjust) }
+            if image.angle != 0 { found.insert(.turnedPictures) }
         case .solid, .linear: break
         }
     }

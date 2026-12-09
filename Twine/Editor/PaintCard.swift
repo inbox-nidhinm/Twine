@@ -220,7 +220,7 @@ struct PaintCard: View {
     /// fill while there is none. A stroke has no picture, and several
     /// layers do not take one together.
     private func kinds(_ layer: Layer, _ slot: PaintSlot) -> [String] {
-        var kinds = ["Solid", "Linear", "Radial", "Angular"]
+        var kinds = ["Solid", "Linear", "Radial", "Angular", "Diamond"]
         if case .fill(let i) = slot, others.isEmpty {
             let picture = layer.look?.pictureIndex
             if picture == nil || picture == i { kinds.append("Image") }

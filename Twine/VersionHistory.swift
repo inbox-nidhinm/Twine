@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 334
+    static let pushes = 335
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -57,7 +57,11 @@ enum VersionHistory {
             "Progressive blur: a Layer Blur or Background Blur can grow across the layer. Pick Progressive under the blur, set the blur it starts from, and choose which way it grows. It draws the same in exports.",
             "Corner smoothing, as in Figma: open the per-corner radii of a rectangle or frame and set Smoothing. The corners ease into the sides; 60% is the iOS corner.",
             "A border can have a different width on each side of a rectangle or frame: the stroke's settings button has Top, Right, Bottom and Left under Sides. A side at 0 has no line, so a line under a row is a border with only its bottom set.",
-            "More comes across from Figma as itself, by the plugin and by a plain copy and paste: a text's stroke and its OpenType features, boolean shapes as one merged shape, luminance masks, picture adjustments, progressive blurs, corner smoothing and borders with a different width on each side. Each used to arrive as a flat picture, as letter shapes or not at all.",
+            "Diamond gradients: a fill or stroke has Diamond beside Solid, Linear, Radial and Angular, with the same handles on the canvas as a radial one.",
+            "Arrowheads: an open line or path can carry an arrow, a triangle, a circle or a diamond on its start and its end, from Start and End in the stroke's settings. A line drawn on with Trim carries its head along.",
+            "Noise and Texture, Figma's two effects, from the Effects menu on any layer. Noise scatters grain over the layer in one colour, two, or many, with a size and a density. Texture roughens the layer's edges and insides by a size and a radius.",
+            "A cropped picture can be turned to any angle inside its crop: Angle in the picture's Adjust card.",
+            "More comes across from Figma as itself, by the plugin and by a plain copy and paste: a text's stroke and its OpenType features, boolean shapes as one merged shape, luminance masks, picture adjustments, progressive blurs, corner smoothing, borders with a different width on each side, diamond gradients, arrowheads, crops turned to any angle, several pictures on one layer, Noise and Texture. Each used to arrive as a flat picture, as letter shapes or not at all.",
         ], fixes: [
             "A large project's picture on Home keeps up while its tab is open. Projects slow to draw left their picture until they closed, which a tab no longer does when you go Home, so a frame chosen as the thumbnail did not show. The picture is now drawn when a frame is chosen, when you leave the project's tab, and at launch for any left behind.",
         ], misc: [
