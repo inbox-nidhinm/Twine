@@ -27,6 +27,11 @@ struct LottieOmissions {
             // Text goes out as its letters' outlines, and emoji are little
             // pictures with none, so they vanish from the Lottie.
             if t.text.unicodeScalars.contains(where: { $0.properties.isEmojiPresentation }) { found.insert(.emoji) }
+            // The letters go out in the text's one colour, and only letters.
+            if let e = t.more.extras, e.underline || e.strikethrough || e.gradient != nil || !e.marks.isEmpty
+                || e.runs.contains(where: { $0.color != nil || $0.underline == true || $0.strikethrough == true }) {
+                found.insert(.textLines)
+            }
             for unit in t.units {
                 if unit.blur > 0 { found.insert(.blur) }
                 if unit.motion != .none { found.insert(.motionBlur) }

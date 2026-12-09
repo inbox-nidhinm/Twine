@@ -173,6 +173,42 @@ public struct FigmaPayload: Codable, Sendable {
         public var autoResize: String?
         /// OpenType features set by hand, by four-letter tag: 1 on, 0 off.
         public var features: [String: Int]?
+        /// UNDERLINE or STRIKETHROUGH; UPPER, LOWER, TITLE or small caps.
+        public var decoration: String?
+        public var textCase: String?
+        public var paragraphSpacing: Double?
+        public var paragraphIndent: Double?
+        /// TOP, CENTER or BOTTOM, in a box of a fixed height.
+        public var alignVertical: String?
+        /// Cut with an ellipsis: after `maxLines`, or where its box ends.
+        public var truncates: Bool?
+        public var maxLines: Int?
+        /// Stretches set in their own way, in order, covering the text.
+        public var segments: [Segment]?
+        /// Each paragraph's place in a list, where the copy gives it so.
+        public var lines: [Line]?
+    }
+
+    /// A stretch of text, counted in UTF-16 units: whatever it gives
+    /// stands in for the text's own there.
+    public struct Segment: Codable, Sendable {
+        public var start: Int
+        public var end: Int
+        public var family: String?
+        public var style: String?
+        public var size: Double?
+        public var letterSpacing: Double?
+        public var decoration: String?
+        public var textCase: String?
+        public var color: Color?
+        /// ORDERED, UNORDERED or NONE, and how deep.
+        public var list: String?
+        public var indentation: Int?
+    }
+
+    public struct Line: Codable, Sendable {
+        public var list: String?
+        public var indentation: Int?
     }
 }
 
@@ -338,7 +374,7 @@ private struct FigmaBuilder {
             (layer, origin) = made
         case "text":
             guard let made = text(node, size: size) else { return nil }
-            layer = made
+            (layer, origin) = made
         case "boolean":
             // Merged here into one outline; as its parts when one of them
             // has no outline to merge (text).
@@ -796,17 +832,22 @@ private struct FigmaBuilder {
 
     /// Single-style text as Twine text. A font this Mac lacks is noted and
     /// shown in a stand-in, as Twine does for any missing font.
-    private mutating func text(_ node: FigmaPayload.Node, size: Size2) -> Layer? {
+    /// A text, and where its box starts in Figma's: lower when Figma set
+    /// it from the middle or the bottom of a box taller than its words.
+    private mutating func text(_ node: FigmaPayload.Node, size: Size2) -> (Layer, Vec2)? {
         guard let t = node.text else { return nil }
         if NSFontManager.shared.availableMembers(ofFontFamily: t.family) == nil { missingFonts.insert(t.family) }
-        let color: RGBA
-        if let first = node.fills?.first(where: { $0.visible ?? true }), first.type == "SOLID" {
-            color = Self.rgba(first.color, opacity: first.opacity ?? 1)
-        } else {
-            color = .black
+        let segments = (t.segments ?? []).filter { $0.end > $0.start }
+        let fill = node.fills?.first(where: { $0.visible ?? true })
+        var color = RGBA.black
+        if let fill, fill.type == "SOLID" {
+            color = Self.rgba(fill.color, opacity: fill.opacity ?? 1)
+        } else if fill == nil, let first = segments.first?.color {
+            color = Self.rgba(first)
         }
         let alignment: TextAlignment = t.align == "CENTER" ? .center : t.align == "RIGHT" ? .right : t.align == "JUSTIFIED" ? .justified : .left
-        var content = TextContent(text: t.characters, fontFamily: t.family, fontWeight: Self.weight(t.style), fontSize: t.size,
+        let weight = Self.weight(t.style)
+        var content = TextContent(text: t.characters, fontFamily: t.family, fontWeight: weight, fontSize: t.size,
                                   color: color, alignment: alignment, letterSpacing: t.letterSpacing ?? 0,
                                   lineHeight: t.lineHeight, sizing: t.autoResize == "WIDTH_AND_HEIGHT" ? .autoWidth : .fixedWidth)
         // A text's stroke is one solid colour in Twine, with no dashes.
@@ -814,12 +855,107 @@ private struct FigmaBuilder {
             stroke.dashPattern = []
             content.stroke = stroke
         }
-        if let features = t.features, !features.isEmpty {
-            var kept: [String: Int] = [:]
-            for (tag, value) in features where TextFeatures.isTag(tag) && value != TextFeatures.standard(tag) { kept[tag] = value }
-            content.features = kept.isEmpty ? nil : kept
+        var kept: [String: Int] = [:]
+        for (tag, value) in t.features ?? [:] where TextFeatures.isTag(tag) && value != TextFeatures.standard(tag) { kept[tag] = value }
+
+        var more = TextExtras()
+        more.italic = Self.isItalic(t.style)
+        more.underline = t.decoration == "UNDERLINE"
+        more.strikethrough = t.decoration == "STRIKETHROUGH"
+        switch t.textCase {
+        case "UPPER": more.letterCase = .upper
+        case "LOWER": more.letterCase = .lower
+        case "TITLE": more.letterCase = .title
+        // Small capitals are the font's own feature.
+        case "SMALL_CAPS": kept["smcp"] = 1
+        case "SMALL_CAPS_FORCED": kept["smcp"] = 1; kept["c2sc"] = 1
+        default: break
         }
-        return Layer(name: node.name, content: .text(content), size: size, position: .zero)
+        content.features = kept.isEmpty ? nil : kept
+        more.paragraphSpacing = max(t.paragraphSpacing ?? 0, 0)
+        more.paragraphIndent = max(t.paragraphIndent ?? 0, 0)
+        if let fill, fill.type != "SOLID", let paint = paint(fill, size: size), let gradient = paint.gradient, let kind = paint.gradientKind {
+            more.gradient = TextGradient(kind: kind, gradient: gradient)
+        }
+
+        // Each stretch keeps what it sets differently from the text's own.
+        var characters = t.characters as NSString
+        for s in segments where s.end <= characters.length {
+            var run = TextRun(start: s.start, length: s.end - s.start)
+            if let family = s.family, family != t.family {
+                run.fontFamily = family
+                if NSFontManager.shared.availableMembers(ofFontFamily: family) == nil { missingFonts.insert(family) }
+            }
+            if let style = s.style {
+                if Self.weight(style) != weight { run.fontWeight = Self.weight(style) }
+                if Self.isItalic(style) != more.italic { run.italic = Self.isItalic(style) }
+            }
+            if let size = s.size, abs(size - t.size) > 1e-6 { run.fontSize = size }
+            if let spacing = s.letterSpacing, abs(spacing - content.letterSpacing) > 1e-6 { run.letterSpacing = spacing }
+            if let decoration = s.decoration {
+                if (decoration == "UNDERLINE") != more.underline { run.underline = decoration == "UNDERLINE" }
+                if (decoration == "STRIKETHROUGH") != more.strikethrough { run.strikethrough = decoration == "STRIKETHROUGH" }
+            }
+            if let own = s.color, more.gradient == nil, Self.rgba(own) != color { run.color = Self.rgba(own) }
+            // A case of its own is written into the words.
+            if let wanted = s.textCase, wanted != (t.textCase ?? "ORIGINAL"), more.letterCase == .asTyped {
+                let letterCase: LetterCase? = wanted == "UPPER" ? .upper : wanted == "LOWER" ? .lower : wanted == "TITLE" ? .title : nil
+                if let letterCase {
+                    let range = NSRange(location: s.start, length: s.end - s.start)
+                    let changed = TextLayout.cased(characters.substring(with: range), letterCase)
+                    if (changed as NSString).length == range.length {
+                        characters = characters.replacingCharacters(in: range, with: changed) as NSString
+                    }
+                }
+            }
+            if !run.isEmpty { more.runs.append(run) }
+        }
+        content.text = characters as String
+
+        // Lists, a mark a paragraph.
+        var marks: [ParagraphMark] = []
+        func mark(_ list: String?, _ indentation: Int?) -> ParagraphMark {
+            let kind: ListKind = list == "ORDERED" ? .numbers : list == "UNORDERED" ? .bullets : .none
+            return ParagraphMark(kind: kind, level: kind == .none ? 0 : max((indentation ?? 1) - 1, 0))
+        }
+        if let lines = t.lines {
+            marks = lines.map { mark($0.list, $0.indentation) }
+        } else if segments.contains(where: { ($0.list ?? "NONE") != "NONE" }) {
+            var start = 0
+            for paragraph in content.text.components(separatedBy: "\n") {
+                let length = (paragraph as NSString).length
+                let within = segments.first { $0.start <= start && (start < $0.end || (length == 0 && start <= $0.end)) }
+                marks.append(mark(within?.list, within?.indentation))
+                start += length + 1
+            }
+        }
+        if marks.contains(where: { $0.kind != .none }) {
+            while let last = marks.last, marks.count > 1, marks[marks.count - 2] == last { marks.removeLast() }
+            more.marks = marks
+        }
+
+        let fixedHeight = t.autoResize == "NONE" || t.autoResize == "TRUNCATE"
+        if t.truncates == true, content.sizing == .fixedWidth {
+            content.more = more
+            let line = t.lineHeight ?? TextLayout.naturalLineHeight(TextStyle(content))
+            more.maxLines = t.maxLines.map { max($0, 1) } ?? (fixedHeight && line > 0 ? max(Int((size.height / line).rounded(.down)), 1) : nil)
+        }
+        content.more = more
+
+        // The box hugs the words here; in a taller box Figma may set them
+        // from its middle or its bottom.
+        var layer = Layer(name: node.name, content: .text(content), size: size, position: .zero)
+        var origin = Vec2.zero
+        if fixedHeight, t.alignVertical == "CENTER" || t.alignVertical == "BOTTOM" {
+            let fitted = TextLayout.size(of: content.text, style: TextStyle(content), width: content.sizing == .fixedWidth ? size.width : nil)
+            origin.y = (size.height - fitted.height) * (t.alignVertical == "CENTER" ? 0.5 : 1)
+            layer.size = Size2(size.width, fitted.height)
+        }
+        return (layer, origin)
+    }
+
+    static func isItalic(_ style: String) -> Bool {
+        style.range(of: "italic|oblique", options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     /// A font style's name as a CSS weight: `Semi Bold` is 600.

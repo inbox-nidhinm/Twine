@@ -1055,3 +1055,48 @@ private enum BlendMaths {
         #expect(pixel(rough, 32, 32).g > 220)
     }
 }
+
+/// A text's gradient, and the lines under and through its letters.
+@Suite(.serialized) struct TextExtrasRenderTests {
+    private func render(_ change: (inout TextExtras) -> Void) throws -> CGImage {
+        var content = TextContent(text: "HHHH", fontFamily: "Helvetica", fontWeight: 700, fontSize: 24, color: RGBA(0, 0, 0))
+        change(&content.more)
+        var layer = Layer(name: "T", content: .text(content), size: Size2(10, 10), position: Vec2(2, 16))
+        layer.transform.anchor = .zero
+        return try MotionRenderingTests.render(Project(composition: Composition(width: 80, height: 64, background: Background(color: RGBA(1, 1, 1))),
+                                                       layers: [layer]), pixels: 80)
+    }
+
+    private func ink(_ image: CGImage, row y: Int, where test: ((r: Int, g: Int, b: Int, a: Int)) -> Bool) -> [Int] {
+        (0..<image.width).filter { test(pixel(image, $0, y)) }
+    }
+
+    @Test func aGradientRunsAcrossTheLetters() throws {
+        let image = try render {
+            $0.gradient = TextGradient(kind: .linear, gradient: Gradient(stops: [GradientStop(position: 0, color: RGBA(1, 0, 0)),
+                                                                                  GradientStop(position: 1, color: RGBA(0, 0, 1))]))
+        }
+        // Through the letters' stems: red at the left, blue at the right.
+        var reds: [Int] = [], blues: [Int] = []
+        for y in 22..<40 {
+            reds += ink(image, row: y) { $0.r > 150 && $0.g < 90 && $0.b < 110 }
+            blues += ink(image, row: y) { $0.b > 150 && $0.g < 90 && $0.r < 110 }
+        }
+        #expect(!reds.isEmpty && !blues.isEmpty)
+        #expect((reds.max() ?? 99) < (blues.min() ?? 0))
+    }
+
+    @Test func linesAreDrawnUnderAndThrough() throws {
+        let plain = try render { _ in }
+        let lined = try render { $0.underline = true; $0.strikethrough = true }
+        // A row is a line when it is dark between the letters too.
+        func darkRows(_ image: CGImage) -> [Int] {
+            (10..<60).filter { y in (6..<60).allSatisfy { pixel(image, $0, y).r < 120 } }
+        }
+        let rows = darkRows(lined)
+        #expect(darkRows(plain).isEmpty)
+        // Two bands: one through the middle of the letters, one below them.
+        let gaps = zip(rows, rows.dropFirst()).filter { $1 - $0 > 3 }
+        #expect(!rows.isEmpty && gaps.count == 1, "\(rows)")
+    }
+}

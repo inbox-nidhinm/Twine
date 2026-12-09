@@ -334,7 +334,13 @@ extension LayerContent: Codable {
 }
 
 public struct TextContent: Codable, Sendable, Equatable {
-    public var text: String
+    public var text: String {
+        didSet {
+            guard extras != nil else { return }
+            extras?.follow(from: oldValue, to: text)
+            if extras?.isPlain == true { extras = nil }
+        }
+    }
     public var fontFamily: String
     /// 100 to 900, the CSS scale. The family's nearest face is used.
     public var fontWeight: Int
@@ -356,6 +362,34 @@ public struct TextContent: Codable, Sendable, Equatable {
     /// A feature not listed is left as the font sets it. Nil, and left out
     /// of files, when none is set (`TextFeatures`).
     public var features: [String: Int]?
+    /// Italics, decorations, case, paragraphs, lists, runs set differently
+    /// and a gradient; nil, and left out of files, for a plain text. Set it
+    /// through `more`.
+    public var extras: TextExtras?
+
+    /// The extras, plain when there are none; setting plain ones clears them.
+    public var more: TextExtras {
+        get { extras ?? TextExtras() }
+        set { extras = newValue.isPlain ? nil : newValue }
+    }
+
+    /// After a change made to the whole text: runs stop overriding whatever
+    /// now differs from `old`.
+    public mutating func settleRuns(after old: TextContent) {
+        guard var e = extras, !e.runs.isEmpty else { return }
+        let was = old.more, now = e
+        e.clearRuns { run in
+            if fontFamily != old.fontFamily { run.fontFamily = nil }
+            if fontWeight != old.fontWeight { run.fontWeight = nil }
+            if fontSize != old.fontSize { run.fontSize = nil }
+            if color != old.color || now.gradient != was.gradient { run.color = nil }
+            if letterSpacing != old.letterSpacing { run.letterSpacing = nil }
+            if now.italic != was.italic { run.italic = nil }
+            if now.underline != was.underline { run.underline = nil }
+            if now.strikethrough != was.strikethrough { run.strikethrough = nil }
+        }
+        more = e
+    }
 
     public init(text: String, fontFamily: String = "SF Pro", fontWeight: Int = 400, fontSize: Double = 48,
                 color: RGBA = .white, alignment: TextAlignment = .left, letterSpacing: Double = 0,

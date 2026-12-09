@@ -265,7 +265,7 @@ private struct FontRow: View {
 /// named in its header as Figma's type settings are. It opens on the page
 /// last used.
 private struct TextSettingsCard: View {
-    enum Tab: String, CaseIterable { case basics = "Basics", details = "Details" }
+    enum Tab: String, CaseIterable { case basics = "Basics", paragraph = "Paragraph", details = "Details" }
 
     let layerIDs: [UUID]
     let controller: EditorController
@@ -287,6 +287,7 @@ private struct TextSettingsCard: View {
         } content: {
             switch tab {
             case .basics: TextSpacingSettings(layerIDs: layerIDs, controller: controller)
+            case .paragraph: TextParagraphSettings(layerIDs: layerIDs, controller: controller)
             case .details: TextFeatureSettings(layerIDs: layerIDs, controller: controller)
             }
         }
@@ -313,6 +314,31 @@ private struct TextSpacingSettings: View {
                               decimals: 1, suffix: "px", accepts: { $0 > 0 }, mixed: lineMixed) { v in edit { $0.lineHeight = v } }
             }
             .help("Line height, baseline to baseline, in pixels. Empty uses the font's own.")
+            SegmentRow(selection: text.more.letterCase, options: LetterCase.allCases, title: Self.caseTitle) { c in
+                edit { $0.more.letterCase = c }
+            }
+            .help("Case: as typed, all capitals, all small letters, or a capital on each word")
+            ToggleRow(label: "Italic", isOn: text.more.italic, mixed: texts.shared(\.more.italic) == nil) {
+                let on = !text.more.italic
+                edit { $0.more.italic = on }
+            }
+            ToggleRow(label: "Underline", isOn: text.more.underline, mixed: texts.shared(\.more.underline) == nil) {
+                let on = !text.more.underline
+                edit { $0.more.underline = on }
+            }
+            ToggleRow(label: "Strikethrough", isOn: text.more.strikethrough, mixed: texts.shared(\.more.strikethrough) == nil) {
+                let on = !text.more.strikethrough
+                edit { $0.more.strikethrough = on }
+            }
+        }
+    }
+
+    private static func caseTitle(_ c: LetterCase) -> String {
+        switch c {
+        case .asTyped: "As typed"
+        case .upper: "AG"
+        case .lower: "ag"
+        case .title: "Ag"
         }
     }
 
@@ -328,6 +354,45 @@ private struct TextSpacingSettings: View {
         case .some(.none): return texts.shared { TextLayout.naturalLineHeight(TextStyle($0)) } == nil
         case .some(.some): return false
         }
+    }
+}
+
+/// The settings card's Paragraph page: the space after paragraphs, how far
+/// their first lines start in, lists, and the most lines shown.
+private struct TextParagraphSettings: View {
+    let layerIDs: [UUID]
+    let controller: EditorController
+
+    var body: some View {
+        let texts = layerIDs.compactMap { controller.project.layer(withID: $0)?.textContent }
+        if let text = texts.first {
+            LabeledRow(label: "Spacing") {
+                UnitField(value: text.more.paragraphSpacing, decimals: 1, suffix: "px", accepts: { $0 >= 0 },
+                          mixed: texts.shared(\.more.paragraphSpacing) == nil) { v in edit { $0.more.paragraphSpacing = v } }
+            }
+            .help("Paragraph spacing: extra space after each paragraph, in pixels")
+            LabeledRow(label: "Indent") {
+                UnitField(value: text.more.paragraphIndent, decimals: 1, suffix: "px", accepts: { $0 >= 0 },
+                          mixed: texts.shared(\.more.paragraphIndent) == nil) { v in edit { $0.more.paragraphIndent = v } }
+            }
+            .help("Paragraph indent: how far each paragraph's first line starts in, in pixels")
+            SegmentRow(selection: text.more.list ?? .none, options: ListKind.allCases,
+                       title: { $0 == .none ? "No list" : $0 == .bullets ? "Bullets" : "Numbers" }) { kind in
+                edit { $0.more.marks = kind == .none ? [] : [ParagraphMark(kind: kind)] }
+            }
+            .help("List: a bullet or a number before every paragraph")
+            LabeledRow(label: "Lines") {
+                OptionalField(value: text.more.maxLines.map(Double.init), placeholder: 0, decimals: 0,
+                              accepts: { $0 >= 1 && $0 <= 999 }, mixed: texts.shared(\.more.maxLines) == nil) { v in
+                    edit { $0.more.maxLines = v.map { Int($0) } }
+                }
+            }
+            .help("The most lines shown, the last ending in an ellipsis. Empty shows them all. Counts for a text with a fixed width.")
+        }
+    }
+
+    private func edit(_ change: (inout TextContent) -> Void) {
+        controller.editTexts(layerIDs, change)
     }
 }
 
@@ -347,11 +412,40 @@ struct TextFillSection: View {
         let texts = layers.compactMap(\.textContent)
         if let shown = texts.first?.color {
             let showing = texts.contains(where: \.showsFill)
+            let gradient = texts.first?.more.gradient
+            let paint: Paint = gradient.map { .gradient($0.gradient, $0.kind) } ?? .solid(shown)
             VStack(alignment: .leading, spacing: Theme.space8) {
                 HeaderRow(title: "Fill") {}
-                PaintEditor(paint: .solid(shown), isEnabled: showing, controller: controller, layer: layers[0],
+                SegmentRow(selection: paint.kindName, options: ["Solid", "Linear", "Radial", "Angular", "Diamond"], title: { $0 },
+                           icon: { Icon.fillKind($0) }) { name in
+                    let kind = GradientKind.allCases.first { Paint.gradient(Gradient(stops: []), $0).kindName == name }
+                    controller.editTexts(layers.map(\.id)) { t in
+                        guard let kind else {
+                            t.more.gradient = nil
+                            return
+                        }
+                        // A colour starts as a fade of itself, as Figma's does.
+                        var g = t.more.gradient?.gradient ?? Gradient(stops: [
+                            GradientStop(position: 0, color: t.color),
+                            GradientStop(position: 1, color: RGBA(t.color.r, t.color.g, t.color.b, 0))])
+                        let wasCentred = (t.more.gradient?.kind ?? .linear) != .linear
+                        if wasCentred != (kind != .linear) {
+                            g.start = kind == .linear ? Vec2(0, 0.5) : Vec2(0.5, 0.5)
+                            g.end = Vec2(1, 0.5)
+                            g.across = nil
+                        }
+                        t.more.gradient = TextGradient(kind: kind, gradient: g)
+                    }
+                }
+                .gridBody()
+                PaintEditor(paint: paint, isEnabled: showing, controller: controller, layer: layers[0],
                             title: "Fill",
                             change: { paint in
+                                if let g = paint.gradient, let kind = paint.gradientKind {
+                                    return controller.freshLayers(layers.map(\.id)).map { l in
+                                        l.editingText { $0.more.gradient = TextGradient(kind: kind, gradient: g) }
+                                    }
+                                }
                                 guard case .solid(let c) = paint else { return [] }
                                 let sameColour = c.r == shown.r && c.g == shown.g && c.b == shown.b
                                 return controller.freshLayers(layers.map(\.id)).map { l in
@@ -505,7 +599,10 @@ extension Layer {
     /// The layer with its text changed, for a text layer; itself otherwise.
     func editingText(_ change: (inout TextContent) -> Void) -> Layer {
         guard case .text(var t) = content else { return self }
+        let old = t
         change(&t)
+        // A setting made for the whole text reaches its runs too.
+        t.settleRuns(after: old)
         var l = self
         l.content = .text(t)
         return l

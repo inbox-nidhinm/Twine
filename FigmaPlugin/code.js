@@ -325,28 +325,40 @@ function hasUnevenBorder(node) {
   return true;
 }
 
-/// Text Twine can set: one style throughout, upright, undecorated, one
-/// solid colour, at most one solid stroke, laid out from the top.
+const SEGMENT_FIELDS = ["fontName", "fontSize", "fills", "letterSpacing", "lineHeight", "textDecoration", "textCase",
+  "listOptions", "indentation"];
+const TEXT_PAINTS = ["SOLID", "GRADIENT_LINEAR", "GRADIENT_RADIAL", "GRADIENT_ANGULAR", "GRADIENT_DIAMOND"];
+
+function segmentsOf(node) {
+  return node.getStyledTextSegments ? node.getStyledTextSegments(SEGMENT_FIELDS) : [];
+}
+
+/// Text Twine can set: stretches of different fonts, sizes, colours and
+/// decorations, lists, one colour or gradient for the whole of it or a
+/// solid colour a stretch, and at most one solid stroke.
 function textFits(node) {
-  if (node.fontName === figma.mixed || node.fontSize === figma.mixed || node.fills === figma.mixed) return false;
-  if (node.letterSpacing === figma.mixed || node.lineHeight === figma.mixed) return false;
-  if (node.textDecoration !== "NONE" || node.textCase !== "ORIGINAL") return false;
-  if (/italic|oblique/i.test(node.fontName.style)) return false;
-  if (node.paragraphSpacing || node.paragraphIndent) return false;
-  if (node.textAutoResize === "TRUNCATE" || node.textTruncation === "ENDING") return false;
-  if (node.textAutoResize === "NONE" && node.textAlignVertical !== "TOP") return false;
-  const fills = node.fills.filter(function (p) { return p.visible !== false; });
-  if (fills.length > 1 || (fills.length === 1 && fills[0].type !== "SOLID")) return false;
+  const segments = segmentsOf(node);
+  const mixed = [node.fontName, node.fontSize, node.fills, node.letterSpacing, node.textDecoration, node.textCase]
+    .some(function (v) { return v === figma.mixed; });
+  if (mixed && segments.length < 2) return false;
+  if (node.fills === figma.mixed) {
+    // Each stretch its own colour: solid ones only.
+    const solid = segments.every(function (s) {
+      const fills = (s.fills || []).filter(function (p) { return p.visible !== false; });
+      return fills.length <= 1 && fills.every(function (p) { return p.type === "SOLID"; });
+    });
+    if (!solid) return false;
+  } else {
+    const fills = node.fills.filter(function (p) { return p.visible !== false; });
+    if (fills.length > 1 || (fills.length === 1 && TEXT_PAINTS.indexOf(fills[0].type) < 0)) return false;
+  }
+  // Small capitals are a font feature, set for the whole text or not at all.
+  const small = segments.filter(function (s) { return /SMALL_CAPS/.test(s.textCase || ""); }).length;
+  if (small && small !== segments.length) return false;
   // One solid stroke is Twine's; more, or a gradient, is not.
   const strokes = node.strokes.filter(function (p) { return p.visible !== false; });
   if (strokes.length > 1 || (strokes.length === 1 && strokes[0].type !== "SOLID")) return false;
   if (strokes.length && node.strokeWeight === figma.mixed) return false;
-  if (node.getStyledTextSegments) {
-    const segments = node.getStyledTextSegments(["fontName", "fontSize", "fills", "letterSpacing", "lineHeight",
-      "textDecoration", "textCase", "listOptions"]);
-    if (segments.length > 1) return false;
-    if (segments.some(function (s) { return s.listOptions && s.listOptions.type !== "NONE"; })) return false;
-  }
   return true;
 }
 
@@ -530,19 +542,55 @@ function features(node) {
   return any ? out : undefined;
 }
 
+function spacingOf(spacing, size) {
+  if (!spacing) return undefined;
+  return spacing.unit === "PERCENT" ? spacing.value / 100 * size : spacing.value;
+}
+
 function text(node) {
-  const size = node.fontSize;
-  const spacing = node.letterSpacing;
-  const height = node.lineHeight;
-  return {
+  const segments = segmentsOf(node);
+  const first = segments[0] || {};
+  function own(value, key) { return value === figma.mixed || value === undefined ? first[key] : value; }
+  const font = own(node.fontName, "fontName");
+  const size = own(node.fontSize, "fontSize");
+  const height = own(node.lineHeight, "lineHeight");
+  const out = {
     characters: node.characters,
-    family: node.fontName.family,
-    style: node.fontName.style,
+    family: font.family,
+    style: font.style,
     size: size,
-    letterSpacing: spacing.unit === "PERCENT" ? spacing.value / 100 * size : spacing.value,
-    lineHeight: height.unit === "AUTO" ? undefined : height.unit === "PERCENT" ? height.value / 100 * size : height.value,
+    letterSpacing: spacingOf(own(node.letterSpacing, "letterSpacing"), size),
+    lineHeight: !height || height.unit === "AUTO" ? undefined : height.unit === "PERCENT" ? height.value / 100 * size : height.value,
     align: node.textAlignHorizontal,
     autoResize: node.textAutoResize,
     features: features(node),
+    decoration: own(node.textDecoration, "textDecoration"),
+    textCase: own(node.textCase, "textCase"),
+    paragraphSpacing: node.paragraphSpacing || undefined,
+    paragraphIndent: node.paragraphIndent || undefined,
+    alignVertical: node.textAlignVertical,
   };
+  if (node.textTruncation === "ENDING" || node.textAutoResize === "TRUNCATE") {
+    out.truncates = true;
+    if (typeof node.maxLines === "number") out.maxLines = node.maxLines;
+  }
+  const listed = segments.some(function (s) { return s.listOptions && s.listOptions.type !== "NONE"; });
+  if (segments.length > 1 || listed) {
+    out.segments = segments.map(function (s) {
+      const part = { start: s.start, end: s.end };
+      if (s.fontName) { part.family = s.fontName.family; part.style = s.fontName.style; }
+      if (typeof s.fontSize === "number") part.size = s.fontSize;
+      part.letterSpacing = spacingOf(s.letterSpacing, s.fontSize || size);
+      part.decoration = s.textDecoration;
+      part.textCase = s.textCase;
+      if (s.listOptions) part.list = s.listOptions.type;
+      if (typeof s.indentation === "number") part.indentation = s.indentation;
+      const fill = (s.fills || []).filter(function (p) { return p.visible !== false; })[0];
+      if (fill && fill.type === "SOLID") {
+        part.color = { r: fill.color.r, g: fill.color.g, b: fill.color.b, a: fill.opacity === undefined ? 1 : fill.opacity };
+      }
+      return part;
+    });
+  }
+  return out;
 }

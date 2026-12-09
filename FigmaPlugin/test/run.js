@@ -72,7 +72,10 @@ const card = node("FRAME", {
       fills: [{ type: "IMAGE", visible: true, opacity: 1, imageHash: "photo-hash", scaleMode: "FILL", rotation: 0, filters: {} }],
     }),
     textNode({ name: "Title", absoluteTransform: translate(250, 70), width: 80, height: 32 }),
-    textNode({ name: "Mixed", absoluteTransform: translate(250, 110), width: 80, height: 32 }, [{}, {}]),
+    textNode({ name: "Mixed", absoluteTransform: translate(250, 110), width: 80, height: 32, fontName: MIXED, fills: MIXED, textDecoration: MIXED }, [
+      { start: 0, end: 2, fontName: { family: "Inter", style: "Bold" }, fontSize: 24, fills: [solid(1, 0, 0)], textDecoration: "UNDERLINE", textCase: "ORIGINAL", listOptions: { type: "NONE" }, indentation: 0 },
+      { start: 2, end: 5, fontName: { family: "Inter", style: "Semi Bold" }, fontSize: 24, fills: [solid(0.1, 0.1, 0.1)], textDecoration: "NONE", textCase: "ORIGINAL", listOptions: { type: "NONE" }, indentation: 0 },
+    ]),
     textNode({ name: "Leaning", absoluteTransform: translate(250, 150), width: 80, height: 32, fontName: { family: "Inter", style: "Italic" } }),
     // Slanted by Figma's transform: Twine holds skew, so these stay a shape and text.
     node("RECTANGLE", { name: "Slanted", absoluteTransform: [[1, 0.4, 300], [0, 1, 60]], width: 40, height: 20,
@@ -157,7 +160,7 @@ vm.runInNewContext(code, { figma: figma, __html__: "", console: console, Math: M
   assert.strictEqual(payload.format, "twine.figma");
   const frame = payload.nodes[0];
   const kinds = frame.children.map(function (c) { return c.name + ":" + c.kind; });
-  assert.deepStrictEqual(kinds, ["Photo:rectangle", "Title:text", "Mixed:picture", "Leaning:picture", "Slanted:rectangle", "Sheared:text", "Icon:vector",
+  assert.deepStrictEqual(kinds, ["Photo:rectangle", "Title:text", "Mixed:text", "Leaning:text", "Slanted:rectangle", "Sheared:text", "Icon:vector",
     "Painted Regions:svg", "Masked:group", "Dial:ellipse", "Rule:line", "Note:picture", "Rounded Polygon:polygon", "Stacked:frame"]);
   assert.deepStrictEqual(frame.fills.map(function (f) { return f.type; }).join(), "SOLID,GRADIENT_DIAMOND", "a diamond gradient travels as a gradient");
   const dial = frame.children[9].fills[0];

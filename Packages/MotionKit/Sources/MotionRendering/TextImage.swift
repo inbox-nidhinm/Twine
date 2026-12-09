@@ -78,10 +78,52 @@ struct TextImage {
         func baseline(_ line: PositionedLine) -> CGPoint {
             CGPoint(x: line.origin.x - left, y: total.height - (line.origin.y - top))
         }
+        let gradient = key.style.more.extras?.gradient
+        /// The lines under and through the letters; one unit's are cut to
+        /// its own box.
+        func decorationRects() -> [(CGRect, CGColor?)] {
+            lines.flatMap { line in
+                line.decorations.compactMap { d -> (CGRect, CGColor?)? in
+                    var r = d.rect
+                    if let region = unit?.box {
+                        r = r.intersection(CGRect(x: region.minX, y: r.minY, width: region.width, height: r.height))
+                        if r.isNull || r.width <= 0 { return nil }
+                    }
+                    return (CGRect(x: r.minX - left, y: total.height - (r.maxY - top), width: r.width, height: r.height), d.color)
+                }
+            }
+        }
+        func marked(_ line: PositionedLine) -> Bool {
+            line.marker != nil && (characters.map { NSLocationInRange(line.range.location, $0) || line.range.length == 0 } ?? true)
+        }
         func fill() {
             guard key.showsFill else { return }
+            if let gradient {
+                // The gradient shows through the letters, their list
+                // markers and their lines.
+                let area = CGMutablePath()
+                for line in lines {
+                    Self.addOutlines(of: line, within: characters, at: baseline(line), to: area)
+                    if marked(line), let marker = line.marker {
+                        Self.addOutlines(of: marker, at: CGPoint(x: line.markerX - left, y: baseline(line).y), to: area)
+                    }
+                }
+                for (rect, _) in decorationRects() { area.addRect(rect) }
+                context.saveGState()
+                context.addPath(area)
+                context.clip()
+                Self.draw(gradient, over: CGRect(x: -left, y: total.height - (set.size.height - top), width: set.size.width, height: set.size.height),
+                          in: context)
+                context.restoreGState()
+                return
+            }
             for line in lines {
                 context.textPosition = baseline(line)
+                if marked(line), let marker = line.marker {
+                    context.textPosition = CGPoint(x: line.markerX - left, y: baseline(line).y)
+                    CTLineDraw(marker, context)
+                    context.textPosition = baseline(line)
+                }
                 guard let characters else {
                     CTLineDraw(line.line, context)
                     continue
@@ -92,6 +134,11 @@ struct TextImage {
                     }
                 }
             }
+            for (rect, color) in decorationRects() {
+                context.setFillColor(color ?? key.color.cgColor)
+                context.fill(rect)
+            }
+            context.setFillColor(key.color.cgColor)
         }
         guard let stroke = key.stroke else {
             fill()
@@ -140,6 +187,41 @@ struct TextImage {
         image = context.makeImage()
     }
 
+    /// A gradient across `box` (the text's own, in the picture's space, y
+    /// up), its points given from the box's top-left with y down.
+    private static func draw(_ fill: TextGradient, over box: CGRect, in context: CGContext) {
+        let g = fill.gradient
+        let stops = g.stops.sorted { $0.position < $1.position }
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let made = CGGradient(colorsSpace: space, colors: stops.map(\.color.cgColor) as CFArray,
+                                    locations: stops.map { CGFloat($0.position) }) else { return }
+        func point(_ p: Vec2) -> CGPoint { CGPoint(x: box.minX + p.x * box.width, y: box.maxY - p.y * box.height) }
+        let from = point(g.start), to = point(g.end)
+        let reach = hypot(to.x - from.x, to.y - from.y)
+        let turn = atan2(to.y - from.y, to.x - from.x)
+        let all: CGGradientDrawingOptions = [.drawsBeforeStartLocation, .drawsAfterEndLocation]
+        switch fill.kind {
+        case .linear:
+            context.drawLinearGradient(made, start: from, end: to, options: all)
+        case .radial, .diamond:
+            // An oval is a circle drawn in a space squeezed across its line.
+            context.saveGState()
+            context.translateBy(x: from.x, y: from.y)
+            context.rotate(by: turn)
+            context.scaleBy(x: 1, y: g.aspect)
+            context.drawRadialGradient(made, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: reach, options: all)
+            context.restoreGState()
+        case .angular:
+            // Clockwise on screen from its line; the picture's y runs up.
+            context.saveGState()
+            context.translateBy(x: from.x, y: from.y)
+            context.rotate(by: turn)
+            context.scaleBy(x: 1, y: -1)
+            CGContextDrawConicGradient(context, made, .zero, 0)
+            context.restoreGState()
+        }
+    }
+
     /// The glyphs of a run that draw `characters` (UTF-16 units of the whole
     /// text), as runs of neighbouring glyphs.
     private static func glyphRanges(of run: CTRun, in line: PositionedLine, within characters: NSRange) -> [CFRange] {
@@ -164,7 +246,12 @@ struct TextImage {
     /// coordinates (y up).
     private static func addOutlines(of line: PositionedLine, within characters: NSRange?, at origin: CGPoint,
                                     to path: CGMutablePath) {
-        for run in (CTLineGetGlyphRuns(line.line) as? [CTRun]) ?? [] {
+        addOutlines(of: line.line, within: characters, paragraphStart: line.paragraphStart, at: origin, to: path)
+    }
+
+    private static func addOutlines(of line: CTLine, within characters: NSRange? = nil, paragraphStart: Int = 0, at origin: CGPoint,
+                                    to path: CGMutablePath) {
+        for run in (CTLineGetGlyphRuns(line) as? [CTRun]) ?? [] {
             let attributes = CTRunGetAttributes(run) as NSDictionary
             guard let value = attributes[kCTFontAttributeName as String] else { continue }
             let font = value as! CTFont
@@ -176,8 +263,9 @@ struct TextImage {
             CTRunGetPositions(run, CFRange(), &positions)
             CTRunGetStringIndices(run, CFRange(), &indices)
             for (i, (glyph, position)) in zip(glyphs, positions).enumerated() {
-                if let characters, !NSLocationInRange(line.paragraphStart + indices[i], characters) { continue }
-                guard let outline = CTFontCreatePathForGlyph(font, glyph, nil) else { continue }
+                if let characters, !NSLocationInRange(paragraphStart + indices[i], characters) { continue }
+                var matrix = CTFontGetMatrix(font)
+                guard let outline = CTFontCreatePathForGlyph(font, glyph, &matrix) else { continue }
                 path.addPath(outline, transform: CGAffineTransform(translationX: origin.x + position.x, y: origin.y + position.y))
             }
         }

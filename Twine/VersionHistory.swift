@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 335
+    static let pushes = 336
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -57,6 +57,9 @@ enum VersionHistory {
             "Progressive blur: a Layer Blur or Background Blur can grow across the layer. Pick Progressive under the blur, set the blur it starts from, and choose which way it grows. It draws the same in exports.",
             "Corner smoothing, as in Figma: open the per-corner radii of a rectangle or frame and set Smoothing. The corners ease into the sides; 60% is the iOS corner.",
             "A border can have a different width on each side of a rectangle or frame: the stroke's settings button has Top, Right, Bottom and Left under Sides. A side at 0 has no line, so a line under a row is a border with only its bottom set.",
+            "Text does more: italics, underline, strikethrough and a case (capitals, small letters, a capital a word) beside letter spacing in a text's settings, and a Paragraph page there with space after paragraphs, a first-line indent, bulleted and numbered lists, and a limit of lines that ends in an ellipsis.",
+            "Gradient letters: a text's Fill can be Linear, Radial, Angular or Diamond as well as Solid.",
+            "A text can hold stretches set differently (another font, weight, size, colour, italics or underline), which is how mixed text from Figma now arrives: as text you can still type in, where it used to come as a picture or as letter shapes. Italic, underlined, cased, listed and truncated text from Figma stays text too.",
             "Diamond gradients: a fill or stroke has Diamond beside Solid, Linear, Radial and Angular, with the same handles on the canvas as a radial one.",
             "Arrowheads: an open line or path can carry an arrow, a triangle, a circle or a diamond on its start and its end, from Start and End in the stroke's settings. A line drawn on with Trim carries its head along.",
             "Noise and Texture, Figma's two effects, from the Effects menu on any layer. Noise scatters grain over the layer in one colour, two, or many, with a size and a density. Texture roughens the layer's edges and insides by a size and a radius.",

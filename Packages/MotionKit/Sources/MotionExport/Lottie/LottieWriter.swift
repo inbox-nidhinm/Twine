@@ -27,6 +27,7 @@ public enum LottieOmission: String, CaseIterable, Sendable {
     case unevenBorders = "Borders with a width for each side"
     case arrowHeads = "Arrowheads"
     case surface = "Noise and Texture"
+    case textLines = "Text underlines, list markers, mixed colours and gradients"
     case turnedPictures = "Pictures turned inside their crop"
     case pictureStrokes = "Picture strokes"
     case linearBurn = "Linear Burn"

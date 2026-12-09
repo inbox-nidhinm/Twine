@@ -228,7 +228,7 @@ public enum ImageScaleMode: String, Codable, Sendable, CaseIterable {
 /// box (0,0 top-left, 1,1 bottom-right) so the gradient follows the shape when
 /// it is resized. For a radial gradient `start` is the centre and `end` a point
 /// on its edge.
-public struct Gradient: AnimatableValue {
+public struct Gradient: AnimatableValue, Hashable {
     public var stops: [GradientStop]
     public var start: Vec2
     public var end: Vec2
@@ -276,7 +276,7 @@ public struct Gradient: AnimatableValue {
 
 /// The three ways a gradient is drawn: along its line, out from its start
 /// to the circle through its end, or round its start.
-public enum GradientKind: String, CaseIterable, Sendable {
+public enum GradientKind: String, CaseIterable, Sendable, Codable {
     case linear, radial, angular, diamond
 }
 

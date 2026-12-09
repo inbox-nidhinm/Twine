@@ -400,6 +400,55 @@ struct FigmaScene {
                                        letterSpacing: Self.letterSpacing(f["letterSpacing"], size: size),
                                        lineHeight: Self.lineHeight(f["lineHeight"], size: size),
                                        align: f["textAlignHorizontal"]?.string, autoResize: f["textAutoResize"]?.string)
+            n.text?.decoration = f["textDecoration"]?.string
+            n.text?.textCase = f["textCase"]?.string
+            n.text?.paragraphSpacing = f["paragraphSpacing"]?.double
+            n.text?.paragraphIndent = f["paragraphIndent"]?.double
+            n.text?.alignVertical = f["textAlignVertical"]?.string
+            if f["textTruncation"]?.string == "ENDING" || f["textAutoResize"]?.string == "TRUNCATE" {
+                n.text?.truncates = true
+                n.text?.maxLines = f["maxLines"]?.int
+            }
+            // A style a character, by its place in the table of overrides:
+            // neighbours of one style make a stretch.
+            var overrides: [Int: Kiwi.Value] = [:]
+            for s in data?["styleOverrideTable"]?.list ?? [] { if let id = s["styleID"]?.int { overrides[id] = s } }
+            let ids = (data?["characterStyleIDs"]?.list ?? []).map { $0.int ?? 0 }
+            if ids.contains(where: { $0 != 0 }) {
+                let count = (characters as NSString).length
+                var segments: [FigmaPayload.Segment] = []
+                var start = 0
+                while start < count {
+                    let id = start < ids.count ? ids[start] : 0
+                    var end = start + 1
+                    while end < count, (end < ids.count ? ids[end] : 0) == id { end += 1 }
+                    var part = FigmaPayload.Segment(start: start, end: end)
+                    if let o = overrides[id] {
+                        part.family = o["fontName"]?["family"]?.string
+                        part.style = o["fontName"]?["style"]?.string ?? (part.family == nil ? nil : "Regular")
+                        part.size = o["fontSize"]?.double
+                        part.letterSpacing = Self.letterSpacing(o["letterSpacing"], size: part.size ?? size)
+                        part.decoration = o["textDecoration"]?.string
+                        part.textCase = o["textCase"]?.string
+                        if let paint = o["fillPaints"]?.list.first(where: { $0["visible"]?.bool != false }), let c = paint["color"] {
+                            var color = Self.color(c)
+                            color.a = (color.a ?? 1) * (paint["opacity"]?.double ?? 1)
+                            part.color = color
+                        }
+                    }
+                    segments.append(part)
+                    start = end
+                }
+                n.text?.segments = segments
+            }
+            let lines = data?["lines"]?.list ?? []
+            if lines.contains(where: { ($0["lineType"]?.string ?? "PLAIN") != "PLAIN" }) {
+                n.text?.lines = lines.map { line in
+                    let type = line["lineType"]?.string
+                    return FigmaPayload.Line(list: type == "ORDERED_LIST" ? "ORDERED" : type == "UNORDERED_LIST" ? "UNORDERED" : "NONE",
+                                             indentation: line["indentationLevel"]?.int)
+                }
+            }
             var features: [String: Int] = [:]
             for tag in f["toggledOnOTFeatures"]?.list ?? [] { if let t = tag.string { features[t.lowercased()] = 1 } }
             for tag in f["toggledOffOTFeatures"]?.list ?? [] { if let t = tag.string { features[t.lowercased()] = 0 } }
@@ -460,21 +509,21 @@ struct FigmaScene {
         return n
     }
 
-    /// Text Twine can set: one style throughout, upright, undecorated, one
-    /// solid colour, at most one solid stroke, laid out from the top, as the
-    /// plugin checks.
+    /// Text Twine can set, as the plugin checks: stretches of different
+    /// fonts, sizes, solid colours and decorations, lists, one colour or
+    /// gradient for the whole of it, and at most one solid stroke.
     private func textFits(_ f: Fields) -> Bool {
         let data = f["textData"]
-        if data?["characterStyleIDs"]?.list.contains(where: { ($0.int ?? 0) != 0 }) == true { return false }
-        if data?["lines"]?.list.contains(where: { ($0["lineType"]?.string ?? "PLAIN") != "PLAIN" }) == true { return false }
-        let style = f["fontName"]?["style"]?.string ?? ""
-        if style.range(of: "italic|oblique", options: [.regularExpression, .caseInsensitive]) != nil { return false }
-        if (f["textDecoration"]?.string ?? "NONE") != "NONE" || (f["textCase"]?.string ?? "ORIGINAL") != "ORIGINAL" { return false }
-        if (f["paragraphSpacing"]?.double ?? 0) != 0 || (f["paragraphIndent"]?.double ?? 0) != 0 { return false }
-        if f["textTruncation"]?.string == "ENDING" { return false }
-        if (f["textAutoResize"]?.string ?? "NONE") == "NONE", (f["textAlignVertical"]?.string ?? "TOP") != "TOP" { return false }
+        let kinds = ["SOLID", "GRADIENT_LINEAR", "GRADIENT_RADIAL", "GRADIENT_ANGULAR", "GRADIENT_DIAMOND"]
         let fills = (f["fillPaints"]?.list ?? []).filter { $0["visible"]?.bool != false }
-        if fills.count > 1 || (fills.count == 1 && fills[0]["type"]?.string != "SOLID") { return false }
+        if fills.count > 1 || (fills.count == 1 && !kinds.contains(fills[0]["type"]?.string ?? "")) { return false }
+        for s in data?["styleOverrideTable"]?.list ?? [] {
+            // A stretch's own colour is a solid one; its small capitals are
+            // a feature of the whole text or of none of it.
+            if let own = s["fillPaints"]?.list.filter({ $0["visible"]?.bool != false }),
+               own.count > 1 || own.contains(where: { $0["type"]?.string != "SOLID" }) { return false }
+            if let c = s["textCase"]?.string, c.hasPrefix("SMALL_CAPS") { return false }
+        }
         // One solid stroke is Twine's; more, or a gradient, is not.
         let strokes = (f["strokePaints"]?.list ?? []).filter { $0["visible"]?.bool != false }
         if strokes.count > 1 || (strokes.count == 1 && strokes[0]["type"]?.string != "SOLID") { return false }

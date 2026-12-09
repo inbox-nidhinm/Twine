@@ -79,7 +79,10 @@
       "letterSpacing": -0.48,
       "lineHeight": 32,
       "align": "CENTER",
-      "autoResize": "WIDTH_AND_HEIGHT"
+      "autoResize": "WIDTH_AND_HEIGHT",
+      "decoration": "NONE",
+      "textCase": "ORIGINAL",
+      "alignVertical": "TOP"
      },
      "fills": [
       {
@@ -96,10 +99,11 @@
      ]
     },
     {
-     "kind": "picture",
      "name": "Mixed",
      "visible": true,
      "locked": false,
+     "opacity": 1,
+     "blend": "PASS_THROUGH",
      "transform": [
       1,
       0,
@@ -110,19 +114,63 @@
      ],
      "width": 80,
      "height": 32,
-     "png": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP4z8DwHwQZ/gMAG/0D/eqA0WQAAAAASUVORK5CYII=",
-     "bounds": [
-      250,
-      110,
-      80,
-      32
-     ]
+     "kind": "text",
+     "text": {
+      "characters": "Hello",
+      "family": "Inter",
+      "style": "Bold",
+      "size": 24,
+      "letterSpacing": -0.48,
+      "lineHeight": 32,
+      "align": "CENTER",
+      "autoResize": "WIDTH_AND_HEIGHT",
+      "decoration": "UNDERLINE",
+      "textCase": "ORIGINAL",
+      "alignVertical": "TOP",
+      "segments": [
+       {
+        "start": 0,
+        "end": 2,
+        "family": "Inter",
+        "style": "Bold",
+        "size": 24,
+        "decoration": "UNDERLINE",
+        "textCase": "ORIGINAL",
+        "list": "NONE",
+        "indentation": 0,
+        "color": {
+         "r": 1,
+         "g": 0,
+         "b": 0,
+         "a": 1
+        }
+       },
+       {
+        "start": 2,
+        "end": 5,
+        "family": "Inter",
+        "style": "Semi Bold",
+        "size": 24,
+        "decoration": "NONE",
+        "textCase": "ORIGINAL",
+        "list": "NONE",
+        "indentation": 0,
+        "color": {
+         "r": 0.1,
+         "g": 0.1,
+         "b": 0.1,
+         "a": 1
+        }
+       }
+      ]
+     }
     },
     {
-     "kind": "picture",
      "name": "Leaning",
      "visible": true,
      "locked": false,
+     "opacity": 1,
+     "blend": "PASS_THROUGH",
      "transform": [
       1,
       0,
@@ -133,12 +181,32 @@
      ],
      "width": 80,
      "height": 32,
-     "png": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP4z8DwHwQZ/gMAG/0D/eqA0WQAAAAASUVORK5CYII=",
-     "bounds": [
-      250,
-      150,
-      80,
-      32
+     "kind": "text",
+     "text": {
+      "characters": "Hello",
+      "family": "Inter",
+      "style": "Italic",
+      "size": 24,
+      "letterSpacing": -0.48,
+      "lineHeight": 32,
+      "align": "CENTER",
+      "autoResize": "WIDTH_AND_HEIGHT",
+      "decoration": "NONE",
+      "textCase": "ORIGINAL",
+      "alignVertical": "TOP"
+     },
+     "fills": [
+      {
+       "type": "SOLID",
+       "visible": true,
+       "opacity": 1,
+       "color": {
+        "r": 0.1,
+        "g": 0.1,
+        "b": 0.1,
+        "a": 1
+       }
+      }
      ]
     },
     {
@@ -203,7 +271,10 @@
       "letterSpacing": -0.48,
       "lineHeight": 32,
       "align": "CENTER",
-      "autoResize": "WIDTH_AND_HEIGHT"
+      "autoResize": "WIDTH_AND_HEIGHT",
+      "decoration": "NONE",
+      "textCase": "ORIGINAL",
+      "alignVertical": "TOP"
      },
      "fills": [
       {

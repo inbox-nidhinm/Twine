@@ -35,12 +35,12 @@ import MotionEvaluation
         copy.node("TEXT", name: "Title", parent: frame, size: (200, 30), at: (100, 100), fields: text("Hello") + [
             ("fillPaints", .list([solid(0, 0, 0)])),
         ])
-        // Two styles in one text: it comes in as Figma's letter outlines.
+        // A stretch painted twice over: it comes in as Figma's letter outlines.
         let letter = copy.blob(commands([(1, [0, 0]), (2, [0.5, 0]), (2, [0.5, 0.7]), (0, [])]))
         copy.node("TEXT", name: "Mixed", parent: frame, size: (200, 30), at: (100, 150), fields: text("Hi") + [
             ("fillPaints", .list([solid(0, 0, 0)])),
             ("textData", .message([("characters", .string("Hi")), ("characterStyleIDs", .list([.uint(0), .uint(1)])),
-                                   ("styleOverrideTable", .list([.message([("styleID", .uint(1)), ("fillPaints", .list([solid(1, 0, 0)]))])]))])),
+                                   ("styleOverrideTable", .list([.message([("styleID", .uint(1)), ("fillPaints", .list([solid(1, 0, 0), solid(1, 0, 0)]))])]))])),
             ("derivedTextData", .message([("glyphs", .list([
                 .message([("commandsBlob", .uint(letter)), ("position", vector(0, 20)), ("fontSize", .float(20)), ("styleID", .uint(0))]),
                 .message([("commandsBlob", .uint(letter)), ("position", vector(12, 20)), ("fontSize", .float(20)), ("styleID", .uint(1))]),
@@ -49,13 +49,26 @@ import MotionEvaluation
         copy.node("STAR", name: "Star", parent: frame, size: (30, 30), at: (280, 160), fields: [
             ("count", .uint(6)), ("starInnerScale", .float(0.5)), ("fillPaints", .list([solid(1, 1, 0)])),
         ])
+        // Stretches of other weights and colours, a list and italics: still a text.
+        copy.node("TEXT", name: "Styled", parent: frame, size: (200, 60), at: (100, 180), fields: [
+            ("fontSize", .float(24)),
+            ("fillPaints", .list([solid(0, 0, 0)])), ("textDecoration", .string("UNDERLINE")), ("paragraphSpacing", .float(6)),
+            ("fontName", .message([("family", .string("Inter")), ("style", .string("Italic"))])),
+            ("textData", .message([("characters", .string("One\nTwo")),
+                                   ("characterStyleIDs", .list([.uint(0), .uint(1), .uint(1)])),
+                                   ("styleOverrideTable", .list([.message([
+                                       ("styleID", .uint(1)), ("fillPaints", .list([solid(1, 0, 0)])), ("fontSize", .float(40)),
+                                       ("fontName", .message([("family", .string("Inter")), ("style", .string("Bold"))]))])])),
+                                   ("lines", .list([.message([("lineType", .string("ORDERED_LIST")), ("indentationLevel", .uint(1))]),
+                                                    .message([("lineType", .string("ORDERED_LIST")), ("indentationLevel", .uint(1))])]))])),
+        ])
 
         let read = try FigmaClipboard.read(html: copy.html())
         let r = try FigmaImport.read(read.payload)
         let card = try #require(r.layers.first)
         #expect(r.layers.count == 1 && card.isFrame && card.name == "Card" && card.size == Size2(320, 200))
         #expect(r.bounds == Box(minX: 1000, minY: 500, maxX: 1320, maxY: 700))
-        #expect(card.children.map(\.name) == ["Box", "Pair", "Triangle", "Title", "Mixed", "Star"])
+        #expect(card.children.map(\.name) == ["Box", "Pair", "Triangle", "Title", "Mixed", "Star", "Styled"])
         let box = card.children[0]
         #expect(box.look?.geometry == .rectangle(cornerRadii: CornerRadii(all: 8)) && box.transform.position == Vec2(60, 45))
         #expect(box.look?.fills.first?.paint == .solid(RGBA(1, 0, 0, 1)) && box.effects.count == 1)
@@ -70,6 +83,10 @@ import MotionEvaluation
         #expect(mixed.isGroup && mixed.children.count == 2)
         #expect(mixed.children.map { $0.look?.fills.first?.paint } == [.solid(RGBA(0, 0, 0, 1)), .solid(RGBA(1, 0, 0, 1))])
         #expect(card.children[5].look?.geometry == .star(points: 6, innerRadius: 0.5, cornerRadius: 0))
+        guard case .text(let styled) = card.children[6].content else { Issue.record("styled is not text"); return }
+        let more = styled.more
+        #expect(more.italic && more.underline && more.paragraphSpacing == 6 && more.marks == [ParagraphMark(kind: .numbers)])
+        #expect(more.runs == [TextRun(start: 1, length: 2, fontWeight: 700, fontSize: 40, color: RGBA(1, 0, 0, 1), italic: false)])
     }
 
     @Test func anInstanceIsItsComponentWithItsOverrides() throws {
@@ -319,7 +336,8 @@ private struct TestSchema {
                                                    ("fontSize", "float", false), ("styleID", "uint", false)]),
         Def(name: "DerivedTextData", kind: .message, fields: [("glyphs", "Glyph", true)]),
         Def(name: "TextData", kind: .message, fields: [("characters", "string", false), ("characterStyleIDs", "uint", true),
-                                                      ("styleOverrideTable", "NodeChange", true)]),
+                                                      ("styleOverrideTable", "NodeChange", true), ("lines", "TextLine", true)]),
+        Def(name: "TextLine", kind: .message, fields: [("lineType", "string", false), ("indentationLevel", "uint", false)]),
         Def(name: "VectorData", kind: .message, fields: [("vectorNetworkBlob", "uint", false), ("normalizedSize", "Vector", false)]),
         Def(name: "GUIDPath", kind: .message, fields: [("guids", "GUID", true)]),
         Def(name: "SymbolData", kind: .message, fields: [("symbolID", "GUID", false), ("symbolOverrides", "NodeChange", true)]),
@@ -331,6 +349,7 @@ private struct TestSchema {
             ("derivedTextData", "DerivedTextData", false), ("vectorData", "VectorData", false), ("symbolData", "SymbolData", false),
             ("guidPath", "GUIDPath", false), ("internalOnly", "bool", false), ("count", "uint", false),
             ("starInnerScale", "float", false), ("styleID", "uint", false),
+            ("textDecoration", "string", false), ("paragraphSpacing", "float", false),
         ]),
         Def(name: "Blob", kind: .message, fields: [("bytes", "byte", true)]),
         Def(name: "Message", kind: .message, fields: [("nodeChanges", "NodeChange", true), ("blobs", "Blob", true)]),

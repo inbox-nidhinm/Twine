@@ -25,7 +25,14 @@ import MotionEditing
         #expect(photo.picture?.paint.mode == .fill && photo.transform.position == Vec2(76, 56))
         guard case .text(let title) = card.children[1].content else { Issue.record("title is not text"); return }
         #expect(title.fontFamily == "Inter" && title.fontWeight == 600 && abs(title.letterSpacing + 0.48) < 1e-9)
-        #expect(card.children[2].picture != nil && card.children[3].picture != nil, "mixed and italic text are pictures")
+        guard case .text(let mixed) = card.children[2].content, case .text(let leaning) = card.children[3].content else {
+            Issue.record("mixed and italic text are not texts")
+            return
+        }
+        // The first stretch sets the text's own style; the second differs from it.
+        #expect(mixed.fontWeight == 700 && mixed.color == RGBA(1, 0, 0, 1) && mixed.more.underline)
+        #expect(mixed.more.runs == [TextRun(start: 2, length: 3, fontWeight: 600, color: RGBA(0.1, 0.1, 0.1, 1), underline: false)])
+        #expect(leaning.more.italic && leaning.more.runs.isEmpty)
         // Skewed in Figma, and still a shape and text, slanted as Figma has them.
         let slanted = card.children[4], sheared = card.children[5]
         #expect(slanted.look != nil && abs(slanted.transform.skew.x - atan(0.4) * 180 / .pi) < 1e-9)

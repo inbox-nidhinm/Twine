@@ -315,6 +315,8 @@ public struct ResolvedText: Sendable, Equatable {
     public var tabularDigits: Bool
     /// OpenType features set by hand.
     public var features: [String: Int] = [:]
+    /// Italics, decorations, paragraphs, runs and the rest (`TextExtras`).
+    public var more: TextMore = .plain
     /// Whether the letters are filled with `color`; false leaves only the
     /// stroke.
     public var showsFill: Bool = true
@@ -326,7 +328,7 @@ public struct ResolvedText: Sendable, Equatable {
     public var style: TextStyle {
         TextStyle(fontFamily: fontFamily, fontWeight: fontWeight, fontSize: fontSize, alignment: alignment,
                   letterSpacing: letterSpacing, lineHeight: lineHeight, tabularDigits: tabularDigits,
-                  features: features)
+                  features: features, more: more)
     }
 }
 
