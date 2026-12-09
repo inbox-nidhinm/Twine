@@ -26,7 +26,8 @@ Twine also pastes Figma's own copy, with no plugin: select, press ⌘C in Figma,
 - Text in one style comes in as Twine text. If its font is not on the Mac, a stand-in shows until it is installed, and Twine says which fonts are missing.
 - Skewed layers, frames and text come in as themselves, slanted as in Figma.
 - Linear, radial and angular gradients come in as Twine gradients, with their handles where Figma had them.
-- What Twine cannot hold comes in as a sharp picture Figma drew: text with mixed styles, italics, underlines or lists; diamond gradients; picture filters; luminance masks; skewed layers; FigJam items. Vectors painted region by region come in through Figma's own SVG.
+- A text's stroke and OpenType features, picture adjustments (exposure, contrast and the rest), luminance masks and progressive blurs come in as Twine's own.
+- What Twine cannot hold comes in as a sharp picture Figma drew: text with mixed styles, italics, underlines or lists; diamond gradients; FigJam items. Vectors painted region by region come in through Figma's own SVG.
 - Figma's newer effects (noise, texture, glass) and frames' uneven borders are left out, and Twine says so.
 
 ## Files

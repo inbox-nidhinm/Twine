@@ -154,6 +154,8 @@ public struct ImagePaint: AnimatableValue, Hashable {
     public var tileScale: Double
     /// 0 to 1.
     public var opacity: Double
+    /// Colour adjustments; nil, and left out of files, when there are none.
+    public var adjust: ImageAdjust?
 
     public init(mediaID: UUID, mode: ImageScaleMode = .fill, crop: ImageCrop = .whole,
                 quarterTurns: Int = 0, tileScale: Double = 1, opacity: Double = 1) {

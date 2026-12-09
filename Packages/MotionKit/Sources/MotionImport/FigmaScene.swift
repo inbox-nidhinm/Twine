@@ -161,9 +161,7 @@ struct FigmaScene {
             n.isMask = true
             switch f["maskType"]?.string {
             case "OUTLINE": n.maskType = "VECTOR"
-            case "LUMINANCE":
-                n.maskType = "ALPHA"
-                warn("\(n.name) is a luminance mask, which came in as an alpha mask.")
+            case "LUMINANCE": n.maskType = "LUMINANCE"
             default: n.maskType = f["maskIsOutline"]?.bool == true ? "VECTOR" : "ALPHA"
             }
         }
@@ -228,11 +226,13 @@ struct FigmaScene {
                 n.paths = paths
                 look(f, into: &n)
             } else {
-                n.kind = "group"
+                // The copy lacks the merged outline: Twine merges the parts.
+                n.kind = "boolean"
+                n.op = f["booleanOperation"]?.string ?? "UNION"
                 n.children = childList(of: f, overrides: inner, depth: depth).compactMap {
                     node($0.0, parent: absolute, overrides: $0.1, depth: depth)
                 }
-                warn("\(n.name) is a boolean shape, which came in as its separate parts.")
+                look(f, into: &n)
             }
         case "TEXT":
             return text(f, base: n)
@@ -323,8 +323,15 @@ struct FigmaScene {
                 paint.imageTransform = Self.matrix(p["transform"])?.flatArray
                 paint.scalingFactor = p["scale"]?.double
                 paint.rotation = p["rotation"]?.double
-                if visible, p["paintFilter"] != nil || p["filterColorAdjust"] != nil {
-                    warn("\(owner)'s picture adjustments were left out.")
+                // Figma's saturation travels as `vibrance`.
+                if let filter = p["paintFilter"] ?? p["filterColorAdjust"] {
+                    var set: [String: Double] = [:]
+                    for (name, field) in [("exposure", "exposure"), ("contrast", "contrast"), ("saturation", "vibrance"),
+                                          ("temperature", "temperature"), ("tint", "tint"), ("highlights", "highlights"),
+                                          ("shadows", "shadows")] {
+                        if let v = filter[field]?.double, v != 0 { set[name] = v }
+                    }
+                    paint.filters = set.isEmpty ? nil : set
                 }
             }
             out.append(paint)
@@ -350,10 +357,12 @@ struct FigmaScene {
                 if visible { warn("\(owner) has an effect Twine lacks, which was left out.") }
                 continue
             }
-            if visible, e["blurOpType"]?.string == "PROGRESSIVE" {
-                warn("\(owner) has a progressive blur, which came in as an even one.")
-            }
             var effect = FigmaPayload.Effect(type: type, visible: visible)
+            if e["blurOpType"]?.string == "PROGRESSIVE", let a = e["startOffset"], let b = e["endOffset"] {
+                effect.startRadius = e["startRadius"]?.double ?? 0
+                effect.rampStart = [a["x"]?.double ?? 0.5, a["y"]?.double ?? 0]
+                effect.rampEnd = [b["x"]?.double ?? 0.5, b["y"]?.double ?? 1]
+            }
             effect.color = e["color"].map(Self.color)
             if let o = e["offset"] { effect.offset = FigmaPayload.Offset(x: o["x"]?.double ?? 0, y: o["y"]?.double ?? 0) }
             effect.radius = e["radius"]?.double
@@ -387,6 +396,17 @@ struct FigmaScene {
                                        letterSpacing: Self.letterSpacing(f["letterSpacing"], size: size),
                                        lineHeight: Self.lineHeight(f["lineHeight"], size: size),
                                        align: f["textAlignHorizontal"]?.string, autoResize: f["textAutoResize"]?.string)
+            var features: [String: Int] = [:]
+            for tag in f["toggledOnOTFeatures"]?.list ?? [] { if let t = tag.string { features[t.lowercased()] = 1 } }
+            for tag in f["toggledOffOTFeatures"]?.list ?? [] { if let t = tag.string { features[t.lowercased()] = 0 } }
+            n.text?.features = features.isEmpty ? nil : features
+            let strokes = paints(f["strokePaints"]?.list ?? [], owner: n.name)
+            if !strokes.isEmpty {
+                n.strokes = strokes
+                n.strokeWeight = f["strokeWeight"]?.double ?? 1
+                n.strokeAlign = f["strokeAlign"]?.string ?? "OUTSIDE"
+                n.join = f["strokeJoin"]?.string
+            }
             return n
         }
         let derived = f["derivedTextData"] ?? data
@@ -437,7 +457,8 @@ struct FigmaScene {
     }
 
     /// Text Twine can set: one style throughout, upright, undecorated, one
-    /// solid colour, no stroke, laid out from the top, as the plugin checks.
+    /// solid colour, at most one solid stroke, laid out from the top, as the
+    /// plugin checks.
     private func textFits(_ f: Fields) -> Bool {
         let data = f["textData"]
         if data?["characterStyleIDs"]?.list.contains(where: { ($0.int ?? 0) != 0 }) == true { return false }
@@ -450,7 +471,9 @@ struct FigmaScene {
         if (f["textAutoResize"]?.string ?? "NONE") == "NONE", (f["textAlignVertical"]?.string ?? "TOP") != "TOP" { return false }
         let fills = (f["fillPaints"]?.list ?? []).filter { $0["visible"]?.bool != false }
         if fills.count > 1 || (fills.count == 1 && fills[0]["type"]?.string != "SOLID") { return false }
-        if (f["strokePaints"]?.list ?? []).contains(where: { $0["visible"]?.bool != false }) { return false }
+        // One solid stroke is Twine's; more, or a gradient, is not.
+        let strokes = (f["strokePaints"]?.list ?? []).filter { $0["visible"]?.bool != false }
+        if strokes.count > 1 || (strokes.count == 1 && strokes[0]["type"]?.string != "SOLID") { return false }
         return true
     }
 

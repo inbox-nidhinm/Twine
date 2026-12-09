@@ -458,6 +458,23 @@ private func transparentComposition(_ size: Int = 64) -> Composition {
         #expect(abs(pixel(image, 32, 32).a - 128) <= 3)
     }
 
+    /// A luminance mask shows by brightness: white shows the layer whole,
+    /// black hides it, half grey shows half.
+    @Test func aLuminanceMaskShowsByBrightness() throws {
+        func alpha(_ grey: Double, luminance: Bool) throws -> Int {
+            var mask = shape(fill: RGBA(grey, grey, grey), at: Vec2(0, 0), size: Size2(64, 64))
+            mask.isMask = true
+            mask.masksByLuminance = luminance
+            let image = try render(Project(composition: transparentComposition(),
+                                           layers: [mask, shape(at: Vec2(0, 0), size: Size2(64, 64))]))
+            return pixel(image, 32, 32).a
+        }
+        #expect(try alpha(1, luminance: true) > 250)
+        #expect(try alpha(0, luminance: true) < 5)
+        #expect(abs(try alpha(0.5, luminance: true) - 128) < 6, "half grey shows half, as in Figma and SVG")
+        #expect(try alpha(0, luminance: false) > 250, "an alpha mask ignores colour")
+    }
+
     @Test func aSwitchedOffMaskShowsTheLayerWhole() throws {
         let image = try render(masked { $0.isVisible = false })
         #expect(pixel(image, 4, 4).a > 250)
@@ -668,6 +685,51 @@ private enum BlendMaths {
             Fill(paint: .color(over), blendMode: .multiply),
         ]))
         #expect(close(pixel(try render(Project(composition: composition, layers: [square])), 32, 32), .multiply, under, over))
+    }
+}
+
+@Suite(.serialized) struct ProgressiveBlurTests {
+    /// A black half beside a white half, blurred from nothing at the top
+    /// to a lot at the bottom: the edge stays sharp at the top and is
+    /// smeared at the bottom. An even blur smears both alike.
+    @Test func aProgressiveBlurGrowsAlongItsRamp() throws {
+        func edge(_ ramp: BlurRamp?) throws -> (top: Int, bottom: Int) {
+            let left = shape(fill: RGBA(0, 0, 0), at: Vec2(0, 0), size: Size2(32, 64))
+            let right = shape(fill: RGBA(1, 1, 1), at: Vec2(32, 0), size: Size2(32, 64))
+            var group = Layer(name: "G", content: .group(GroupContent(children: [left, right])), size: Size2(64, 64), position: .zero)
+            group.transform.anchor = .zero
+            group.effects = [Effect(kind: .layerBlur(LayerBlur(radius: 24, ramp: ramp)))]
+            let image = try render(Project(composition: Composition(width: 64, height: 64, background: Background(color: RGBA(0.5, 0.5, 0.5))),
+                                           layers: [group]))
+            return (pixel(image, 28, 6).r, pixel(image, 28, 58).r)
+        }
+        let even = try edge(nil)
+        #expect(even.top > 20 && even.bottom > 20, "an even blur brings white over the black everywhere")
+        let grown = try edge(BlurRamp(startRadius: 0, start: Vec2(0.5, 0), end: Vec2(0.5, 1)))
+        #expect(grown.top < 12, "sharp at the top: \(grown.top)")
+        #expect(grown.bottom > 20, "smeared at the bottom: \(grown.bottom)")
+        let turned = try edge(BlurRamp(startRadius: 0, start: Vec2(0.5, 1), end: Vec2(0.5, 0)))
+        #expect(turned.bottom < 12 && turned.top > 20, "and the other way up: \(turned)")
+    }
+
+    /// The same behind a layer: a see-through square with a progressive
+    /// background blur over the black and white halves.
+    @Test func aProgressiveBackgroundBlurGrowsToo() throws {
+        func edge(_ ramp: BlurRamp?) throws -> (top: Int, bottom: Int) {
+            let left = shape(fill: RGBA(0, 0, 0), at: Vec2(0, 0), size: Size2(32, 64))
+            let right = shape(fill: RGBA(1, 1, 1), at: Vec2(32, 0), size: Size2(32, 64))
+            var pane = shape(fill: RGBA(1, 1, 1, 0.01), at: Vec2(0, 0), size: Size2(64, 64))
+            pane.effects = [Effect(kind: .backgroundBlur(BackgroundBlur(radius: 24, ramp: ramp)))]
+            let image = try render(Project(composition: Composition(width: 64, height: 64, background: Background(color: RGBA(0.5, 0.5, 0.5))),
+                                           layers: [left, right, pane]))
+            return (pixel(image, 28, 4).r, pixel(image, 28, 60).r)
+        }
+        let even = try edge(nil)
+        #expect(even.top > 20 && even.bottom > 20)
+        let grown = try edge(BlurRamp(startRadius: 0, start: Vec2(0.5, 0), end: Vec2(0.5, 1)))
+        #expect(grown.top < 12 && grown.bottom > 20, "sharp at the top, smeared at the bottom: \(grown), even \(even)")
+        let turned = try edge(BlurRamp(startRadius: 0, start: Vec2(0.5, 1), end: Vec2(0.5, 0)))
+        #expect(turned.bottom < 12 && turned.top > 20, "and the other way up: \(turned)")
     }
 }
 

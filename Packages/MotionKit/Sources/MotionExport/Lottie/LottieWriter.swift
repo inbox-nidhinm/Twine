@@ -26,6 +26,7 @@ public enum LottieOmission: String, CaseIterable, Sendable {
     case pictureStrokes = "Picture strokes"
     case linearBurn = "Linear Burn"
     case fillBlends = "Fills' blend modes"
+    case pictureAdjust = "Picture adjustments"
     case emoji = "Emoji"
 }
 
@@ -194,7 +195,7 @@ final class LottieWriter {
             case precomp(id: String)
         }
 
-        enum Matte { case none, source, alpha, alphaInverted }
+        enum Matte { case none, source, alpha, alphaInverted, luma }
 
         var name: String
         var kind: Kind
@@ -322,7 +323,7 @@ final class LottieWriter {
                             place: { f in maskPlace(f).map { ($0.layer, .identity) } }, clips: false, revealed: false)
         }
         matte.matte = .source
-        plan.matte = .alpha
+        plan.matte = maskLayer?.masksByLuminance == true ? .luma : .alpha
         return [plan, matte]
     }
 
@@ -878,6 +879,7 @@ final class LottieWriter {
         case .source: pairs.append(("td", .number(1)))
         case .alpha: pairs.append(("tt", .number(1)))
         case .alphaInverted: pairs.append(("tt", .number(2)))
+        case .luma: pairs.append(("tt", .number(3)))
         }
         if plan.masks > 0 {
             pairs.append(("hasMask", .bool(true)))

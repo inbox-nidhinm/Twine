@@ -74,6 +74,7 @@ enum ProjectOutline {
         if !layer.isVisible { o["hidden"] = true }
         if layer.isLocked { o["locked"] = true }
         if layer.isMask { o["mask"] = true }
+        if layer.isMask, layer.masksByLuminance { o["masks_by_luminance"] = true }
         if layer.blendMode != .normal { o["blend_mode"] = .string(layer.blendMode.rawValue) }
         if let look = layer.look {
             if let top = look.fills.last(where: \.isEnabled) { o["fill"] = .string(paintName(top.paint)) }

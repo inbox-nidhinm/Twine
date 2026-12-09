@@ -50,6 +50,10 @@ public struct FigmaPayload: Codable, Sendable {
         public var isMask: Bool?
         public var maskType: String?
         public var children: [Node]?
+        /// A boolean shape whose merged outline the copy lacked: Figma's
+        /// operation (`UNION`, `SUBTRACT`, `INTERSECT`, `XOR`) on its
+        /// children, which Twine works out.
+        public var op: String?
         /// Ellipses: Figma's arc, in radians clockwise from three o'clock.
         public var arc: Arc?
         /// Polygons' sides and stars' points; stars' inner radius as a
@@ -85,6 +89,10 @@ public struct FigmaPayload: Codable, Sendable {
         public var imageTransform: [Double]?
         public var scalingFactor: Double?
         public var rotation: Double?
+        /// Pictures: Figma's colour adjustments, each -1 to 1, by its name
+        /// (`exposure`, `contrast`, `saturation`, `temperature`, `tint`,
+        /// `highlights`, `shadows`).
+        public var filters: [String: Double]?
     }
 
     public struct Color: Codable, Sendable {
@@ -113,6 +121,11 @@ public struct FigmaPayload: Codable, Sendable {
         public var depth: Double?
         public var dispersion: Double?
         public var splay: Double?
+        /// A progressive blur: the radius at `rampStart`, the blur's own at
+        /// `rampEnd`, both `x y` in fractions of the layer's box.
+        public var startRadius: Double?
+        public var rampStart: [Double]?
+        public var rampEnd: [Double]?
     }
 
     public struct Offset: Codable, Sendable {
@@ -140,6 +153,8 @@ public struct FigmaPayload: Codable, Sendable {
         public var lineHeight: Double?
         public var align: String?
         public var autoResize: String?
+        /// OpenType features set by hand, by four-letter tag: 1 on, 0 off.
+        public var features: [String: Int]?
     }
 }
 
@@ -196,7 +211,8 @@ public enum FigmaImport {
         let boxes = layers.compactMap(Arrangement.box(of:))
         guard let first = boxes.first else { throw ReadError.empty }
         return Result(layers: layers, bounds: boxes.dropFirst().reduce(first) { $0.union($1) },
-                      media: builder.media, missingFonts: builder.missingFonts.sorted(), warnings: payload.warnings ?? [])
+                      media: builder.media, missingFonts: builder.missingFonts.sorted(),
+                      warnings: (payload.warnings ?? []) + builder.warnings)
     }
 }
 
@@ -214,6 +230,8 @@ private struct FigmaBuilder {
     private let budget: SVGImport.Budget
     /// Set when an SVG was past the budget or its own limits.
     private(set) var tooComplex = false
+    /// What could not be built as it was, in words.
+    private(set) var warnings: [String] = []
 
     init(images: [String: String], pictures: [String: Data], budget: SVGImport.Budget) {
         self.images = images
@@ -235,6 +253,7 @@ private struct FigmaBuilder {
                     layer.look = look
                 }
                 layer.isMask = true
+                layer.masksByLuminance = node.maskType == "LUMINANCE"
             }
             out.append(layer)
         }
@@ -291,6 +310,22 @@ private struct FigmaBuilder {
         case "text":
             guard let made = text(node, size: size) else { return nil }
             layer = made
+        case "boolean":
+            // Merged here into one outline; as its parts when one of them
+            // has no outline to merge (text).
+            var merged = node
+            merged.children = nil
+            if let d = mergedOutline(node, absolute: absolute) {
+                merged.kind = "vector"
+                merged.paths = [FigmaPayload.PathData(rule: "NONZERO", d: d)]
+            } else {
+                warnings.append("\(node.name) is a boolean shape, which came in as its separate parts.")
+                merged = node
+                merged.kind = "group"
+                merged.fills = nil
+                merged.strokes = nil
+            }
+            return self.layer(merged, parent: parent)
         case "picture":
             return picture(node, into: intoParent)
         case "svg":
@@ -381,6 +416,97 @@ private struct FigmaBuilder {
             }
         }
         return path
+    }
+
+    // MARK: Boolean shapes
+
+    /// A boolean shape's children merged by its operation into one outline,
+    /// as path data in the shape's own space. Nil when a child has none.
+    private mutating func mergedOutline(_ node: FigmaPayload.Node, absolute: Affine) -> String? {
+        var outlines: [CGPath] = []
+        for child in node.children ?? [] where child.visible != false {
+            guard let layer = self.layer(child, parent: absolute), let outline = Self.outline(of: layer) else { return nil }
+            outlines.append(outline)
+        }
+        guard var result = outlines.first else { return nil }
+        for next in outlines.dropFirst() {
+            switch node.op {
+            case "SUBTRACT": result = result.subtracting(next)
+            case "INTERSECT": result = result.intersection(next)
+            case "XOR", "EXCLUDE": result = result.symmetricDifference(next)
+            default: result = result.union(next)
+            }
+        }
+        let d = Self.pathData(result)
+        return d.isEmpty ? nil : d
+    }
+
+    /// What a layer covers, in its parent's space: a shape's outline, or a
+    /// group's children's together. Nil for anything else.
+    private static func outline(of layer: Layer) -> CGPath? {
+        let place = Affine.layer(layer.transform)
+        var matrix = CGAffineTransform(a: place.a, b: place.b, c: place.c, d: place.d, tx: place.tx, ty: place.ty)
+        switch layer.content {
+        case .shape(let shape):
+            let path: BezierPath
+            if case .path(let p) = shape.geometry { path = p.roundingCorners() } else { path = shape.geometry.bezierPath(size: layer.size) }
+            let whole = cgPath(path)
+            // One winding for every part, so the operations agree.
+            let even = shape.fillRule == .evenOdd
+            return whole.normalized(using: even ? .evenOdd : .winding).copy(using: &matrix)
+        case .group(let group):
+            var all: CGPath?
+            for child in group.children {
+                guard let part = outline(of: child) else { return nil }
+                all = all.map { $0.union(part) } ?? part
+            }
+            return all?.copy(using: &matrix)
+        default:
+            return nil
+        }
+    }
+
+    private static func cgPath(_ path: BezierPath) -> CGPath {
+        let out = CGMutablePath()
+        func segment(_ a: PathPoint, _ b: PathPoint) {
+            if a.outHandle == .zero && b.inHandle == .zero {
+                out.addLine(to: CGPoint(x: b.position.x, y: b.position.y))
+            } else {
+                out.addCurve(to: CGPoint(x: b.position.x, y: b.position.y),
+                             control1: CGPoint(x: a.position.x + a.outHandle.x, y: a.position.y + a.outHandle.y),
+                             control2: CGPoint(x: b.position.x + b.inHandle.x, y: b.position.y + b.inHandle.y))
+            }
+        }
+        for subpath in path.subpaths {
+            guard let first = subpath.points.first else { continue }
+            out.move(to: CGPoint(x: first.position.x, y: first.position.y))
+            var previous = first
+            for point in subpath.points.dropFirst() {
+                segment(previous, point)
+                previous = point
+            }
+            // An open part is closed, as a fill closes it.
+            segment(previous, first)
+            out.closeSubpath()
+        }
+        return out
+    }
+
+    private static func pathData(_ path: CGPath) -> String {
+        var d = ""
+        func n(_ v: CGFloat) -> String { String(format: "%.4f", Double(v)) }
+        path.applyWithBlock { element in
+            let p = element.pointee.points
+            switch element.pointee.type {
+            case .moveToPoint: d += "M\(n(p[0].x)) \(n(p[0].y))"
+            case .addLineToPoint: d += "L\(n(p[0].x)) \(n(p[0].y))"
+            case .addQuadCurveToPoint: d += "Q\(n(p[0].x)) \(n(p[0].y)) \(n(p[1].x)) \(n(p[1].y))"
+            case .addCurveToPoint: d += "C\(n(p[0].x)) \(n(p[0].y)) \(n(p[1].x)) \(n(p[1].y)) \(n(p[2].x)) \(n(p[2].y))"
+            case .closeSubpath: d += "Z"
+            @unknown default: break
+            }
+        }
+        return d
     }
 
     private func radii(_ node: FigmaPayload.Node) -> CornerRadii {
@@ -490,6 +616,11 @@ private struct FigmaBuilder {
             // cannot overflow a whole number.
             let quarters = ((paint.rotation ?? 0) / 90).rounded().truncatingRemainder(dividingBy: 4)
             if p.mode != .crop, quarters.isFinite { p.quarterTurns = Int(quarters) }
+            if let filters = paint.filters {
+                var adjust = ImageAdjust()
+                for s in ImageAdjust.settings { adjust[keyPath: s.key] = filters[s.name.lowercased()] ?? 0 }
+                p.adjust = adjust.held.isNone ? nil : adjust.held
+            }
             return .image(p)
         default:
             return nil
@@ -527,8 +658,8 @@ private struct FigmaBuilder {
         switch e.type {
         case "DROP_SHADOW": kind = .dropShadow(shadow)
         case "INNER_SHADOW": kind = .innerShadow(shadow)
-        case "LAYER_BLUR": kind = .layerBlur(LayerBlur(radius: e.radius ?? 0))
-        case "BACKGROUND_BLUR": kind = .backgroundBlur(BackgroundBlur(radius: e.radius ?? 0))
+        case "LAYER_BLUR": kind = .layerBlur(LayerBlur(radius: e.radius ?? 0, ramp: ramp(e)))
+        case "BACKGROUND_BLUR": kind = .backgroundBlur(BackgroundBlur(radius: e.radius ?? 0, ramp: ramp(e)))
         case "GLASS":
             // Figma's numbers are its panel's (its dial's angle included),
             // fractions where the panel shows a percentage.
@@ -540,6 +671,11 @@ private struct FigmaBuilder {
         default: return nil
         }
         return Effect(isEnabled: e.visible ?? true, kind: kind)
+    }
+
+    private static func ramp(_ e: FigmaPayload.Effect) -> BlurRamp? {
+        guard let a = e.rampStart, let b = e.rampEnd, a.count == 2, b.count == 2 else { return nil }
+        return BlurRamp(startRadius: max(e.startRadius ?? 0, 0), start: Vec2(a[0], a[1]), end: Vec2(b[0], b[1]))
     }
 
     private static func blend(_ name: String?) -> BlendMode {
@@ -579,9 +715,19 @@ private struct FigmaBuilder {
             color = .black
         }
         let alignment: TextAlignment = t.align == "CENTER" ? .center : t.align == "RIGHT" ? .right : t.align == "JUSTIFIED" ? .justified : .left
-        let content = TextContent(text: t.characters, fontFamily: t.family, fontWeight: Self.weight(t.style), fontSize: t.size,
+        var content = TextContent(text: t.characters, fontFamily: t.family, fontWeight: Self.weight(t.style), fontSize: t.size,
                                   color: color, alignment: alignment, letterSpacing: t.letterSpacing ?? 0,
                                   lineHeight: t.lineHeight, sizing: t.autoResize == "WIDTH_AND_HEIGHT" ? .autoWidth : .fixedWidth)
+        // A text's stroke is one solid colour in Twine, with no dashes.
+        if var stroke = strokes(node, closed: true).first(where: { $0.isEnabled && $0.paint.gradient == nil }) {
+            stroke.dashPattern = []
+            content.stroke = stroke
+        }
+        if let features = t.features, !features.isEmpty {
+            var kept: [String: Int] = [:]
+            for (tag, value) in features where TextFeatures.isTag(tag) && value != TextFeatures.standard(tag) { kept[tag] = value }
+            content.features = kept.isEmpty ? nil : kept
+        }
         return Layer(name: node.name, content: .text(content), size: size, position: .zero)
     }
 

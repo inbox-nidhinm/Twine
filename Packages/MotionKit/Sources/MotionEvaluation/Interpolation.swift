@@ -241,7 +241,9 @@ extension Glass: Interpolatable {
 
 extension BackgroundBlur: Interpolatable {
     public static func interpolate(_ a: BackgroundBlur, _ b: BackgroundBlur, _ t: Double) -> BackgroundBlur {
-        BackgroundBlur(radius: max(0, lerp(a.radius, b.radius, t)), blend: min(max(lerp(a.blend, b.blend, t), 0), 1))
+        // A ramp is not blended: it is the one being moved towards.
+        BackgroundBlur(radius: max(0, lerp(a.radius, b.radius, t)), blend: min(max(lerp(a.blend, b.blend, t), 0), 1),
+                       ramp: b.ramp ?? a.ramp)
     }
 }
 

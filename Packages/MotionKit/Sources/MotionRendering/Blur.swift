@@ -42,6 +42,15 @@ enum Blur {
         return CIFilter(name: "CIGaussianBlur", parameters: [kCIInputRadiusKey: sigma]) as Any
     }
 
+    /// The steps a progressive background blur is drawn in: each a blur of
+    /// its own over the last, fading in along the ramp.
+    static let bands = 6
+
+    /// The radius of each band from the ramp's start to its end.
+    static func bandRadii(start: Double, end: Double) -> [Double] {
+        (0..<bands).map { max(start + (end - start) * Double($0) / Double(bands - 1), 0) }
+    }
+
     /// A layer that shows whatever is drawn behind it, run through its own
     /// `filters`. Nil if the system does not have one.
     static func makeBackdrop() -> CALayer? {

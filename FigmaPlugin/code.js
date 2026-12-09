@@ -233,7 +233,7 @@ async function describe(node, context) {
         paths: node.fillGeometry.map(function (p) { return { rule: p.windingRule, d: p.data }; }),
       }, look(node, context));
     case "TEXT":
-      return Object.assign(base, { kind: "text", text: text(node), fills: paints(node.fills, context) }, effectsOf(node));
+      return Object.assign(base, { kind: "text", text: text(node) }, look(node, context));
     default:
       return await picture(node, base, context);
   }
@@ -281,8 +281,6 @@ function flattenAs(node) {
     "POLYGON", "STAR", "LINE", "VECTOR", "BOOLEAN_OPERATION", "TEXT"];
   if (known.indexOf(node.type) < 0) return "picture";
   const isContainer = ["FRAME", "COMPONENT", "COMPONENT_SET", "INSTANCE", "SECTION", "GROUP"].indexOf(node.type) >= 0;
-  // A luminance mask inside: the whole of it, as drawn.
-  if (isContainer && node.children.some(function (c) { return c.isMask && c.maskType === "LUMINANCE"; })) return "picture";
   if (node.type === "TEXT") return textFits(node) ? null : "picture";
   if (!isContainer && paintsNeedPicture(node)) return "picture";
   if (node.type === "VECTOR") {
@@ -315,8 +313,6 @@ function paintsNeedPicture(node) {
       if (DRAWN_PAINTS.indexOf(p.type) < 0) return true;
       if (!blends && p.blendMode && p.blendMode !== "NORMAL" && p.blendMode !== "PASS_THROUGH") return true;
       if (p.type === "IMAGE") {
-        const f = p.filters || {};
-        if (["exposure", "contrast", "saturation", "temperature", "tint", "highlights", "shadows"].some(function (k) { return f[k]; })) return true;
         if ((p.rotation || 0) % 90 !== 0) return true;
         if (p.scaleMode === "CROP" && p.imageTransform && (Math.abs(p.imageTransform[0][1]) > 1e-6 || Math.abs(p.imageTransform[1][0]) > 1e-6)) return true;
       }
@@ -333,7 +329,7 @@ function hasUnevenBorder(node) {
 }
 
 /// Text Twine can set: one style throughout, upright, undecorated, one
-/// solid colour, no stroke, laid out from the top.
+/// solid colour, at most one solid stroke, laid out from the top.
 function textFits(node) {
   if (node.fontName === figma.mixed || node.fontSize === figma.mixed || node.fills === figma.mixed) return false;
   if (node.letterSpacing === figma.mixed || node.lineHeight === figma.mixed) return false;
@@ -344,7 +340,10 @@ function textFits(node) {
   if (node.textAutoResize === "NONE" && node.textAlignVertical !== "TOP") return false;
   const fills = node.fills.filter(function (p) { return p.visible !== false; });
   if (fills.length > 1 || (fills.length === 1 && fills[0].type !== "SOLID")) return false;
-  if (node.strokes.some(function (p) { return p.visible !== false; })) return false;
+  // One solid stroke is Twine's; more, or a gradient, is not.
+  const strokes = node.strokes.filter(function (p) { return p.visible !== false; });
+  if (strokes.length > 1 || (strokes.length === 1 && strokes[0].type !== "SOLID")) return false;
+  if (strokes.length && node.strokeWeight === figma.mixed) return false;
   if (node.getStyledTextSegments) {
     const segments = node.getStyledTextSegments(["fontName", "fontSize", "fills", "letterSpacing", "lineHeight",
       "textDecoration", "textCase", "listOptions"]);
@@ -464,6 +463,14 @@ function paints(list, context) {
       if (p.imageTransform) out.imageTransform = flat(p.imageTransform);
       if (p.scalingFactor !== undefined) out.scalingFactor = p.scalingFactor;
       if (p.rotation !== undefined) out.rotation = p.rotation;
+      // Colour adjustments, each -1 to 1, only those set.
+      const f = p.filters || {};
+      const set = {};
+      let any = false;
+      ["exposure", "contrast", "saturation", "temperature", "tint", "highlights", "shadows"].forEach(function (k) {
+        if (typeof f[k] === "number" && f[k] !== 0) { set[k] = f[k]; any = true; }
+      });
+      if (any) out.filters = set;
     }
     return out;
   });
@@ -481,12 +488,31 @@ function effectsOf(node) {
         if (typeof e[key] === "number") out[key] = e[key];
       });
     }
+    // A progressive blur: Figma's start radius and its two points.
+    if (e.blurType === "PROGRESSIVE" && e.startOffset && e.endOffset) {
+      out.startRadius = e.startRadius || 0;
+      out.rampStart = [e.startOffset.x, e.startOffset.y];
+      out.rampEnd = [e.endOffset.x, e.endOffset.y];
+    }
     if (e.color) out.color = { r: e.color.r, g: e.color.g, b: e.color.b, a: e.color.a };
     if (e.offset) out.offset = { x: e.offset.x, y: e.offset.y };
     if (e.spread !== undefined) out.spread = e.spread;
     return out;
   });
   return effects.length ? { effects: effects } : {};
+}
+
+/// The OpenType features set by hand, as Twine keeps them: 1 on, 0 off.
+function features(node) {
+  const set = node.openTypeFeatures;
+  if (!set || set === figma.mixed) return undefined;
+  const out = {};
+  let any = false;
+  for (const tag in set) {
+    out[tag.toLowerCase()] = set[tag] ? 1 : 0;
+    any = true;
+  }
+  return any ? out : undefined;
 }
 
 function text(node) {
@@ -502,5 +528,6 @@ function text(node) {
     lineHeight: height.unit === "AUTO" ? undefined : height.unit === "PERCENT" ? height.value / 100 * size : height.value,
     align: node.textAlignHorizontal,
     autoResize: node.textAutoResize,
+    features: features(node),
   };
 }

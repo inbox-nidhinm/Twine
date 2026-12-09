@@ -46,7 +46,9 @@ struct LottieOmissions {
         switch paint {
         case .angular: found.insert(.angularGradients)
         case .radial(_, _, _, let aspect): if abs(aspect - 1) > 1e-6 { found.insert(.ovalGradients) }
-        case .image(let image): if image.tiles { found.insert(.tiledPictures) }
+        case .image(let image):
+            if image.tiles { found.insert(.tiledPictures) }
+            if image.adjust != nil { found.insert(.pictureAdjust) }
         case .solid, .linear: break
         }
     }

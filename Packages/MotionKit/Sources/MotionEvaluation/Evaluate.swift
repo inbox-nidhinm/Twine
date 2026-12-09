@@ -375,6 +375,7 @@ private func scene(of project: Project, at time: Double, tracks: ActionTracks, b
         // are, in the order the walk met them, which is drawing order.
         var masks: [ResolvedLayer] = []
         var projections: [UUID: Projective] = [:]
+        var luminous = Set<UUID>()
         for place in maskPlaces {
             // A damaged file may repeat an id; the first place counts.
             guard projections[place.layer.id] == nil else { continue }
@@ -390,6 +391,7 @@ private func scene(of project: Project, at time: Double, tracks: ActionTracks, b
             // A mask draws alone; its own mask is not followed.
             source.mask = nil
             projections[source.id] = source.projection
+            if place.layer.masksByLuminance { luminous.insert(source.id) }
             masks.append(source)
         }
         // A mask and the layers it masks are children of one parent, so
@@ -398,6 +400,7 @@ private func scene(of project: Project, at time: Double, tracks: ActionTracks, b
         for (i, mask) in masked {
             if let from = projections[mask], let into = out[i].projection.inverted {
                 out[i].mask = ResolvedMask(layerID: mask, transform: from.then(into))
+                if luminous.contains(mask) { out[i].mask?.luminance = true }
             } else {
                 out[i].mask = nil
             }
@@ -541,6 +544,16 @@ private func resolve(_ layer: Layer, state: LayerState, parent: UUID?, pictures:
         return nil
     }
     blur += blurs.dropFirst().reduce(0) { $0 + max($1, 0) }
+    // The first blur's ramp, which the design sets and no action moves.
+    var blurRamp = BlurRampState.even
+    if blur > 0 {
+        for effect in layer.effects where effect.isEnabled {
+            if case .layerBlur(let b) = effect.kind {
+                if let ramp = b.ramp { blurRamp = .ramp(ramp) }
+                break
+            }
+        }
+    }
     var backgroundBlur: BackgroundBlur?
     if layer.look != nil, state.backgroundBlur.radius > 0, state.backgroundBlur.blend > 0 {
         backgroundBlur = state.backgroundBlur
@@ -562,6 +575,7 @@ private func resolve(_ layer: Layer, state: LayerState, parent: UUID?, pictures:
                          // Filled in once every layer is resolved, since a
                          // mask can sit anywhere in the tree.
                          mask: nil, warp: state.warp)
+    resolved.blurRamp = blurRamp
     resolved.reveal = state.reveal
     // The first glass counts, as the first background blur does.
     if layer.look != nil, case .glass(let g) = state.glass {
@@ -733,7 +747,8 @@ private func resolve(_ paint: Paint, size: Size2, pictures: [UUID: Size2]) -> Re
     case .image(let p):
         return .image(ResolvedImage(mediaID: p.mediaID,
                                     frame: ImagePlacement.frame(of: p, box: size, picture: pictures[p.mediaID]),
-                                    turns: p.turns, tiles: p.mode == .tile, opacity: min(max(p.opacity, 0), 1)))
+                                    turns: p.turns, tiles: p.mode == .tile, opacity: min(max(p.opacity, 0), 1),
+                                    adjust: p.adjust.flatMap { $0.isNone ? nil : $0 }))
     }
 }
 

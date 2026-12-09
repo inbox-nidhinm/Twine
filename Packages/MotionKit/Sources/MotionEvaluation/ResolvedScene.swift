@@ -140,6 +140,8 @@ public struct ResolvedLayer: Sendable, Equatable, Identifiable {
     /// Pixels, as Figma measures blur (twice the Gaussian's standard
     /// deviation); 0 is none.
     public var blur: Double
+    /// The layer blur's ramp when it is progressive; `.even` otherwise.
+    public var blurRamp = BlurRampState.even
     /// Shapes only: blurs what is behind the layer, inside its outline.
     public var backgroundBlur: BackgroundBlur?
     /// Groups only. A frame clips to its own outline, rounded corners and
@@ -261,6 +263,8 @@ public struct ResolvedImage: Sendable, Equatable {
     public var turns: Int
     public var tiles: Bool
     public var opacity: Double
+    /// Colour adjustments, nil for none.
+    public var adjust: ImageAdjust? = nil
 }
 
 public struct ResolvedStroke: Sendable, Equatable {
@@ -515,6 +519,8 @@ public struct ResolvedMask: Sendable, Equatable {
     /// From the mask's own space into the masked layer's, through whatever
     /// groups either sits in, tilts and all.
     public var transform: Projective
+    /// The mask shows by its brightness too, not only by what it covers.
+    public var luminance = false
 
     public init(layerID: UUID, transform: Projective) {
         self.layerID = layerID
@@ -557,6 +563,18 @@ extension ResolvedScene {
         }
         add(nil)
         return out
+    }
+}
+
+/// A progressive layer blur's ramp, kept out of line as `HatchingState`
+/// is: nearly no layer has one.
+public enum BlurRampState: Sendable, Equatable {
+    case even
+    indirect case ramp(BlurRamp)
+
+    public var ramp: BlurRamp? {
+        if case .ramp(let r) = self { return r }
+        return nil
     }
 }
 

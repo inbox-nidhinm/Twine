@@ -123,6 +123,64 @@ public final class CoreAnimationRenderer: SceneRenderer {
         renderTree(scene)
         if drawsGlassBehind, !glassIndices.isEmpty { drawGlassBehind(scene) } else if !behinds.isEmpty { behinds = [:] }
         if !hatchIndices.isEmpty { drawHatching(scene) } else if !hatchers.isEmpty { hatchers = [:] }
+        if !rampIndices.isEmpty { drawRamps(scene) } else if !rampers.isEmpty { rampers = [:] }
+    }
+
+    // MARK: Progressive blur
+
+    private var rampIndices: [Int] = []
+    private var rampers: [UUID: Ramper] = [:]
+
+    private final class Ramper {
+        let picture = GlassBehind()
+        let pass = RampBlurPass()
+        var pixelsPerPoint: Double?
+    }
+
+    /// Draws each layer with a progressive blur by itself, upright in its
+    /// own points with room round it for the blur to spread, blurs that
+    /// picture along the ramp, and hands it to the layer to show in place
+    /// of what it draws, as hatching does.
+    private func drawRamps(_ scene: ResolvedScene) {
+        var kept: [UUID: Ramper] = [:]
+        var shown: [(Node, IOSurface?, Size2, Double)] = []
+        for i in rampIndices where i < scene.layers.count {
+            let layer = scene.layers[i]
+            guard let node = nodes[layer.id], let ramp = layer.blurRamp.ramp, layer.size.width > 0, layer.size.height > 0 else { continue }
+            if Self.isFadedOut(layer, in: scene) {
+                shown.append((node, nil, layer.size, 0))
+                continue
+            }
+            let ramper = rampers[layer.id] ?? Ramper()
+            kept[layer.id] = ramper
+            // A Gaussian reaches about three deviations: one and a half
+            // times the blur as Figma measures it.
+            let margin = (max(layer.blur, ramp.startRadius, 0) * 1.5).rounded(.up)
+            let wide = layer.size.width + margin * 2, tall = layer.size.height + margin * 2
+            var perPoint = Double(min(node.pixelScale, screenScale ?? node.pixelScale)) * Double(Self.stretch(of: layer, in: scene))
+            if holdsTextScale, let held = ramper.pixelsPerPoint { perPoint = held }
+            perPoint = max(min(perPoint, Double(GlassBehind.largestSide) / max(wide, tall)), 0.05)
+            ramper.pixelsPerPoint = perPoint
+            let width = max(Int((wide * perPoint).rounded(.up)), 1), height = max(Int((tall * perPoint).rounded(.up)), 1)
+            let sx = Double(width) / wide, sy = Double(height) / tall
+            let alone = ResolvedScene(time: 0, size: layer.size, background: nil, layers: Self.alone(i, in: scene), masks: scene.masks)
+            let toPicture = Projective(Affine.translation(Vec2(margin, margin)).then(.scale(Vec2(sx, sy))))
+            var surface: IOSurface?
+            if let drawn = ramper.picture.draw(alone, transform: toPicture, width: width, height: height,
+                                               contentsScale: CGFloat(perPoint), media: media) {
+                func point(_ p: Vec2) -> CGPoint {
+                    CGPoint(x: (margin + p.x * layer.size.width) * sx, y: (margin + p.y * layer.size.height) * sy)
+                }
+                surface = ramper.pass.draw(drawn, generation: ramper.picture.generation, start: max(ramp.startRadius, 0) * sx,
+                                           end: layer.blur * sx, from: point(ramp.start), to: point(ramp.end))
+            }
+            shown.append((node, surface, layer.size, margin))
+        }
+        rampers = kept
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for (node, surface, size, margin) in shown { node.showHatching(surface, size: size, outset: margin) }
+        CATransaction.commit()
     }
 
     /// Draws, for each glass, a picture of the glass over the layers drawn
@@ -327,6 +385,7 @@ public final class CoreAnimationRenderer: SceneRenderer {
         bare.opacity = 1
         bare.blendMode = .normal
         bare.blur = 0
+        bare.blurRamp = .even
         bare.mask = nil
         bare.reveal = .none
         bare.curl = .none
@@ -415,6 +474,7 @@ public final class CoreAnimationRenderer: SceneRenderer {
         var sameTree = layers.count == drawn.count
         var glassAt: [Int] = []
         var hatchAt: [Int] = []
+        var rampAt: [Int] = []
         for i in layers.indices {
             let id = layers[i].id
             let node: Node
@@ -436,10 +496,11 @@ public final class CoreAnimationRenderer: SceneRenderer {
             if case .spread = layers[i].motion { node.setMotionZoom(Self.stretch(of: layers[i], in: scene)) }
             node.update(layers[i], media: media)
             if layers[i].glass != .none { glassAt.append(i) }
-            if layers[i].hatching != .none { hatchAt.append(i) }
+            if layers[i].hatching != .none { hatchAt.append(i) } else if layers[i].blurRamp != .even, layers[i].blur > 0 { rampAt.append(i) }
         }
         glassIndices = glassAt
         hatchIndices = hatchAt
+        rampIndices = rampAt
         glassScene = glassAt.isEmpty ? nil : scene
 
         if !sameTree {
@@ -560,7 +621,13 @@ private final class MaskNode {
         root.addSublayer(node.container)
     }
 
+    private var luminance = false
+
     func update(_ source: ResolvedLayer, mask: ResolvedMask, bounds: CGRect, media: MediaProvider?) {
+        if mask.luminance != luminance {
+            luminance = mask.luminance
+            root.filters = luminance ? Blending.luminanceToAlpha().map { [$0] } : nil
+        }
         root.frame = bounds
         node.update(source, media: media)
         node.container.transform = mask.transform.caTransform
@@ -616,6 +683,7 @@ final class Node {
     private var signature: [String] = []
     private var paintLayers: [PaintLayers] = []
     private var blurRadius = 0.0
+    private var blurRamp = BlurRampState.even
     /// The page curl last drawn, and the back of the page it was drawn
     /// with, kept while the look and size stay the same.
     private var curl: Curl = .none
@@ -626,6 +694,9 @@ final class Node {
     private var backdrop: CALayer?
     private let backdropMask = CAShapeLayer()
     private var backdropRadius = 0.0
+    private var backdropRamp: BlurRamp?
+    /// A progressive background blur's stronger steps, over `backdrop`.
+    private var backdropBands: [(layer: CALayer, fade: CAGradientLayer, outline: CAShapeLayer)] = []
     private var backdropShown = false
     /// Figma's Glass: what is behind bent under the fills, the rim lit over
     /// them (see `GlassLayers`). Made when a layer first needs it.
@@ -825,11 +896,13 @@ final class Node {
 
         // The curl is cut to the layer's size, so a new size draws it again
         // (resizing a layer while paused mid-curl left the old one).
-        if layer.blur != blurRadius || layer.curl != curl || (layer.curl != .none && layer.size != curlSize) {
+        if layer.blur != blurRadius || layer.blurRamp != blurRamp || layer.curl != curl || (layer.curl != .none && layer.size != curlSize) {
             blurRadius = layer.blur
+            blurRamp = layer.blurRamp
             curl = layer.curl
             curlSize = layer.size
-            var filters: [Any] = layer.blur > 0 ? [Blur.filter(amount: layer.blur)] : []
+            // A progressive blur is worked into the layer's picture instead.
+            var filters: [Any] = layer.blur > 0 && !Self.ramps(layer, ignoresBlend) ? [Blur.filter(amount: layer.blur)] : []
             if case .curled(let c) = layer.curl {
                 filters += PageCurlFilter.filters(c, size: layer.size.cg, back: back(of: layer))
             } else {
@@ -838,7 +911,7 @@ final class Node {
             container.filters = filters.isEmpty ? nil : filters
         }
         updateReveal(layer.reveal, size: layer.size)
-        updateShade(layer.hatching != .none && !ignoresBlend)
+        updateShade((layer.hatching != .none && !ignoresBlend) || Self.ramps(layer, ignoresBlend))
 
         switch layer.content {
         case .shape(let shape):
@@ -890,14 +963,18 @@ final class Node {
     private func arrange(fills: Int, middle: CALayer?) {
         // What is built, in counts: when none of it changed since the last
         // time, neither did the order, which is most frames.
-        let shape = [paintLayers.count, fills, shadowLayers.count, innerShadowLayers.count, shade == nil ? 0 : 1, backdropShown ? 1 : 0,
+        let shape = [paintLayers.count, fills, shadowLayers.count, innerShadowLayers.count, shade == nil ? 0 : 1,
+                     backdropShown ? 1 + backdropBands.count : 0,
                      glassShown ? 1 : 0, middle == nil ? 0 : 1, rebuilds]
         if shape == arrangedShape { return }
         arrangedShape = shape
         let roots = paintLayers.map(\.root)
         var wanted: [CALayer] = shade == nil ? shadowLayers.map(\.layer) : []
         if let shade { placeShade(shade, shadows: shadowLayers.map(\.layer)) }
-        if backdropShown, let backdrop { wanted.append(backdrop) }
+        if backdropShown, let backdrop {
+            wanted.append(backdrop)
+            wanted += backdropBands.map(\.layer)
+        }
         if glassShown, let glass { wanted += glass.underFills }
         wanted += roots.prefix(fills)
         wanted += innerShadowLayers.map(\.holder)
@@ -995,9 +1072,44 @@ final class Node {
         backdropMask.frame = backdrop.bounds
         backdropMask.path = area(of: shape)
         backdrop.opacity = Float(blur.blend)
-        if blur.radius != backdropRadius {
+        if blur.radius != backdropRadius || blur.ramp != backdropRamp {
             backdropRadius = blur.radius
-            backdrop.filters = [Blur.filter(amount: blur.radius)]
+            backdropRamp = blur.ramp
+            if let ramp = blur.ramp, ramp.startRadius != blur.radius {
+                // Progressive: the blur at the ramp's start under
+                // everything, then each stronger one fading in over it.
+                let radii = Blur.bandRadii(start: ramp.startRadius, end: blur.radius)
+                backdrop.filters = radii[0] > 0 ? [Blur.filter(amount: radii[0])] : nil
+                backdrop.isHidden = radii[0] <= 0
+                backdropBands = radii.indices.dropFirst().compactMap { i in
+                    guard let band = Blur.makeBackdrop() else { return nil }
+                    let fade = CAGradientLayer(), outline = CAShapeLayer()
+                    for l in [band, fade, outline] {
+                        l.anchorPoint = .zero
+                        l.actions = Self.noActions
+                    }
+                    band.filters = [Blur.filter(amount: radii[i])]
+                    fade.colors = [CGColor(gray: 0, alpha: 0), CGColor(gray: 0, alpha: 1)]
+                    fade.locations = [NSNumber(value: Double(i - 1) / Double(radii.count - 1)), NSNumber(value: Double(i) / Double(radii.count - 1))]
+                    fade.startPoint = CGPoint(x: ramp.start.x, y: ramp.start.y)
+                    fade.endPoint = CGPoint(x: ramp.end.x, y: ramp.end.y)
+                    outline.fillColor = CGColor(gray: 0, alpha: 1)
+                    fade.mask = outline
+                    band.mask = fade
+                    return (band, fade, outline)
+                }
+            } else {
+                backdrop.filters = [Blur.filter(amount: blur.radius)]
+                backdrop.isHidden = false
+                backdropBands = []
+            }
+        }
+        for band in backdropBands {
+            band.layer.frame = backdrop.frame
+            band.layer.opacity = Float(blur.blend)
+            band.fade.frame = backdrop.bounds
+            band.outline.frame = backdrop.bounds
+            band.outline.path = backdropMask.path
         }
     }
 
@@ -1018,6 +1130,12 @@ final class Node {
     /// Wraps what the layer draws in the shade while it is hatched, and
     /// unwraps it once it is not, so a layer that was hatched draws exactly
     /// as one that never was.
+    /// Whether the layer's blur is progressive and drawn into a picture of
+    /// it: not for a mask's node or a hatched layer, whose blur stays even.
+    static func ramps(_ layer: ResolvedLayer, _ ignoresBlend: Bool) -> Bool {
+        layer.blurRamp != .even && layer.blur > 0 && layer.hatching == .none && !ignoresBlend
+    }
+
     private func updateShade(_ hatched: Bool) {
         let parent = revealContent ?? root
         if hatched, shade == nil {
@@ -1054,15 +1172,17 @@ final class Node {
 
     /// Shows the hatched picture over the layer's box, or the layer as it is
     /// when there is none (no GPU).
-    func showHatching(_ surface: IOSurface?, size: Size2) {
+    func showHatching(_ surface: IOSurface?, size: Size2, outset: Double = 0) {
         guard let shade else { return }
         if (shade.picture.contents as AnyObject?) !== surface { shade.picture.contents = surface }
-        let bounds = CGRect(origin: .zero, size: size.cg)
+        // A blurred picture reaches `outset` past the box on every side.
+        let bounds = CGRect(x: 0, y: 0, width: size.width + outset * 2, height: size.height + outset * 2)
+        let corner = CGPoint(x: -outset, y: -outset)
         if shade.picture.bounds != bounds { shade.picture.bounds = bounds }
-        if shade.picture.position != .zero { shade.picture.position = .zero }
+        if shade.picture.position != corner { shade.picture.position = corner }
         // Off screen the tree runs y up, so the picture, drawn top row
         // first, is turned over, as glass's is.
-        let flip = flipsContents ? CATransform3DMakeAffineTransform(CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: size.height))
+        let flip = flipsContents ? CATransform3DMakeAffineTransform(CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: bounds.height))
                                  : CATransform3DIdentity
         if !CATransform3DEqualToTransform(shade.picture.transform, flip) { shade.picture.transform = flip }
         let hides = surface != nil
@@ -1735,7 +1855,8 @@ extension PaintLayers {
         shape.fillColor = CGColor(gray: 0, alpha: 1)
         shape.strokeColor = nil
         holder.opacity = Float(image.opacity)
-        let cg = media?.image(image.mediaID)
+        var cg = media?.image(image.mediaID)
+        if let whole = cg, let adjust = image.adjust { cg = PictureAdjust.image(whole, adjust) }
         if (picture.contents as AnyObject?) !== cg { picture.contents = cg }
         holder.backgroundColor = cg == nil ? CGColor(gray: 0.5, alpha: 1) : nil
 
@@ -1866,6 +1987,12 @@ private enum Shadows {
 /// private ones where it has them, looked up by name as the blur is, and
 /// otherwise Core Image's.
 enum Blending {
+    /// For a luminance mask: what is drawn becomes coverage by how bright
+    /// it is (black and clear hide, white shows), as Figma's.
+    static func luminanceToAlpha() -> Any? {
+        PrivateFilter.make("luminanceToAlpha") ?? CIFilter(name: "CIMaskToAlpha")
+    }
+
     static func filter(for mode: BlendMode) -> Any? {
         guard mode != .normal else { return nil }
         if let name = coreAnimationName(mode), let made = PrivateFilter.make(name) { return made }

@@ -265,6 +265,62 @@ private func near(_ a: Double, _ b: Double, _ e: Double = 1e-6) -> Bool { abs(a 
     @Test func fontStylesAreWeights() {
         #expect(FigmaBuilderWeights.check())
     }
+
+    /// A text keeps its one solid stroke and the OpenType features set by
+    /// hand; a feature left as the font sets it is not written down.
+    @Test func textKeepsItsStrokeAndFeatures() throws {
+        let json = payload(##"""
+        {"kind": "text", "name": "T", "transform": [1, 0, 0, 1, 0, 0], "width": 10, "height": 10,
+         "fills": [{"type": "SOLID", "color": {"r": 1, "g": 1, "b": 1}}],
+         "strokes": [{"type": "SOLID", "color": {"r": 1, "g": 0, "b": 0}}], "strokeWeight": 3, "strokeAlign": "OUTSIDE", "join": "ROUND",
+         "dash": [4, 4],
+         "text": {"characters": "x", "family": "Helvetica", "style": "Regular", "size": 10,
+                  "features": {"ss01": 1, "liga": 1, "calt": 0, "nonsense": 1}}}
+        """##)
+        guard case .text(let t)? = try FigmaImport.read(json).layers.first?.content else { Issue.record("no text"); return }
+        #expect(t.stroke?.paint == .color(RGBA(1, 0, 0)) && t.stroke?.width == 3 && t.stroke?.alignment == .outside)
+        #expect(t.stroke?.join == .round && t.stroke?.dashPattern == [])
+        #expect(t.features == ["ss01": 1, "calt": 0])
+    }
+
+    /// A boolean shape the copy gave no outline for is merged here: a
+    /// square with a smaller one taken out of its corner covers 300.
+    @Test func booleanShapesAreMerged() throws {
+        func boolean(_ op: String) -> String {
+            payload(##"""
+            {"kind": "boolean", "name": "B", "op": "\##(op)", "transform": [1, 0, 0, 1, 50, 50], "width": 20, "height": 20,
+             "fills": [{"type": "SOLID", "color": {"r": 1, "g": 0, "b": 0}}],
+             "children": [
+              {"kind": "rectangle", "name": "A", "transform": [1, 0, 0, 1, 50, 50], "width": 20, "height": 20},
+              {"kind": "rectangle", "name": "B", "transform": [1, 0, 0, 1, 60, 60], "width": 20, "height": 20}]}
+            """##)
+        }
+        func area(_ layer: Layer) -> Double {
+            guard case .shape(let s) = layer.content, case .path(let p) = s.geometry else { return -1 }
+            // Shoelace over straight-sided parts.
+            return p.subpaths.reduce(0) { sum, sub in
+                let pts = sub.points.map(\.position)
+                var a = 0.0
+                for i in pts.indices { let q = pts[(i + 1) % pts.count]; a += pts[i].x * q.y - q.x * pts[i].y }
+                return sum + abs(a) / 2
+            }
+        }
+        let cut = try #require(try FigmaImport.read(boolean("SUBTRACT")).layers.first)
+        #expect(near(area(cut), 300, 0.01) && cut.size == Size2(20, 20) && cut.transform.position == Vec2(60, 60))
+        #expect(cut.look?.fills.map(\.paint) == [.color(RGBA(1, 0, 0))])
+        let both = try #require(try FigmaImport.read(boolean("UNION")).layers.first)
+        #expect(near(area(both), 700, 0.01) && both.size == Size2(30, 30))
+        let shared = try #require(try FigmaImport.read(boolean("INTERSECT")).layers.first)
+        #expect(near(area(shared), 100, 0.01) && shared.transform.position == Vec2(65, 65))
+        // A part with no outline: the parts as they are, and a word about it.
+        let parts = try FigmaImport.read(payload(##"""
+        {"kind": "boolean", "name": "B", "op": "UNION", "transform": [1, 0, 0, 1, 0, 0], "width": 20, "height": 20,
+         "children": [{"kind": "rectangle", "name": "A", "transform": [1, 0, 0, 1, 0, 0], "width": 20, "height": 20},
+                      {"kind": "text", "name": "T", "transform": [1, 0, 0, 1, 0, 0], "width": 10, "height": 10,
+                       "text": {"characters": "x", "family": "Helvetica", "style": "Regular", "size": 10}}]}
+        """##))
+        #expect(parts.layers.first?.children.count == 2 && parts.warnings.count == 1)
+    }
 }
 
 /// Reaches the weight table through the payload, as the builder is private.

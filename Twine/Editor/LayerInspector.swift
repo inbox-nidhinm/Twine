@@ -732,10 +732,47 @@ extension EditorController {
 
 /// A picture fill: the picture, Replace, how it fills the shape, its turn,
 /// and for tiles, their size.
+/// A picture fill's colour adjustments, each as Figma shows it: -100 to 100.
+private struct PictureAdjustSettings: View {
+    let layerID: UUID
+    let controller: EditorController
+
+    var body: some View {
+        if let layer = controller.project.layer(withID: layerID), let paint = layer.picture?.paint {
+            let adjust = paint.adjust ?? ImageAdjust()
+            VStack(alignment: .leading, spacing: Theme.space8) {
+                ForEach(ImageAdjust.settings, id: \.name) { s in
+                    LabeledRow(label: s.name) {
+                        UnitField(value: adjust[keyPath: s.key] * 100, decimals: 0, accepts: { $0 >= -100 && $0 <= 100 }) { v in
+                            var next = adjust
+                            next[keyPath: s.key] = v / 100
+                            let edited = PictureEditing.editingPicture(layer) { $0.adjust = next.held.isNone ? nil : next.held }
+                            controller.perform(.batch([.updateLayers([edited])], name: s.name))
+                        }
+                    }
+                    .help(Self.help[s.name] ?? s.name)
+                }
+            }
+        }
+    }
+
+    private static let help: [String: String] = [
+        "Exposure": "Brighter or darker, as a camera's exposure",
+        "Contrast": "How far light and dark stand apart",
+        "Saturation": "How strong the colours are; at its least the picture is grey",
+        "Temperature": "Cooler (blue) or warmer (orange)",
+        "Tint": "Towards green or towards magenta",
+        "Highlights": "Darker or brighter light parts",
+        "Shadows": "Darker or brighter dark parts",
+    ]
+}
+
 struct PictureFields: View {
     let layer: Layer
     let paint: MotionModel.ImagePaint
     let controller: EditorController
+    @Environment(MenuHost.self) private var menus
+    @State private var settingsFrame = CGRect.zero
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.space8) {
@@ -753,6 +790,19 @@ struct PictureFields: View {
                     }
                     PanelButton(title: "Replace…") { controller.replaceMedia(of: layer.id) }
                         .help("Choose another picture. The layer keeps its size, its place and its actions.")
+                        .rowButton {
+                            IconButton(icon: .settings, help: "Colour adjustments: exposure, contrast, saturation and the rest") {
+                                // Beside the inspector, towards the canvas, level with the button.
+                                let inspectorLeft = settingsFrame.maxX + Theme.panelPad - Theme.panelWidth
+                                menus.showPopup(at: CGPoint(x: inspectorLeft - Theme.floatGap - Theme.cardWidth,
+                                                            y: settingsFrame.minY - 40)) {
+                                    PopupCard(title: "Adjust", width: Theme.cardWidth) {
+                                        PictureAdjustSettings(layerID: layer.id, controller: controller)
+                                    }
+                                }
+                            }
+                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { settingsFrame = $0 }
+                        }
                 }
             }
             if paint.mode == .tile {
@@ -1296,12 +1346,55 @@ private struct MaskSection: View {
     let controller: EditorController
 
     var body: some View {
-        HeaderRow(title: "Mask") {
-            IconButton(icon: .minus, help: "Remove the mask: this layer draws again, and the layers in front of it show whole") {
-                controller.removeMask(layer.id)
+        VStack(alignment: .leading, spacing: Theme.space8) {
+            HeaderRow(title: "Mask") {
+                IconButton(icon: .minus, help: "Remove the mask: this layer draws again, and the layers in front of it show whole") {
+                    controller.removeMask(layer.id)
+                }
             }
+            SegmentRow(selection: layer.masksByLuminance, options: [false, true], title: { $0 ? "Luminance" : "Alpha" }) { byLuminance in
+                controller.edit(layer.id) { $0.masksByLuminance = byLuminance }
+            }
+            .help("Alpha shows the layers where the mask draws. Luminance also goes by how bright it is: black hides, white shows")
         }
-        .sectionPadding(empty: true)
+        .sectionPadding()
+    }
+}
+
+/// The four plain ways a progressive blur grows; a ramp from Figma at any
+/// other angle is kept as it is, and shows as none of them.
+private enum BlurDirection: CaseIterable, Hashable {
+    case down, up, right, left
+
+    var title: String {
+        switch self {
+        case .down: "Grows downward"
+        case .up: "Grows upward"
+        case .right: "Grows to the right"
+        case .left: "Grows to the left"
+        }
+    }
+
+    var icon: Icon {
+        switch self {
+        case .down: .arrowDown
+        case .up: .arrowUp
+        case .right: .arrowRight
+        case .left: .arrowLeft
+        }
+    }
+
+    var ends: (Vec2, Vec2) {
+        switch self {
+        case .down: (Vec2(0.5, 0), Vec2(0.5, 1))
+        case .up: (Vec2(0.5, 1), Vec2(0.5, 0))
+        case .right: (Vec2(0, 0.5), Vec2(1, 0.5))
+        case .left: (Vec2(1, 0.5), Vec2(0, 0.5))
+        }
+    }
+
+    static func of(_ ramp: BlurRamp) -> BlurDirection? {
+        allCases.first { $0.ends.0 == ramp.start && $0.ends.1 == ramp.end }
     }
 }
 
@@ -1536,6 +1629,14 @@ struct EffectsSection: View {
                     }
                 }
                 .rowButton { eyeButton(effect, index) }
+                rampRows(b.ramp) { ramp in
+                    edit(index) { e in
+                        if case .layerBlur(var blur) = e.kind {
+                            blur.ramp = ramp
+                            e.kind = .layerBlur(blur)
+                        }
+                    }
+                }
             case .backgroundBlur(let b):
                 HStack(spacing: Theme.space8) {
                     UnitField(unit: "Blur", value: b.radius, decimals: 1, accepts: { $0 >= 0 }) { v in
@@ -1548,12 +1649,40 @@ struct EffectsSection: View {
                     .help("Blend: how much of the blurred background shows over the sharp one.")
                 }
                 .rowButton { eyeButton(effect, index) }
+                rampRows(b.ramp) { ramp in editBackgroundBlur(index) { $0.ramp = ramp } }
             case .glass(let g):
                 glassRows(g, effect: effect, index: index)
             case .hatching(let h):
                 HatchingRows(hatching: h, controller: controller, ids: ids, index: index) {
                     eyeButton(effect, index)
                 }
+            }
+        }
+    }
+
+    /// Uniform or Progressive, as Figma names them, and for a progressive
+    /// blur the blur it starts from and the way it grows.
+    @ViewBuilder private func rampRows(_ ramp: BlurRamp?, _ set: @escaping (BlurRamp?) -> Void) -> some View {
+        SegmentRow(selection: ramp != nil, options: [false, true], title: { $0 ? "Progressive" : "Uniform" }) { progressive in
+            set(progressive ? (ramp ?? .standard) : nil)
+        }
+        .help("Uniform blurs the whole layer alike. Progressive grows from one blur to another across it.")
+        if let ramp {
+            HStack(spacing: Theme.space8) {
+                UnitField(unit: "Start", value: ramp.startRadius, decimals: 1, accepts: { $0 >= 0 }) { v in
+                    var next = ramp
+                    next.startRadius = v
+                    set(next)
+                }
+                .help("The blur where the ramp starts. The radius above is the blur where it ends.")
+                SegmentRow(selection: BlurDirection.of(ramp), options: BlurDirection.allCases.map(Optional.some),
+                           title: { $0?.title ?? "" }, icon: { $0?.icon ?? .arrowDown }) { direction in
+                    guard let direction else { return }
+                    var next = ramp
+                    (next.start, next.end) = direction.ends
+                    set(next)
+                }
+                .help("Which way the blur grows")
             }
         }
     }

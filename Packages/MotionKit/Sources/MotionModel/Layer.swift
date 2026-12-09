@@ -35,6 +35,10 @@ public struct Layer: Codable, Sendable, Equatable, Identifiable {
     /// `Masks.convertingLegacy` turns these into mask groups as a project
     /// opens.
     public var legacyMask: MaskReference?
+    /// A mask only: it shows the layers it masks by how bright it is as
+    /// well as by how much it covers, black hiding and white showing, as
+    /// Figma's luminance mask (9 December 2026). Left out of files when off.
+    public var masksByLuminance: Bool = false
     /// How the layer mixes with what is behind it. A group or frame left
     /// at Normal lets its children blend with what is behind it too, as
     /// Figma's Pass Through does.
@@ -71,7 +75,8 @@ public struct Layer: Codable, Sendable, Equatable, Identifiable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, isVisible, isLocked, isSoloed, transform, size, opacity, effects, isMask, mask, blendMode, keepsProportions, content
+        case id, name, isVisible, isLocked, isSoloed, transform, size, opacity, effects, isMask, mask, masksByLuminance, blendMode
+        case keepsProportions, content
     }
 
     public init(from decoder: Decoder) throws {
@@ -87,6 +92,7 @@ public struct Layer: Codable, Sendable, Equatable, Identifiable {
         effects = try c.decode([Effect].self, forKey: .effects)
         isMask = try c.decodeIfPresent(Bool.self, forKey: .isMask) ?? false
         legacyMask = try c.decodeIfPresent(MaskReference.self, forKey: .mask)
+        masksByLuminance = try c.decodeIfPresent(Bool.self, forKey: .masksByLuminance) ?? false
         // Blend modes arrived after the first files.
         blendMode = try c.decodeIfPresent(BlendMode.self, forKey: .blendMode) ?? .normal
         keepsProportions = try c.decodeIfPresent(Bool.self, forKey: .keepsProportions) ?? false
@@ -105,6 +111,7 @@ public struct Layer: Codable, Sendable, Equatable, Identifiable {
         try c.encode(opacity, forKey: .opacity)
         try c.encode(effects, forKey: .effects)
         if isMask { try c.encode(isMask, forKey: .isMask) }
+        if masksByLuminance { try c.encode(masksByLuminance, forKey: .masksByLuminance) }
         // Left out at Normal, so files without blending read as before.
         if blendMode != .normal { try c.encode(blendMode, forKey: .blendMode) }
         // Left out when off, as it is for nearly every layer.
@@ -667,10 +674,33 @@ public struct DropShadow: AnimatableValue {
 public struct LayerBlur: Codable, Sendable, Equatable {
     /// Pixels, as Figma measures blur.
     public var radius: Double
+    /// A progressive blur: nil, and left out of files, for an even one.
+    public var ramp: BlurRamp?
 
-    public init(radius: Double = 4) {
+    public init(radius: Double = 4, ramp: BlurRamp? = nil) {
         self.radius = radius
+        self.ramp = ramp
     }
+}
+
+/// A blur that grows across the layer, as Figma's progressive blur (9
+/// December 2026): `startRadius` at `start`, the blur's own radius at
+/// `end`, both points in fractions of the layer's box, even before the
+/// one and past the other.
+public struct BlurRamp: Codable, Sendable, Hashable {
+    /// Pixels, as Figma measures blur.
+    public var startRadius: Double
+    public var start: Vec2
+    public var end: Vec2
+
+    public init(startRadius: Double = 0, start: Vec2 = Vec2(0.5, 0), end: Vec2 = Vec2(0.5, 1)) {
+        self.startRadius = startRadius
+        self.start = start
+        self.end = end
+    }
+
+    /// Top to bottom, from sharp.
+    public static let standard = BlurRamp()
 }
 
 /// Blurs whatever is behind the layer, seen through its fills: frosted
@@ -680,10 +710,13 @@ public struct BackgroundBlur: AnimatableValue {
     public var radius: Double
     /// 0 to 1: how much of the blurred background shows over the sharp one.
     public var blend: Double
+    /// A progressive blur: nil, and left out of files, for an even one.
+    public var ramp: BlurRamp?
 
-    public init(radius: Double = 16, blend: Double = 1) {
+    public init(radius: Double = 16, blend: Double = 1, ramp: BlurRamp? = nil) {
         self.radius = radius
         self.blend = blend
+        self.ramp = ramp
     }
 
     /// No blur, which is what a Background Blur action on a layer designed
