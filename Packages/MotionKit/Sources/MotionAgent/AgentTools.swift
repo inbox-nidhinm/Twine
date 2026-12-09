@@ -10,11 +10,11 @@ extension TwineAgent {
     with an easing, picking up from wherever the property is at its start. There are no keyframes. Presets are \
     ready-made animations on one bar (Fade In, Slide Out, Letters Rise). Templates are frames of picture cards in 3D.
 
-    Start with get_status and get_project (an outline with every id), and describe for the lists of actions, presets, \
-    templates and easings with example values. Coordinates are pixels from the top-left, y down, rotation clockwise in \
-    degrees, times in seconds. Every change is one undo step the person can undo with Command-Z, and shows in Twine at \
-    once. Check your work with render_frame. To show animation, set_view to animate. Change only what you were asked to; \
-    the person may be working in the same project.
+    Start with get_status and get_project (an outline with every id; in a large project, scope it with parent_id, depth \
+    or include), and describe for the lists of actions, presets, templates and easings with example values. Coordinates \
+    are pixels from the top-left, y down, rotation clockwise in degrees, times in seconds. Every change is one undo step \
+    the person can undo with Command-Z, and shows in Twine at once. Check your work with render_frame. To show animation, \
+    set_view to animate. Change only what you were asked to; the person may be working in the same project.
     """
 
     public static let tools: [AgentTool] = [
@@ -29,10 +29,17 @@ extension TwineAgent {
                           "background": string("Hex colour"), "template": string("A template kind or name, from describe")])),
         AgentTool("get_project", """
             The open project. With no arguments, an outline: the composition, every layer (id, type, box, look, children, front first) \
-            and every action (id, layer, kind, start, duration, easing, values). With layer_ids or action_ids, their exact file JSON, \
-            which update_layers and update_actions patch. full: true gives the whole file.
+            and every action (id, layer, kind, start, duration, easing, values). parent_id outlines only what is inside one group or \
+            frame, depth limits how many levels of children are listed (deeper groups give child_count), and include gives only \
+            layers or only actions. A large project's outline stops at a shallower depth (the reply's depth) and leaves out actions \
+            past \(ProjectOutline.actionLimit) (actions_left_out, each layer's action_count); ask again with these to see the rest. \
+            With layer_ids or action_ids, their exact file JSON, which update_layers and update_actions patch. full: true gives the \
+            whole file.
             """,
-                  schema(["layer_ids": ids("Layers to give whole, with their actions"), "action_ids": ids("Actions to give whole"),
+                  schema(["parent_id": string("A group or frame: outline only what is inside it"),
+                          "depth": number("Levels of children to list, 1 being only the top"),
+                          "include": enumeration(["layers", "actions"], "Only this half of the outline"),
+                          "layer_ids": ids("Layers to give whole, with their actions"), "action_ids": ids("Actions to give whole"),
                           "full": boolean("The whole project file; long")])),
         AgentTool("describe", "Twine's lists: layer JSON examples and notes, every action kind with example values, presets, templates with their settings, and easings.",
                   schema(["topic": enumeration(["layers", "actions", "presets", "templates", "easing", "everything"], "What to describe")])),
@@ -64,7 +71,9 @@ extension TwineAgent {
                   schema(["layer_ids": ids("Layers"), "action_ids": ids("Actions")])),
         AgentTool("arrange_layers", """
             Groups, frames, ungroups, moves into another parent, restacks or masks layers, keeping them where they are on screen \
-            and carrying their actions. group and frame need layers sharing a parent; use_as_mask makes the back one mask the rest.
+            and carrying their actions. group and frame need layers sharing a parent; use_as_mask makes the back one mask the rest. \
+            Gives back the layers arranged (the new group or frame, or an ungroup's freed layers), each with its parent_id and \
+            index, 0 at the back.
             """,
                   schema(["operation": enumeration(["group", "frame", "ungroup", "move", "bring_forward", "send_backward",
                                                     "bring_to_front", "send_to_back", "use_as_mask", "remove_mask"], "What to do"),

@@ -221,6 +221,114 @@ struct TwineAgentTests {
         #expect(whole["actions"]?.array?.count == 1)
     }
 
+    @Test func repliesAreCompact() async throws {
+        let agent = TwineAgent(host: TestHost())
+        _ = try await call(agent, "add_layer", ["type": "rectangle"])
+        let out = await agent.call("get_project", [:])
+        guard case .text(let text)? = out.parts.first else { Issue.record("no text"); return }
+        #expect(!text.contains("\n"))
+        #expect(!text.contains("\" : "))
+    }
+
+    /// A project of `groups` groups, each holding `each` rectangles with
+    /// `actions` opacity actions apiece.
+    func groupedProject(groups: Int, each: Int, actions: Int = 0) -> Project {
+        var p = Project()
+        for g in 0..<groups {
+            let children = (0..<each).map { i in
+                LayerFactory.shape(.rectangle, in: Box(origin: Vec2(Double(i), 0), size: Size2(10, 10)), name: "R\(g).\(i)")
+            }
+            for child in children {
+                for n in 0..<actions {
+                    p.actions.append(Action(target: child.id, start: Double(n), duration: 0.5, easing: .default,
+                                            spec: .opacity(OpacityAction(initial: 0, end: 1))))
+                }
+            }
+            p.layers.append(LayerFactory.group(in: Box(origin: .zero, size: Size2(100, 100)), children: children, name: "G\(g)"))
+        }
+        return p
+    }
+
+    @Test func theOutlineCanBeScopedToAGroupADepthOrAHalf() async throws {
+        let p = groupedProject(groups: 3, each: 4, actions: 1)
+        let agent = TwineAgent(host: TestHost(p))
+        let group = p.layers[1]
+
+        let inside = try await call(agent, "get_project", ["parent_id": .string(group.id.uuidString)])
+        #expect(inside["parent_id"]?.string == group.id.uuidString)
+        #expect(inside["layers"]?.array?.map { $0["name"]?.string } == ["R1.3", "R1.2", "R1.1", "R1.0"])
+        let childIDs = Set(group.children.map(\.id.uuidString))
+        #expect(inside["actions"]?.array?.count == 4)
+        #expect(inside["actions"]?.array?.allSatisfy { childIDs.contains($0["layer_id"]?.string ?? "") } == true)
+
+        let shallow = try await call(agent, "get_project", ["depth": 1])
+        #expect(shallow["layers"]?.array?.count == 3)
+        #expect(shallow["layers"]?.array?.first?["child_count"]?.number == 4)
+        #expect(shallow["layers"]?.array?.first?["children"] == nil)
+        #expect(shallow["actions"]?.array?.isEmpty == true)
+        #expect(shallow["depth"] == nil)
+
+        let layersOnly = try await call(agent, "get_project", ["include": "layers"])
+        #expect(layersOnly["actions"] == nil)
+        #expect(layersOnly["layers"]?.array?.first?["children"]?.array?.first?["action_count"]?.number == 1)
+        let actionsOnly = try await call(agent, "get_project", ["include": "actions"])
+        #expect(actionsOnly["layers"] == nil)
+        #expect(actionsOnly["actions"]?.array?.count == 12)
+
+        #expect(await refusal(agent, "get_project", ["parent_id": .string(group.children[0].id.uuidString)]).contains("group or frame"))
+        #expect(await refusal(agent, "get_project", ["include": "everything"]).contains("include"))
+    }
+
+    @Test func aLargeProjectsOutlineStopsShortAndSaysSo() async throws {
+        // 40 groups of 10: 440 layers, over the limit, so only the groups.
+        var big = groupedProject(groups: 40, each: 10)
+        big.actions.append(Action(target: big.layers[0].children[0].id, start: 0, duration: 1, easing: .default,
+                                  spec: .opacity(OpacityAction(initial: 0, end: 1))))
+        let deep = TwineAgent(host: TestHost(big))
+        let outline = try await call(deep, "get_project")
+        #expect(outline["depth"]?.number == 1)
+        #expect(outline["layers"]?.array?.count == 40)
+        #expect(outline["layers"]?.array?.first?["child_count"]?.number == 10)
+        let asked = try await call(deep, "get_project", ["depth": 2])
+        #expect(asked["depth"] == nil)
+        #expect(asked["layers"]?.array?.first?["children"]?.array?.count == 10)
+        // Asked for only the actions, it lists them all, however deep.
+        let actions = try await call(deep, "get_project", ["include": "actions"])
+        #expect(actions["depth"] == nil)
+        #expect(actions["actions"]?.array?.count == 1)
+
+        // 5 groups of 10 with 5 actions each: 250 actions, over the limit.
+        let busy = TwineAgent(host: TestHost(groupedProject(groups: 5, each: 10, actions: 5)))
+        let trimmed = try await call(busy, "get_project")
+        #expect(trimmed["actions"] == nil)
+        #expect(trimmed["actions_left_out"]?.number == 250)
+        #expect(trimmed["layers"]?.array?.first?["children"]?.array?.first?["action_count"]?.number == 5)
+        let all = try await call(busy, "get_project", ["include": "actions"])
+        #expect(all["actions"]?.array?.count == 250)
+    }
+
+    @Test func arrangingGivesBackOnlyTheLayersArranged() async throws {
+        let host = TestHost()
+        let agent = TwineAgent(host: host)
+        var ids: [String] = []
+        for i in 0..<6 { ids.append(try await call(agent, "add_layer", ["type": "rectangle", "name": .string("L\(i)")])["id"]?.string ?? "") }
+
+        let front = try await call(agent, "arrange_layers", ["operation": "bring_to_front", "layer_ids": [.string(ids[0])]])
+        let moved = try #require(front["layers"]?.array)
+        #expect(moved.map { $0["id"]?.string } == [ids[0]])
+        #expect(moved[0]["index"]?.number == 5)
+        #expect(moved[0]["parent_id"] == .null)
+
+        let framed = try await call(agent, "arrange_layers", ["operation": "frame", "layer_ids": [.string(ids[1]), .string(ids[2])], "name": "Pair"])
+        let frame = try #require(framed["layers"]?.array?.first)
+        #expect(framed["layers"]?.array?.count == 1)
+        #expect(frame["id"]?.string == framed["id"]?.string)
+        #expect(frame["children"]?.array?.count == 2)
+
+        let freed = try await call(agent, "arrange_layers", ["operation": "ungroup", "layer_ids": [.string(framed["id"]?.string ?? "")]])
+        #expect(Set(freed["layers"]?.array?.compactMap { $0["id"]?.string } ?? []) == [ids[1], ids[2]])
+    }
+
     @Test func compositionAndViewChangeAsAsked() async throws {
         let host = TestHost()
         let agent = TwineAgent(host: host)

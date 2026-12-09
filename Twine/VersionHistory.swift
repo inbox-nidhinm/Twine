@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 321
+    static let pushes = 322
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -41,6 +41,7 @@ enum VersionHistory {
 
     static let builds: [Build] = [
         .init(date: "8 December 2026", title: "Project tabs", features: [
+            "AI apps read Twine for far fewer tokens. Every tool's reply is sent without the spaces and line breaks that only made it readable to people, about 40% shorter. Reading the project can ask for what is inside one group or frame, for only so many levels of children (deeper groups say how many children they hold) or for only the layers or only the actions; a big project's outline stops at a depth that lists at most 300 layers and leaves out more than 200 actions, saying so, where a 5,000 layer project's whole outline was about a quarter of a million tokens, more than an AI can hold. Arranging layers (to front, into a group, out of one) gives back only the layers it moved and where each now sits, where it gave the whole project's layers every time: on a 200 layer project, 200 bytes where it was 55,000.",
             "Several projects open at once, each in a tab. A bar along the top of the window holds the window's buttons, Home as the first tab, a tab for every open project and a plus button. Opening a project, from Home, the Finder, File > Open or an AI app, adds a tab and shows it; one already open shows its tab again. Hover a tab for its close button, and drag tabs sideways to put them in another order; Home stays first. The bar is a little lighter than the canvas, its tabs run its full height with a line between each, and each tab is as wide as its name.",
             "The plus button opens a New project tab without making a file: pick Blank project or Start with template, or open a project from the list under them, which shows the ones opened lately and, as you type in its search field, every project by name. Whatever you pick opens in that tab's place. Its search field is the size of the search card's.",
             "Search is an icon at the right end of the tab bar, on Home and in every project: click it (or press ⌘K) for the search card.",

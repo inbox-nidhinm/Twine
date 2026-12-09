@@ -29,7 +29,7 @@ public struct ToolOutput: Sendable, Equatable {
         self.isError = isError
     }
 
-    public static func json(_ value: JSONValue) -> ToolOutput { ToolOutput([.text(value.text())]) }
+    public static func json(_ value: JSONValue) -> ToolOutput { ToolOutput([.text(value.text(pretty: false))]) }
     public static func error(_ message: String) -> ToolOutput { ToolOutput([.text(message)], isError: true) }
 
     var json: JSONValue {

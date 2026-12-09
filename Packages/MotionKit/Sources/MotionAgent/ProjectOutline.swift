@@ -18,16 +18,86 @@ enum ProjectOutline {
         ]
     }
 
-    static func project(_ p: Project) -> JSONValue {
-        [
-            "composition": composition(p.composition),
-            "layers": .array(p.layers.reversed().map(layer)),
-            "actions": .array(ActionEditing.timeline(in: p).map(action)),
-            "scenes": .array(p.scenes.map { scene in
-                ["id": .string(scene.id.uuidString), "name": .string(scene.name),
-                 "action_ids": .array(scene.actionIDs.map { .string($0.uuidString) })]
-            }),
-        ]
+    /// The most layers an outline lists before it stops at a shallower
+    /// depth, and the most actions before it leaves them out, unless the AI
+    /// asked for a depth or for the actions. A 5,000 layer project's whole
+    /// outline was a quarter of a million tokens, more than an AI can hold.
+    static let layerLimit = 300
+    static let actionLimit = 200
+
+    /// Which half of the outline to give.
+    enum Include: String { case layers, actions }
+
+    /// The outline of the whole project, or of the layers inside `parent`,
+    /// listed `depth` levels down (a group or frame below that gives its
+    /// `child_count`), with the actions on the layers listed.
+    static func project(_ p: Project, parent: UUID? = nil, depth: Int? = nil, include: Include? = nil) -> JSONValue {
+        let top = parent.map { p.layer(withID: $0)?.children ?? [] } ?? p.layers
+        var o: [String: JSONValue] = ["composition": composition(p.composition)]
+        if let parent { o["parent_id"] = .string(parent.uuidString) }
+
+        // Without a depth asked for, list as deep as stays within the limit
+        // (with no layers listed, every action counts).
+        var levels: [Int] = []
+        count(top, level: 0, into: &levels)
+        var reach = depth.map { max($0, 1) } ?? levels.count
+        if depth == nil, include != .actions, levels.reduce(0, +) > layerLimit {
+            var listed = 0
+            reach = 1
+            for (i, n) in levels.enumerated() {
+                listed += n
+                if listed > layerLimit { break }
+                reach = i + 1
+            }
+            o["depth"] = .number(Double(reach))
+        }
+
+        var shown = Set<UUID>()
+        gather(top, depth: reach, into: &shown)
+        let whole = parent == nil && reach >= levels.count
+        let actions = whole ? ActionEditing.timeline(in: p) : ActionEditing.timeline(in: p).filter { shown.contains($0.targetLayerID) }
+        var showsActions = include != .layers
+        if include == nil, actions.count > actionLimit {
+            showsActions = false
+            o["actions_left_out"] = .number(Double(actions.count))
+        }
+
+        if include != .actions {
+            var counts: [UUID: Int]?
+            if !showsActions {
+                var c: [UUID: Int] = [:]
+                for a in actions { c[a.targetLayerID, default: 0] += 1 }
+                counts = c
+            }
+            o["layers"] = .array(top.reversed().map { layer($0, depth: reach, actionCounts: counts) })
+        }
+        if showsActions {
+            o["actions"] = .array(actions.map(action))
+            let ids = Set(actions.map(\.id))
+            o["scenes"] = .array(p.scenes.compactMap { scene in
+                let kept = whole ? scene.actionIDs : scene.actionIDs.filter(ids.contains)
+                if !whole && kept.isEmpty { return nil }
+                return ["id": .string(scene.id.uuidString), "name": .string(scene.name),
+                        "action_ids": .array(kept.map { .string($0.uuidString) })]
+            })
+        }
+        return .object(o)
+    }
+
+    /// How many layers sit at each level under `layers`.
+    private static func count(_ layers: [Layer], level: Int, into levels: inout [Int]) {
+        guard !layers.isEmpty else { return }
+        if levels.count <= level { levels.append(0) }
+        levels[level] += layers.count
+        for l in layers where !l.children.isEmpty { count(l.children, level: level + 1, into: &levels) }
+    }
+
+    private static func gather(_ layers: [Layer], depth: Int, into ids: inout Set<UUID>) {
+        guard depth > 0 else { return }
+        for l in layers {
+            ids.insert(l.id)
+            gather(l.children, depth: depth - 1, into: &ids)
+        }
     }
 
     static func kind(of layer: Layer) -> String {
@@ -56,8 +126,11 @@ enum ProjectOutline {
             .apply(.zero)
     }
 
-    /// One layer and its children, front first as the layers panel lists them.
-    static func layer(_ layer: Layer) -> JSONValue {
+    /// One layer and its children, front first as the layers panel lists
+    /// them, `depth` levels down: a group or frame deeper than that gives how
+    /// many children it has instead. With `actionCounts`, each layer says how
+    /// many actions it has, for outlines that leave the actions out.
+    static func layer(_ layer: Layer, depth: Int = .max, actionCounts: [UUID: Int]? = nil) -> JSONValue {
         var o: [String: JSONValue] = [
             "id": .string(layer.id.uuidString), "name": .string(layer.name), "type": .string(kind(of: layer)),
         ]
@@ -82,6 +155,7 @@ enum ProjectOutline {
                 o["stroke_width"] = number(stroke.width)
             }
         }
+        if let n = actionCounts?[layer.id], n > 0 { o["action_count"] = .number(Double(n)) }
         if !layer.effects.isEmpty { o["effects"] = .array(layer.effects.map { .string($0.kind.agentName) }) }
         switch layer.content {
         case .text(let text):
@@ -94,7 +168,13 @@ enum ProjectOutline {
         case .group(let g):
             if let template = g.template { o["template"] = .string(template.kind.rawValue) }
             if g.frame?.space != nil { o["is_3d"] = true }
-            if !g.children.isEmpty { o["children"] = .array(g.children.reversed().map(self.layer)) }
+            if !g.children.isEmpty {
+                if depth > 1 {
+                    o["children"] = .array(g.children.reversed().map { self.layer($0, depth: depth - 1, actionCounts: actionCounts) })
+                } else {
+                    o["child_count"] = .number(Double(g.children.count))
+                }
+            }
         default: break
         }
         return .object(o)
