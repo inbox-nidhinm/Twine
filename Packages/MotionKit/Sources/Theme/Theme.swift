@@ -154,6 +154,9 @@ public enum Theme {
     public static let readingSectionGap: CGFloat = 22
     public static let readingTitleGap: CGFloat = 14
     public static let readingBlockGap: CGFloat = 44
+    /// How much of the window's height a card for reading takes (the
+    /// version history).
+    public static let readingCardHeight: CGFloat = 0.88
     /// How far a sheet's close button sits in from the right: as far as it
     /// sits down from the top, so the cross reads as tucked into the corner.
     /// The sheet's own side inset left it twice as far in as down.

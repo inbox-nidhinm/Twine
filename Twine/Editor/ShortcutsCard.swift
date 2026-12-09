@@ -32,8 +32,10 @@ struct ShortcutsCard: View {
                 ScrollView {
                     HStack(alignment: .top, spacing: pad) {
                         ForEach(Array(Self.columns.enumerated()), id: \.offset) { _, column in
-                            VStack(alignment: .leading, spacing: Theme.space20) {
-                                ForEach(column, id: \.title) { group in
+                            VStack(alignment: .leading, spacing: Theme.space16) {
+                                ForEach(Array(column.enumerated()), id: \.element.title) { index, group in
+                                    // A hairline between one section and the next, as Home's.
+                                    if index > 0 { Rectangle().fill(Theme.border).frame(height: Theme.hairline) }
                                     ShortcutGroupView(group: group)
                                 }
                             }
