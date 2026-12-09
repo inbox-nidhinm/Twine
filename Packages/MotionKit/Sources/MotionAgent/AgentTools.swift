@@ -31,13 +31,17 @@ extension TwineAgent {
             The open project. With no arguments, an outline: the composition, every layer (id, type, box, look, children, front first) \
             and every action (id, layer, kind, start, duration, easing, values). parent_id outlines only what is inside one group or \
             frame, depth limits how many levels of children are listed (deeper groups give child_count), and include gives only \
-            layers or only actions. A large project's outline stops at a shallower depth (the reply's depth) and leaves out actions \
-            past \(ProjectOutline.actionLimit) (actions_left_out, each layer's action_count); ask again with these to see the rest. \
+            layers or only actions. A large project's outline is cut short and says so: it lists at most \(ProjectOutline.layerLimit) \
+            layers at the top level, front first (layers_left_out; ask again with offset, the number already listed, for the next), \
+            stops at a shallower \
+            depth (the reply's depth), and with more than \(ProjectOutline.actionLimit) actions leaves all of them out \
+            (actions_left_out, and each layer's action_count); include: actions lists every one. \
             With layer_ids or action_ids, their exact file JSON, which update_layers and update_actions patch. full: true gives the \
             whole file.
             """,
                   schema(["parent_id": string("A group or frame: outline only what is inside it"),
                           "depth": number("Levels of children to list, 1 being only the top"),
+                          "offset": number("Top-level layers to skip, front first, for the next page"),
                           "include": enumeration(["layers", "actions"], "Only this half of the outline"),
                           "layer_ids": ids("Layers to give whole, with their actions"), "action_ids": ids("Actions to give whole"),
                           "full": boolean("The whole project file; long")])),
@@ -73,7 +77,7 @@ extension TwineAgent {
             Groups, frames, ungroups, moves into another parent, restacks or masks layers, keeping them where they are on screen \
             and carrying their actions. group and frame need layers sharing a parent; use_as_mask makes the back one mask the rest. \
             Gives back the layers arranged (the new group or frame, or an ungroup's freed layers), each with its parent_id and \
-            index, 0 at the back.
+            index, 0 at the back. Their siblings' indexes shift too and are not given back: get_project shows the new order.
             """,
                   schema(["operation": enumeration(["group", "frame", "ungroup", "move", "bring_forward", "send_backward",
                                                     "bring_to_front", "send_to_back", "use_as_mask", "remove_mask"], "What to do"),

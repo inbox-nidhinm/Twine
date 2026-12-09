@@ -307,6 +307,30 @@ struct TwineAgentTests {
         #expect(all["actions"]?.array?.count == 250)
     }
 
+    @Test func aFlatProjectsOutlineComesInPagesFrontFirst() async throws {
+        var p = Project()
+        for i in 0..<650 {
+            let layer = LayerFactory.shape(.rectangle, in: Box(origin: .zero, size: Size2(10, 10)), name: "L\(i)")
+            p.layers.append(layer)
+            p.actions.append(Action(target: layer.id, start: 0, duration: 1, easing: .default,
+                                    spec: .opacity(OpacityAction(initial: 0, end: 1))))
+        }
+        let agent = TwineAgent(host: TestHost(p))
+        let first = try await call(agent, "get_project", ["include": "layers"])
+        #expect(first["layers"]?.array?.count == 300)
+        #expect(first["layers"]?.array?.first?["name"]?.string == "L649")
+        #expect(first["layers_left_out"]?.number == 350)
+        let last = try await call(agent, "get_project", ["offset": 600])
+        #expect(last["layers"]?.array?.map { $0["name"]?.string } == (0..<50).reversed().map { "L\($0)" })
+        #expect(last["layers_left_out"]?.number == 600)
+        // Only the listed layers' actions.
+        #expect(last["actions"]?.array?.count == 50)
+        // Asked for only the actions, every one comes.
+        let actions = try await call(agent, "get_project", ["include": "actions"])
+        #expect(actions["actions"]?.array?.count == 650)
+        #expect(actions["layers_left_out"] == nil)
+    }
+
     @Test func arrangingGivesBackOnlyTheLayersArranged() async throws {
         let host = TestHost()
         let agent = TwineAgent(host: host)

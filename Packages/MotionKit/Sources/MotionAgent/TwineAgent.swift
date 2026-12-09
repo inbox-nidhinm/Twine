@@ -189,7 +189,9 @@ public final class TwineAgent {
         }
         let depth = try a.int("depth")
         if let depth, depth < 1 { throw AgentError("depth is 1 or more") }
-        return .json(ProjectOutline.project(p, parent: parent, depth: depth, include: include))
+        let offset = try a.int("offset") ?? 0
+        if offset < 0 { throw AgentError("offset is 0 or more") }
+        return .json(ProjectOutline.project(p, parent: parent, depth: depth, include: include, offset: offset))
     }
 
     private func describe(_ a: Arguments) throws -> ToolOutput {

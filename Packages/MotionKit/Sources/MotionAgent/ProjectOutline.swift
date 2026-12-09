@@ -30,11 +30,23 @@ enum ProjectOutline {
 
     /// The outline of the whole project, or of the layers inside `parent`,
     /// listed `depth` levels down (a group or frame below that gives its
-    /// `child_count`), with the actions on the layers listed.
-    static func project(_ p: Project, parent: UUID? = nil, depth: Int? = nil, include: Include? = nil) -> JSONValue {
-        let top = parent.map { p.layer(withID: $0)?.children ?? [] } ?? p.layers
+    /// `child_count`), with the actions on the layers listed. The top level
+    /// lists at most `layerLimit` layers, front first, from `offset`: a flat
+    /// 5,000 layer project would otherwise come back whole at any depth.
+    static func project(_ p: Project, parent: UUID? = nil, depth: Int? = nil, include: Include? = nil,
+                        offset: Int = 0) -> JSONValue {
+        let all = parent.map { p.layer(withID: $0)?.children ?? [] } ?? p.layers
         var o: [String: JSONValue] = ["composition": composition(p.composition)]
         if let parent { o["parent_id"] = .string(parent.uuidString) }
+
+        // Stored back to front, listed front first: a page counts from the front.
+        var top = all
+        if include != .actions, offset > 0 || all.count > layerLimit {
+            let end = max(all.count - offset, 0), start = max(end - layerLimit, 0)
+            top = Array(all[start..<end])
+            if offset > 0 { o["offset"] = .number(Double(offset)) }
+            if top.count < all.count { o["layers_left_out"] = .number(Double(all.count - top.count)) }
+        }
 
         // Without a depth asked for, list as deep as stays within the limit
         // (with no layers listed, every action counts).
@@ -54,7 +66,7 @@ enum ProjectOutline {
 
         var shown = Set<UUID>()
         gather(top, depth: reach, into: &shown)
-        let whole = parent == nil && reach >= levels.count
+        let whole = parent == nil && reach >= levels.count && top.count == all.count
         let actions = whole ? ActionEditing.timeline(in: p) : ActionEditing.timeline(in: p).filter { shown.contains($0.targetLayerID) }
         var showsActions = include != .layers
         if include == nil, actions.count > actionLimit {
