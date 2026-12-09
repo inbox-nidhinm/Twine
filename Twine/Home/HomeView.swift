@@ -410,20 +410,22 @@ struct HomeView: View {
             // the card and as tall as that makes it, up to a square for a
             // tall one, with nothing filling around it.
             ProjectThumbnail(item: item, side: card - cardPad * 2, radius: thumbRadius, fillsWidth: true)
-                .overlay(alignment: .topLeading) {
-                    if library.isLatest(item) { LatestTag().padding(Theme.space8) }
-                }
 
             Group {
                 if renaming == item.url {
                     renameField(item)
                         .padding(.top, Theme.space8)
                 } else {
-                    Text(item.name)
-                        .font(ThemeFont.label)
-                        .foregroundStyle(Theme.textPrimary)
-                        .lineLimit(1)
-                        .padding(.top, Theme.space10)
+                    // The Latest tag sits after the name, not on the picture.
+                    HStack(spacing: Theme.space6) {
+                        Text(item.name)
+                            .font(ThemeFont.label)
+                            .foregroundStyle(Theme.textPrimary)
+                            .lineLimit(1)
+                        if library.isLatest(item) { LatestTag() }
+                    }
+                    .frame(height: Theme.latestTag)
+                    .padding(.top, Theme.space8)
                     // The date only; in All Projects, after the folder it is in.
                     Text([library.selectedFolder == nil ? item.folder?.lastPathComponent : nil,
                           item.modified.formatted(date: .abbreviated, time: .omitted)].compactMap { $0 }.joined(separator: " · "))
