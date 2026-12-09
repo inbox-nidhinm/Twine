@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 329
+    static let pushes = 330
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -50,6 +50,8 @@ enum VersionHistory {
             "Home is a tab: going Home no longer closes the project you were in. Closing a tab saves the project and shows the tab to its right, or to its left, or Home.",
             "Keys for tabs: ⌘T for a new tab, ⌘W to close the tab, ⌘1 for Home, ⌘2 to ⌘8 for the projects by place and ⌘9 for the last, ⌃Tab and ⌃⇧Tab for the next and the one before. They are on the shortcuts card.",
             "The editor is one flush surface: the tab bar, Layers, the canvas, the inspector and the timeline meet edge to edge with a hairline between, where they floated as rounded cards with gaps. The canvas has the space between the panels to itself, and a hidden panel hands it more. The layers panel's header keeps the project's name and specs. Pictures saved at the old, smaller size are drawn again by themselves when Twine opens, without opening a project or changing any order. Home's cards are twice the size and share the shelf's whole width between them, so a project's picture is easier to read; a picture taller than 3 wide by 4 tall is cut to that shape, its top showing, and Home can be a list instead, a line a project with a small picture, its folder and its date: two buttons beside the order choose. The Export button at the top of the inspector is the same blue. Home's header has one blue Create new button, with Blank file and Start from template under it, and an icon for the order, which can now be Last opened as well as Last edited or Name. Home's sidebar is flush the same way, with Twine's symbol and wordmark over a line across it, level with the line under the shelf's title.",
+        ], fixes: [
+            "A large project's picture on Home keeps up while its tab is open. Projects slow to draw left their picture until they closed, which a tab no longer does when you go Home, so a frame chosen as the thumbnail did not show. The picture is now drawn when a frame is chosen, when you leave the project's tab, and at launch for any left behind.",
         ], misc: [
             "Home's search field, which narrowed the shelf to names holding what was typed, went with the move: the search card finds projects by name.",
             "Hide Layers and Hide Inspector moved from ⌘1 and ⌘2 to ⌥⌘1 and ⌥⌘2, to make room for the tabs' keys.",

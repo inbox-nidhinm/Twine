@@ -82,6 +82,8 @@ final class EditorWindowController: NSWindowController, NSMenuItemValidation {
         controller.stop()
         // The export screen's preview too: a tab out of sight plays nothing.
         editor.exportPlayer?.pause()
+        // Home may show next: a picture that saves have left behind is drawn.
+        (document as? ProjectDocument)?.refreshThumbnailIfStale()
     }
 
     /// Closes the tab's project: typing finishes, playback, menus and any

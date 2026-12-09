@@ -21,10 +21,20 @@ extension Library {
         Self.sharpening = true
         let open = Set(NSDocumentController.shared.documents.compactMap { $0.fileURL?.standardizedFileURL })
         // The ones whose picture is smaller than a save would make it now.
+        // Or whose picture is older than its last save: a project slow to
+        // draw leaves its picture to be drawn as it closes, and one still
+        // open in a tab when Twine quit never got there.
+        func date(_ item: Item, _ name: String) -> Date? {
+            (try? item.url.appendingPathComponent(name).resourceValues(forKeys: [.contentModificationDateKey]))?
+                .contentModificationDate
+        }
         let stale = items.filter { item in
             guard !open.contains(item.url.standardizedFileURL), let image = item.thumbnail else { return false }
             let pixels = image.representations.map { max($0.pixelsWide, $0.pixelsHigh) }.max() ?? 0
-            return pixels > 0 && Double(pixels) < Thumbnail.longSide - 1
+            if pixels > 0 && Double(pixels) < Thumbnail.longSide - 1 { return true }
+            guard let saved = date(item, ProjectFormat.documentFileName),
+                  let drawn = date(item, ProjectFormat.thumbnailFileName) else { return false }
+            return saved.timeIntervalSince(drawn) > 5
         }
         guard !stale.isEmpty else { return }
         Task { @MainActor in
@@ -59,8 +69,11 @@ extension Library {
         guard let png = Thumbnail.png(of: project, pictures: pictures, media: media) else { return false }
         let file = url.appendingPathComponent(ProjectFormat.thumbnailFileName)
         let fm = FileManager.default
-        // Its date is kept: Home orders by it, and nothing was edited.
-        let date = (try? fm.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date
+        // Its date is kept, or brought up to the project's last save if
+        // that is later (so it is not taken for stale again): Home orders
+        // by the later of the two, which stays what it was either way.
+        func modified(_ url: URL) -> Date? { (try? fm.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date }
+        let date = [modified(file), modified(url.appendingPathComponent(ProjectFormat.documentFileName))].compactMap { $0 }.max()
         guard (try? png.write(to: file, options: .atomic)) != nil else { return false }
         if let date { try? fm.setAttributes([.modificationDate: date], ofItemAtPath: file.path) }
         return true

@@ -246,7 +246,15 @@ final class ProjectDocument: NSDocument {
                 self.editorController?.releaseUnusedMedia()
                 guard self.isDocumentEdited else { return }
                 self.autosave(withImplicitCancellability: false) { [weak self] error in
-                    MainActor.assumeIsolated { self?.noteSave(error) }
+                    MainActor.assumeIsolated {
+                        self?.noteSave(error)
+                        // The home screen, if it is what shows, reads the
+                        // picture just saved: the project is still open in
+                        // its tab, so nothing else would tell it.
+                        if error == nil, OpenProjects.shared.active == nil {
+                            HomeWindowController.shared.library.refresh()
+                        }
+                    }
                 }
             }
         }
@@ -284,16 +292,39 @@ final class ProjectDocument: NSDocument {
     private var thumbnailIsStale = false
     /// Longer than this, and saves while editing leave the thumbnail alone.
     private static let slowThumbnail = 0.05
+    /// The frame the picture last drawn shows (nil inside for the first
+    /// frame), unknown until one is drawn; and whether the next save draws
+    /// the picture however slow it is.
+    private var drawnThumbnailTime: Double??
+    private var drawsThumbnailNext = false
+
+    /// The project's tab has been set aside, so the home screen may be
+    /// showing its picture: one left as it was by saves is drawn now, by a
+    /// save of its own, a moment on.
+    func refreshThumbnailIfStale() {
+        guard thumbnailIsStale, !isClosed else { return }
+        drawsThumbnailNext = true
+        updateChangeCount(.changeDone)
+    }
 
     /// The thumbnail to save, or nil to keep the one in the package. Only
     /// the home screen shows it, and only once the project is closed, so
     /// while it is slow it is drawn once, on closing, rather than with every
     /// save a second after each edit.
+    ///
+    /// Two things draw it all the same (10 December 2026): a new frame
+    /// chosen for it from the playhead's menu, and the project's tab being
+    /// set aside (`refreshThumbnailIfStale`). With tabs a project stays
+    /// open while the home screen shows, so a slow project's picture never
+    /// caught up: the user chose a frame for one and Home kept the old one.
     private func thumbnailForSaving(_ project: Project) -> Data? {
-        if thumbnailIsSlow {
+        let chosenAnew = drawnThumbnailTime.map { $0 != project.thumbnailTime } ?? false
+        if thumbnailIsSlow, !drawsThumbnailNext, !chosenAnew {
             thumbnailIsStale = true
             return nil
         }
+        drawsThumbnailNext = false
+        drawnThumbnailTime = .some(project.thumbnailTime)
         let began = CACurrentMediaTime()
         let made = thumbnail(of: project)
         thumbnailIsSlow = CACurrentMediaTime() - began > Self.slowThumbnail
