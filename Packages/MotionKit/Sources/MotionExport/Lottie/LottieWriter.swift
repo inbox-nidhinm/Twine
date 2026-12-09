@@ -25,6 +25,7 @@ public enum LottieOmission: String, CaseIterable, Sendable {
     case tiledPictures = "Tiled pictures"
     case pictureStrokes = "Picture strokes"
     case linearBurn = "Linear Burn"
+    case fillBlends = "Fills' blend modes"
     case emoji = "Emoji"
 }
 

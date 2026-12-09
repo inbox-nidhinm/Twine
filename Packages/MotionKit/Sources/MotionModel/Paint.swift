@@ -7,11 +7,36 @@ public struct Fill: Codable, Sendable, Equatable, Identifiable {
     public let id: UUID
     public var isEnabled: Bool
     public var paint: Paint
+    /// How this fill blends with the fills under it and, in a layer that
+    /// is not gathered into one picture, with what is behind the layer, as
+    /// Figma's fills do (9 December 2026). Left out of the file at Normal.
+    public var blendMode: BlendMode
 
-    public init(id: UUID = UUID(), isEnabled: Bool = true, paint: Paint) {
+    public init(id: UUID = UUID(), isEnabled: Bool = true, paint: Paint, blendMode: BlendMode = .normal) {
         self.id = id
         self.isEnabled = isEnabled
         self.paint = paint
+        self.blendMode = blendMode
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, isEnabled, paint, blendMode
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        isEnabled = try c.decode(Bool.self, forKey: .isEnabled)
+        paint = try c.decode(Paint.self, forKey: .paint)
+        blendMode = try c.decodeIfPresent(BlendMode.self, forKey: .blendMode) ?? .normal
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(isEnabled, forKey: .isEnabled)
+        try c.encode(paint, forKey: .paint)
+        if blendMode != .normal { try c.encode(blendMode, forKey: .blendMode) }
     }
 }
 

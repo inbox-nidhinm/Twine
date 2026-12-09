@@ -35,6 +35,7 @@ struct LottieOmissions {
         }
         if let look = layer.look {
             for paint in look.fills { note(paint) }
+            if look.fillBlends.contains(where: { $0 != .normal }) { found.insert(.fillBlends) }
             for stroke in look.strokes {
                 if case .image = stroke.paint { found.insert(.pictureStrokes) } else { note(stroke.paint) }
             }

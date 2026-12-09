@@ -1315,6 +1315,7 @@ final class Node {
         let bounds = CGRect(origin: .zero, size: size.cg)
         for (i, fill) in shape.fills.enumerated() {
             paintLayers[i].update(paint: fill, stroke: nil, path: path, rule: shape.fillRule.ca, bounds: bounds, media: media)
+            paintLayers[i].blend(i < shape.fillBlends.count ? shape.fillBlends[i] : .normal)
         }
         for (i, stroke) in shape.strokes.enumerated() {
             paintLayers[shape.fills.count + i].update(paint: stroke.paint, stroke: stroke, path: path, rule: shape.fillRule.ca,
@@ -1519,6 +1520,15 @@ private final class PaintLayers {
     private var across: CAReplicatorLayer?
     private var down: CAReplicatorLayer?
     private let flipsContents: Bool
+    private var blend = BlendMode.normal
+
+    /// A fill's own blend mode: with the fills under it, and with what is
+    /// behind the layer while the layer is not gathered into one picture.
+    func blend(_ mode: BlendMode) {
+        if mode == blend { return }
+        blend = mode
+        root.compositingFilter = Blending.filter(for: mode)
+    }
 
     /// The most tiles drawn along either side, so a tiny tile cannot ask for
     /// millions of copies.

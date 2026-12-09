@@ -107,7 +107,7 @@ const card = node("FRAME", {
     node("LINE", { name: "Rule", absoluteTransform: translate(116, 190), width: 288, height: 0, strokes: [solid(0, 0, 0)], strokeWeight: 2, strokeCap: "ROUND" }),
     node("STICKY", { name: "Note", absoluteTransform: translate(300, 180), width: 20, height: 20 }),
     node("POLYGON", { name: "Rounded Polygon", absoluteTransform: translate(330, 180), width: 30, height: 30, pointCount: 6,
-      cornerRadius: 5, fills: [solid(0.2, 0.8, 0.4)] }),
+      cornerRadius: 5, fills: [solid(0.2, 0.8, 0.4), Object.assign(solid(1, 0, 0, 0.4), { blendMode: "MULTIPLY" })] }),
     // A background of pictures stacked on a colour: only the top one is kept.
     node("FRAME", { name: "Stacked", absoluteTransform: translate(340, 200), width: 60, height: 40, clipsContent: true,
       topLeftRadius: 6, topRightRadius: 6, bottomRightRadius: 6, bottomLeftRadius: 6, cornerRadius: 6, children: [],
@@ -168,6 +168,8 @@ vm.runInNewContext(code, { figma: figma, __html__: "", console: console, Math: M
   assert(payload.warnings.some(function (w) { return w.indexOf("Card") === 0; }), "the left-out gradient is said");
   assert.ok(payload.images["photo-hash"], "the photo travels with the copy");
   const stacked = frame.children[frame.children.length - 1];
+  assert.deepStrictEqual(frame.children[12].fills.map(function (f) { return f.blend || "NORMAL"; }), ["NORMAL", "MULTIPLY"],
+    "a fill keeps its own blend mode");
   assert.deepStrictEqual(stacked.fills.map(function (f) { return f.image || f.type; }), ["SOLID", "top"], "only the top picture is kept");
   assert(!payload.images["under-1"] && !payload.images["under-2"] && payload.images["top"], "and only it is copied");
   assert.strictEqual(frame.children[1].text.letterSpacing, -0.48);

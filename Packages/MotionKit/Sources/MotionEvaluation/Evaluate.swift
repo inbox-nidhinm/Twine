@@ -704,6 +704,9 @@ private func resolve(_ shape: ShapeContent, size: Size2, state: LayerState, pict
                               trimmed: trimmed?.path, dashStarts: trimmed?.starts ?? [])
     }
     var resolved = ResolvedShape(path: path, isClosed: closed, fillRule: shape.fillRule, fills: fills, strokes: strokes)
+    if shape.fills.contains(where: { $0.isEnabled && $0.blendMode != .normal }) {
+        resolved.fillBlends = shape.fills.filter(\.isEnabled).map(\.blendMode)
+    }
     switch shape.geometry {
     case .rectangle(let radii) where radii.isUniform:
         resolved.roundedBox = min(max(radii.topLeft, 0), max(min(size.width, size.height), 0) / 2)

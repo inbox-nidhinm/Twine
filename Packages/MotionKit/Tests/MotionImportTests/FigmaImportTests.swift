@@ -44,6 +44,26 @@ private func near(_ a: Double, _ b: Double, _ e: Double = 1e-6) -> Bool { abs(a 
         #expect(r.bounds == Box(minX: 100, minY: 50, maxX: 300, maxY: 170))
     }
 
+    /// A fill keeps its own blend mode. A shape that is one fill and
+    /// nothing else takes the mode as the layer's, which is what reaches
+    /// behind the layer in Twine, as that fill does in Figma.
+    @Test func fillsKeepTheirBlendModes() throws {
+        let json = payload(##"""
+        {"kind": "rectangle", "name": "Tinted", "transform": [1, 0, 0, 1, 0, 0], "width": 20, "height": 10,
+         "fills": [{"type": "SOLID", "color": {"r": 1, "g": 0, "b": 0}},
+                   {"type": "SOLID", "color": {"r": 0, "g": 0, "b": 1}, "opacity": 0.4, "blend": "MULTIPLY"}]},
+        {"kind": "rectangle", "name": "Lone", "transform": [1, 0, 0, 1, 0, 0], "width": 20, "height": 10, "blend": "PASS_THROUGH",
+         "fills": [{"type": "SOLID", "color": {"r": 1, "g": 0, "b": 0}, "visible": false},
+                   {"type": "SOLID", "color": {"r": 0, "g": 0, "b": 1}, "blend": "SCREEN"}]},
+        {"kind": "rectangle", "name": "Own", "transform": [1, 0, 0, 1, 0, 0], "width": 20, "height": 10, "blend": "DARKEN",
+         "fills": [{"type": "SOLID", "color": {"r": 0, "g": 0, "b": 1}, "blend": "SCREEN"}]}
+        """##)
+        let layers = try FigmaImport.read(json).layers
+        #expect(layers[0].look?.fills.map(\.blendMode) == [.normal, .multiply] && layers[0].blendMode == .normal)
+        #expect(layers[1].look?.fills.map(\.blendMode) == [.normal, .normal] && layers[1].blendMode == .screen)
+        #expect(layers[2].look?.fills.map(\.blendMode) == [.screen] && layers[2].blendMode == .darken)
+    }
+
     @Test func glassComesInWithFigmasSettings() throws {
         let json = payload(##"""
         {"kind": "rectangle", "name": "Pill", "transform": [1, 0, 0, 1, 0, 0], "width": 120, "height": 40, "radii": [20, 20, 20, 20],

@@ -185,6 +185,11 @@ struct PaintCard: View {
             if let now {
                 SegmentRow(selection: now.paint.kindName, options: kinds(now.layer, now.slot), title: { $0 },
                            icon: Icon.fillKind) { setKind($0) }
+                if case .fill(let i) = now.slot, let fill = now.layer.look?.fills[i] {
+                    MenuField(value: fill.blendMode.title, entries: { blendEntries(fill.blendMode, at: i) }, height: Theme.control)
+                        .help("Blend: how this fill mixes with the fills under it in the same layer")
+                        .padding(.top, Theme.space4)
+                }
                 controls(now.layer, now.paint)
                     .padding(.top, Theme.space4)
             }
@@ -192,6 +197,23 @@ struct PaintCard: View {
         // Gone with its paint, or when its layer is no longer the selection.
         .onChange(of: now == nil) { _, gone in if gone { menus.dismiss() } }
         .onChange(of: controller.selection) { _, selection in if !selection.contains(layerID) { menus.dismiss() } }
+    }
+
+    /// Figma's blend modes, in its groups, for the fill in this place of
+    /// the layer and of each of the others.
+    private func blendEntries(_ current: MotionModel.BlendMode, at i: Int) -> [MenuEntry] {
+        var entries: [MenuEntry] = []
+        for (g, group) in MotionModel.BlendMode.groups.enumerated() {
+            if g > 0 { entries.append(.separator) }
+            entries += group.map { mode in
+                .item(mode.title, checked: mode == current) {
+                    controller.editLooks([layerID] + others) { s in
+                        if s.fills.indices.contains(i) { s.fills[i].blendMode = mode }
+                    }
+                }
+            }
+        }
+        return entries
     }
 
     /// One picture fill a layer: Image is offered where it is, or on any

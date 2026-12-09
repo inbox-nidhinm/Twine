@@ -262,7 +262,7 @@ struct FigmaScene {
     // MARK: Look
 
     private mutating func look(_ f: Fields, into n: inout FigmaPayload.Node) {
-        n.fills = paints(f["fillPaints"]?.list ?? [], owner: n.name)
+        n.fills = paints(f["fillPaints"]?.list ?? [], owner: n.name, blends: f["type"]?.string != "TEXT")
         let strokes = paints(f["strokePaints"]?.list ?? [], owner: n.name)
         guard !strokes.isEmpty else { return }
         n.strokes = strokes
@@ -276,7 +276,7 @@ struct FigmaScene {
 
     /// Paints Twine draws, with one picture at most (the topmost shown), as
     /// the plugin keeps them.
-    private mutating func paints(_ list: [Kiwi.Value], owner: String) -> [FigmaPayload.Paint] {
+    private mutating func paints(_ list: [Kiwi.Value], owner: String, blends: Bool = false) -> [FigmaPayload.Paint] {
         let top = list.lastIndex { $0["type"]?.string == "IMAGE" && $0["visible"]?.bool != false }
             ?? list.lastIndex { $0["type"]?.string == "IMAGE" }
         var out: [FigmaPayload.Paint] = []
@@ -293,10 +293,13 @@ struct FigmaScene {
                 if visible { warn("\(owner) is painted with something Twine lacks, which was left out.") }
                 continue
             }
-            if visible, let mode = p["blendMode"]?.string, mode != "NORMAL", mode != "PASS_THROUGH" {
-                warn("\(owner) has a paint with its own blend mode, which came in as normal.")
-            }
             var paint = FigmaPayload.Paint(type: type, visible: visible, opacity: p["opacity"]?.double ?? 1)
+            if let mode = p["blendMode"]?.string, mode != "NORMAL", mode != "PASS_THROUGH" {
+                // A shape's or frame's fill keeps its mode; a stroke and a
+                // text's colour have none in Twine.
+                if blends { paint.blend = mode }
+                else if visible { warn("\(owner) has a paint with its own blend mode, which came in as normal.") }
+            }
             if let c = p["color"] { paint.color = Self.color(c) }
             if type.hasPrefix("GRADIENT") {
                 paint.stops = p["stops"]?.list.compactMap { s in
@@ -640,7 +643,7 @@ struct FigmaScene {
         let inRegion = Set(net.regions.flatMap { $0.loops.joined() })
         if groups.count == 1, inRegion.count == net.segments.count {
             n.paths = [FigmaPayload.PathData(rule: groups[0].evenOdd ? "EVENODD" : "NONZERO", d: groups[0].d)]
-            if let own = groups[0].fills { n.fills = paints(own, owner: base.name) }
+            if let own = groups[0].fills { n.fills = paints(own, owner: base.name, blends: true) }
             return n
         }
         // Otherwise a group: each region's paint as its own layer, the
@@ -651,7 +654,7 @@ struct FigmaScene {
             part.isMask = nil
             part.strokes = nil
             part.paths = [FigmaPayload.PathData(rule: g.evenOdd ? "EVENODD" : "NONZERO", d: g.d)]
-            if let own = g.fills { part.fills = paints(own, owner: base.name) }
+            if let own = g.fills { part.fills = paints(own, owner: base.name, blends: true) }
             parts.append(part)
         }
         if n.strokes?.isEmpty == false {

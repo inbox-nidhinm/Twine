@@ -225,6 +225,9 @@ public struct ResolvedShape: Sendable, Equatable {
     public var fillRule: FillRule
     /// Only the fills that are switched on, bottom first.
     public var fills: [ResolvedPaint]
+    /// Each fill's blend mode, in step with `fills`; empty when every one
+    /// is Normal, as nearly all are.
+    public var fillBlends: [BlendMode] = []
     public var strokes: [ResolvedStroke]
     /// The corner radius when the outline is the whole box with every
     /// corner rounded alike (a rectangle, or a circle filling a square),

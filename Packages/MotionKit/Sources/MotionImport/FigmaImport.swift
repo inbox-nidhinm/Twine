@@ -73,6 +73,8 @@ public struct FigmaPayload: Codable, Sendable {
         public var type: String
         public var visible: Bool?
         public var opacity: Double?
+        /// A fill's own blend mode, by Figma's name; nil is Normal.
+        public var blend: String?
         public var color: Color?
         public var stops: [Stop]?
         /// Gradients: `a b c d tx ty`, from the layer's box (0 to 1) into
@@ -306,6 +308,18 @@ private struct FigmaBuilder {
         layer.isLocked = node.locked ?? false
         layer.opacity = min(max(node.opacity ?? 1, 0), 1)
         layer.blendMode = Self.blend(node.blend)
+        // In Figma a fill's blend reaches what is behind a Pass Through
+        // layer; in Twine only the layer's own does. A shape that is one
+        // fill and nothing else draws the same with the mode on the layer.
+        if node.blend == nil || node.blend == "PASS_THROUGH", case .shape(var s) = layer.content,
+           !s.strokes.contains(where: \.isEnabled) {
+            let shown = s.fills.indices.filter { s.fills[$0].isEnabled }
+            if shown.count == 1, s.fills[shown[0]].blendMode != .normal {
+                layer.blendMode = s.fills[shown[0]].blendMode
+                s.fills[shown[0]].blendMode = .normal
+                layer.content = .shape(s)
+            }
+        }
         layer.effects = (node.effects ?? []).compactMap(Self.effect)
         return layer
     }
@@ -385,7 +399,9 @@ private struct FigmaBuilder {
         let top = paints.lastIndex { $0.type == "IMAGE" && $0.visible != false } ?? paints.lastIndex { $0.type == "IMAGE" }
         return paints.enumerated().compactMap { i, paint in
             guard paint.type != "IMAGE" || i == top else { return nil }
-            return self.paint(paint, size: Size2(node.width, node.height)).map { Fill(isEnabled: paint.visible ?? true, paint: $0) }
+            return self.paint(paint, size: Size2(node.width, node.height)).map {
+                Fill(isEnabled: paint.visible ?? true, paint: $0, blendMode: Self.blend(paint.blend))
+            }
         }
     }
 

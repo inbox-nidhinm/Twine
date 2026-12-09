@@ -651,7 +651,7 @@ struct FillSection: View {
         if shape.fills.contains(where: { $0.paint.isImage }) { return true }
         return others.contains { other in
             guard let fills = other.look?.fills, fills.count == shape.fills.count else { return true }
-            return zip(fills, shape.fills).contains { $0.paint != $1.paint || $0.isEnabled != $1.isEnabled }
+            return zip(fills, shape.fills).contains { $0.paint != $1.paint || $0.isEnabled != $1.isEnabled || $0.blendMode != $1.blendMode }
         }
     }
 

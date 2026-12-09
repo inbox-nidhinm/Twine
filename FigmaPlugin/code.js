@@ -301,16 +301,19 @@ function isFlattened(node) {
 }
 
 /// Paints Twine draws: solid colours, linear, radial and angular gradients, and
-/// pictures without filters, turned in quarters, blended normally.
+/// pictures without filters, turned in quarters. A shape's or frame's fill
+/// keeps its own blend mode; a stroke's or a text's needs a picture.
 function paintsNeedPicture(node) {
   const lists = [];
-  if ("fills" in node && node.fills !== figma.mixed) lists.push(keptPaints(node.fills));
+  const fills = "fills" in node && node.fills !== figma.mixed ? keptPaints(node.fills) : null;
+  if (fills) lists.push(fills);
   if ("strokes" in node) lists.push(node.strokes);
   for (const list of lists) {
+    const blends = list === fills && node.type !== "TEXT";
     for (const p of list) {
       if (p.visible === false) continue;
       if (DRAWN_PAINTS.indexOf(p.type) < 0) return true;
-      if (p.blendMode && p.blendMode !== "NORMAL" && p.blendMode !== "PASS_THROUGH") return true;
+      if (!blends && p.blendMode && p.blendMode !== "NORMAL" && p.blendMode !== "PASS_THROUGH") return true;
       if (p.type === "IMAGE") {
         const f = p.filters || {};
         if (["exposure", "contrast", "saturation", "temperature", "tint", "highlights", "shadows"].some(function (k) { return f[k]; })) return true;
@@ -446,6 +449,7 @@ function paints(list, context) {
   if (!list || list === figma.mixed) return [];
   return keptPaints(list).map(function (p) {
     const out = { type: p.type, visible: p.visible !== false, opacity: p.opacity === undefined ? 1 : p.opacity };
+    if (p.blendMode && p.blendMode !== "NORMAL" && p.blendMode !== "PASS_THROUGH") out.blend = p.blendMode;
     if (p.type === "SOLID") out.color = { r: p.color.r, g: p.color.g, b: p.color.b, a: 1 };
     if (p.type === "GRADIENT_LINEAR" || p.type === "GRADIENT_RADIAL" || p.type === "GRADIENT_ANGULAR") {
       out.stops = p.gradientStops.map(function (s) {

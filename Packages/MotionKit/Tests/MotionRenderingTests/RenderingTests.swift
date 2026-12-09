@@ -622,6 +622,53 @@ private enum BlendMaths {
         }
         #expect(off.isEmpty, "\(off.joined(separator: "; "))")
     }
+
+    private func close(_ p: (r: Int, g: Int, b: Int, a: Int), _ mode: BlendMode, _ under: RGBA, _ over: RGBA) -> Bool {
+        let want = BlendMaths.blend(mode, (under.r, under.g, under.b), (over.r, over.g, over.b))
+        let got = (Double(p.r) / 255, Double(p.g) / 255, Double(p.b) / 255)
+        return max(abs(got.0 - want.0), abs(got.1 - want.1), abs(got.2 - want.2)) <= (mode == .softLight ? 0.06 : 0.03)
+    }
+
+    /// A fill's own blend mode blends it with the fill under it, in a
+    /// shape and in a frame, whatever the layer's own mode.
+    @Test func aFillBlendsWithTheFillsUnderIt() throws {
+        let under = RGBA(0.2, 0.4, 0.8), over = RGBA(0.8, 0.6, 0.2)
+        var off: [String] = []
+        for mode in BlendMode.allCases where mode != .normal {
+            let fills = [Fill(paint: .color(under)), Fill(paint: .color(over), blendMode: mode)]
+            var square = shape(fill: nil, at: Vec2(0, 0), size: Size2(32, 64))
+            square.content = .shape(ShapeContent(geometry: .rectangle(cornerRadii: .zero), fills: fills))
+            var group = GroupContent(children: [])
+            group.frame = FrameStyle(fills: fills, strokes: [], cornerRadii: .zero)
+            var frame = Layer(name: "F", content: .group(group), size: Size2(32, 64), position: Vec2(32, 0))
+            frame.transform.anchor = .zero
+            let image = try render(Project(composition: Composition(width: 64, height: 64, background: Background(color: RGBA(1, 1, 1))),
+                                           layers: [square, frame]))
+            if !close(pixel(image, 16, 32), mode, under, over) { off.append("shape \(mode.rawValue)") }
+            if !close(pixel(image, 48, 32), mode, under, over) { off.append("frame \(mode.rawValue)") }
+        }
+        #expect(off.isEmpty, "\(off.joined(separator: "; "))")
+    }
+
+    /// A fill blends only inside its layer: a lone fill's mode changes
+    /// nothing (the layer's own blend mode is what reaches behind it), and
+    /// a fill switched off does not shift the modes of those above it.
+    @Test func aFillBlendsOnlyInsideItsLayer() throws {
+        let ground = RGBA(0.2, 0.4, 0.8), under = RGBA(0.9, 0.5, 0.3), over = RGBA(0.8, 0.6, 0.2)
+        var square = shape(fill: nil, at: Vec2(16, 16), size: Size2(32, 32))
+        square.content = .shape(ShapeContent(geometry: .rectangle(cornerRadii: .zero),
+                                             fills: [Fill(paint: .color(over), blendMode: .multiply)]))
+        let composition = Composition(width: 64, height: 64, background: Background(color: ground))
+        let alone = pixel(try render(Project(composition: composition, layers: [square])), 32, 32)
+        #expect(abs(alone.r - 204) <= 2 && abs(alone.g - 153) <= 2 && abs(alone.b - 51) <= 2)
+
+        square.content = .shape(ShapeContent(geometry: .rectangle(cornerRadii: .zero), fills: [
+            Fill(paint: .color(under)),
+            Fill(isEnabled: false, paint: .color(RGBA(0, 0, 0)), blendMode: .screen),
+            Fill(paint: .color(over), blendMode: .multiply),
+        ]))
+        #expect(close(pixel(try render(Project(composition: composition, layers: [square])), 32, 32), .multiply, under, over))
+    }
 }
 
 @Suite(.serialized) struct ShadowRenderingTests {

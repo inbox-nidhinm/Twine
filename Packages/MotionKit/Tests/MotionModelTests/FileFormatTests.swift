@@ -191,6 +191,16 @@ func kitchenSinkProject() -> Project {
         }
     }
 
+    /// A fill's blend mode is written only when it is not Normal, and a
+    /// fill saved before fills had one opens as Normal.
+    @Test func aFillsBlendModeIsKeptAndLeftOutAtNormal() throws {
+        let plain = Fill(paint: .color(RGBA(1, 0, 0))), blended = Fill(paint: .color(RGBA(0, 0, 1)), blendMode: .multiply)
+        let data = try JSONEncoder().encode([plain, blended])
+        let text = String(decoding: data, as: UTF8.self)
+        #expect(text.components(separatedBy: "blendMode").count == 2)
+        #expect(try JSONDecoder().decode([Fill].self, from: data) == [plain, blended])
+    }
+
     @Test func layersSavedBeforeBlendModesStillOpenAsNormal() throws {
         var layer = Layer(name: "L", content: .shape(ShapeContent(geometry: .line)), size: Size2(1, 1), position: .zero)
         let data = try JSONEncoder().encode(layer)
