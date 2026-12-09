@@ -37,6 +37,8 @@ final class HomeWindowController: NSWindowController {
     /// files and the thumbnails of projects saved since.
     func didShow() {
         library.refresh()
+        // Pictures saved smaller than cards now show them are drawn again.
+        library.sharpenThumbnails()
     }
 
     /// Raises the ⌘K search card, or with it up, puts it away.

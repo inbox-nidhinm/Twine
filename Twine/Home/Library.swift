@@ -125,6 +125,10 @@ final class Library {
 
     func count(in folder: Folder) -> Int { items.filter { $0.folder == folder.url }.count }
 
+    /// Lets go of what was read of `url`, so the next `refresh` reads its
+    /// picture again though its date is the same.
+    func forget(_ url: URL) { read[url] = nil }
+
     /// What each project's files held when last read, by when it was saved.
     @ObservationIgnored private var read: [URL: (modified: Date, composition: Composition?, thumbnail: NSImage?)] = [:]
 
