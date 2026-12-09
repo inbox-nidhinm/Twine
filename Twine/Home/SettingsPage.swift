@@ -27,9 +27,8 @@ struct SettingsPage: View {
                 .displayTitle(21)
                 .foregroundStyle(Theme.textPrimary)
                 .padding(.leading, margin)
-                .padding(.bottom, Theme.space12)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: titleBlock, alignment: .bottom)
+                .frame(height: titleBlock)
                 .contentShape(Rectangle())
                 .gesture(WindowDragGesture())
 

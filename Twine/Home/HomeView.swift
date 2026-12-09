@@ -30,10 +30,11 @@ struct HomeView: View {
     /// `panelWidth`, the column the
     /// editor's layers panel takes, so the two screens share a left edge.
     private let sidebar: CGFloat = Theme.panelWidth
-    /// Where the rule under both titles lands from the top of the window.
-    /// Shared with Settings, so both titles sit on one line. Below
-    /// the tab bar, which took the traffic lights' room from it.
-    private let titleBlock: CGFloat = 94 - Theme.tabBarHeight
+    /// How tall the band holding the titles is, under the tab bar: the
+    /// sidebar's wordmark, the shelf's title and Settings' share it, each
+    /// centred in it, so they sit on one line over one rule across the
+    /// window (9 December 2026: 54 before, with the titles on its foot).
+    private let titleBlock: CGFloat = Theme.homeTitleBand
     /// re-Flip's card: 158 wide, a square thumbnail inset 5, the name and
     /// date inset 12 under it, and 12 of foot.
     private let card: CGFloat = 158
@@ -118,6 +119,19 @@ struct HomeView: View {
 
     private var sidebarColumn: some View {
         VStack(alignment: .leading, spacing: 0) {
+            // The wordmark, back over the rows (9 December 2026), with a
+            // rule under it across the whole panel, level with the shelf's.
+            Text("Twine")
+                .displayTitle(21)
+                .foregroundStyle(Theme.textPrimary)
+                .padding(.horizontal, Theme.panelPad)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: titleBlock)
+
+            Rectangle().fill(Theme.border)
+                .frame(height: Theme.hairline)
+                .padding(.bottom, Theme.rowGap)
+
             // The folders scroll when there are more than fit (5 October
             // 2026): before, every one made the sidebar taller and the window
             // grew to hold it. Settings stays at the foot, outside.
@@ -150,7 +164,6 @@ struct HomeView: View {
             // Parts the list from Settings, as the title is parted from it.
             Rectangle().fill(Theme.border)
                 .frame(height: Theme.hairline)
-                .padding(.horizontal, Theme.panelPad)
                 .padding(.top, Theme.rowGap)
                 .padding(.bottom, Theme.rowGap)
 
@@ -161,7 +174,6 @@ struct HomeView: View {
             }
             .padding(.bottom, Theme.rowGap)
         }
-        .padding(.top, Theme.rowGap)
         .frame(width: sidebar)
         .frame(maxHeight: .infinity)
         // Flush with the tab bar and the shelf, as the editor's panels are
@@ -315,8 +327,7 @@ struct HomeView: View {
             // Wider than the title's own inset: a filled control that close to
             // the edge reads as though it is about to fall off it.
             .padding(.trailing, margin + 10)
-            .padding(.bottom, Theme.space12)
-            .frame(height: titleBlock, alignment: .bottom)
+            .frame(height: titleBlock)
             .contentShape(Rectangle())
             .gesture(WindowDragGesture())
 

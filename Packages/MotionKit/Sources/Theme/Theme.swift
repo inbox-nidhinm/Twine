@@ -224,6 +224,9 @@ public enum Theme {
     /// Home's search field and sort menu, beside the New buttons.
     public static let homeSearch: CGFloat = 168
     public static let homeSort: CGFloat = 112
+    /// The band under the tab bar that holds Home's titles, each centred
+    /// in it.
+    public static let homeTitleBand: CGFloat = 76
     /// The New project tab's page (9 December 2026): its column, how far
     /// down it starts, its two option tiles, a recent project's row and
     /// the picture in it.
