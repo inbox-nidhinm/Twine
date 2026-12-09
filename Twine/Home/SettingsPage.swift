@@ -224,6 +224,28 @@ struct SettingsPage: View {
                    help: "Each finished export is shown in the Finder") {
                 settings.revealsExports.toggle()
             }
+            dashes
+            toggle(.check, "Notify when done", isOn: settings.notifiesExports,
+                   help: "A notification from macOS when an export finishes or fails. Click it to show the file in the Finder.") {
+                notifyExports(!settings.notifiesExports)
+            }
+        }
+        // Switched off in System Settings since, the switch says so.
+        .task {
+            if settings.notifiesExports, await ExportNotice.isRefused() { settings.notifiesExports = false }
+        }
+    }
+
+    /// Turning it on asks macOS, which asks the user the first time. When
+    /// they have refused, the switch goes back and a note says where to
+    /// allow it.
+    private func notifyExports(_ on: Bool) {
+        settings.notifiesExports = on
+        guard on else { return }
+        Task {
+            guard await !ExportNotice.allow() else { return }
+            settings.notifiesExports = false
+            library.say("Allow notifications for Twine in System Settings")
         }
     }
 

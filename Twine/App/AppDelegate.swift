@@ -44,6 +44,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // AI apps reach Twine through its socket, while Settings allows it.
         AgentService.shared.update()
+        // Clicks on an export's notification come back through this.
+        ExportNotice.start()
         // A project double-clicked in the Finder arrives around now. Waiting a
         // turn lets it open first, so the home screen only shows if nothing did.
         DispatchQueue.main.async {

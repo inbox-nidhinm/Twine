@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 343
+    static let pushes = 344
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -65,6 +65,7 @@ enum VersionHistory {
             "Noise and Texture, Figma's two effects, from the Effects menu on any layer. Noise scatters grain over the layer in one colour, two, or many, with a size and a density. Texture roughens the layer's edges and insides by a size and a radius.",
             "A cropped picture can be turned to any angle inside its crop: Angle in the picture's Adjust card.",
             "More comes across from Figma as itself, by the plugin and by a plain copy and paste: a text's stroke and its OpenType features, boolean shapes as one merged shape, luminance masks, picture adjustments, progressive blurs, corner smoothing, borders with a different width on each side, diamond gradients, arrowheads, crops turned to any angle, several pictures on one layer, Noise and Texture. Each used to arrive as a flat picture, as letter shapes or not at all.",
+            "Twine can tell you when an export is done: switch on Notify when done in Settings, under Export, and macOS shows a notification when an export finishes or fails, so a long one can run while you work elsewhere. Click it to see the file in the Finder. The first time, macOS asks whether Twine may send notifications.",
         ], fixes: [
             "Noise is drawn as Figma draws it: soft blobs, half the layer at full density, in place of square specks.",
             "A Texture keeps the layer's outline clean, as Figma's Clip to shape does, with Rough edges as the other choice.",

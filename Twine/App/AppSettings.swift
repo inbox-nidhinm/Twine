@@ -40,6 +40,9 @@ final class AppSettings {
     }
     /// Whether a finished export is shown in the Finder.
     var revealsExports: Bool { didSet { defaults.set(revealsExports, forKey: Keys.revealsExports) } }
+    /// Whether an export that finishes or fails sends a macOS notification
+    /// (`ExportNotice`).
+    var notifiesExports: Bool { didSet { defaults.set(notifiesExports, forKey: Keys.notifiesExports) } }
     /// Whether AI apps (Claude and others speaking MCP) may read and change
     /// the open project, through `AgentService`'s private socket.
     var allowsAgents: Bool {
@@ -66,6 +69,7 @@ final class AppSettings {
         static let playsSound = "playsSound"
         static let exportFolder = "exportFolder"
         static let revealsExports = "revealsExports"
+        static let notifiesExports = "notifiesExports"
         static let allowsAgents = "allowsAgents"
     }
 
@@ -81,6 +85,7 @@ final class AppSettings {
         playsSound = d.object(forKey: Keys.playsSound) as? Bool ?? true
         exportFolder = d.string(forKey: Keys.exportFolder).map { URL(fileURLWithPath: $0, isDirectory: true) }
         revealsExports = d.bool(forKey: Keys.revealsExports)
+        notifiesExports = d.bool(forKey: Keys.notifiesExports)
         allowsAgents = d.object(forKey: Keys.allowsAgents) as? Bool ?? true
     }
 

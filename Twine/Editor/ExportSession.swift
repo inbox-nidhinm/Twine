@@ -155,6 +155,7 @@ final class ExportSession {
             completed = url
             leftOut = outcome.leftOut
             if AppSettings.shared.revealsExports { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+            ExportNotice.finished(url)
             finished = url
             finishedToken += 1
             let token = finishedToken
@@ -164,6 +165,7 @@ final class ExportSession {
         case .failure(ExportError.cancelled):
             break
         case .failure(let error):
+            ExportNotice.failed(url)
             if let window {
                 window.presentError(error, modalFor: window, delegate: nil, didPresent: nil, contextInfo: nil)
             } else {
