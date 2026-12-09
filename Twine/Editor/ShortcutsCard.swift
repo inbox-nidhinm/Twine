@@ -30,24 +30,24 @@ struct ShortcutsCard: View {
                 .overlay(alignment: .bottom) { Rectangle().fill(Theme.border).frame(height: Theme.hairline) }
 
                 ScrollView {
-                    // The columns stand between hairlines that run the whole
-                    // height of the list.
-                    HStack(alignment: .top, spacing: pad) {
+                    // A grid of hairlines: one down between columns, the whole
+                    // height of the list, and one across between sections,
+                    // the whole width of its column, so the lines meet.
+                    HStack(alignment: .top, spacing: 0) {
                         ForEach(Array(Self.columns.enumerated()), id: \.offset) { place, column in
                             if place > 0 { Rectangle().fill(Theme.border).frame(width: Theme.hairline) }
-                            VStack(alignment: .leading, spacing: Theme.space16) {
+                            VStack(alignment: .leading, spacing: 0) {
                                 ForEach(Array(column.enumerated()), id: \.element.title) { index, group in
-                                    // A hairline between one section and the next, as Home's.
                                     if index > 0 { Rectangle().fill(Theme.border).frame(height: Theme.hairline) }
                                     ShortcutGroupView(group: group)
+                                        .padding(.horizontal, pad)
+                                        .padding(.vertical, Theme.space16)
                                 }
                             }
-                            .frame(width: columnWidth, alignment: .leading)
-                            .padding(.vertical, pad)
+                            .frame(width: columnWidth + pad * 2, alignment: .leading)
                         }
                     }
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, pad)
                 }
                 .frame(maxHeight: 560)
                 .fixedSize(horizontal: false, vertical: true)

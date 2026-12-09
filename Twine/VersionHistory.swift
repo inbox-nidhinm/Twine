@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 342
+    static let pushes = 343
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -74,7 +74,7 @@ enum VersionHistory {
             "A large project's picture on Home keeps up while its tab is open. Projects slow to draw left their picture until they closed, which a tab no longer does when you go Home, so a frame chosen as the thumbnail did not show. The picture is now drawn when a frame is chosen, when you leave the project's tab, and at launch for any left behind.",
         ], misc: [
             "The version history card is 88% of the window's height, so more of it reads at once.",
-            "The shortcuts card has a hairline between one section and the next, and between its columns.",
+            "The shortcuts card is a grid of hairlines: one between each section and the next, one between its columns, meeting where they cross.",
             "Home's search field, which narrowed the shelf to names holding what was typed, went with the move: the search card finds projects by name.",
             "Hide Layers and Hide Inspector moved from ⌘1 and ⌘2 to ⌥⌘1 and ⌥⌘2, to make room for the tabs' keys.",
             "⌘W on Home does nothing now (it closed the window, which quit). The red button still quits, saving every open project first.",
