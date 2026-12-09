@@ -553,14 +553,14 @@ struct ProjectThumbnail: View {
     }
 
     /// As wide as the room it is given, whatever that is, and as tall as
-    /// its proportions make it up to nine sixteenths of its width (a 16 by 9
-    /// picture's height), so every card in a row is as tall: a taller picture
+    /// its proportions make it, up to 3 wide by 4 tall (the user's limit,
+    /// 10 December 2026; nine sixteenths of its width for a day before): a taller picture
     /// is cut off there, its top showing (10 December 2026). `side` is
     /// not used then.
     var fillsWidth = false
 
     /// The tallest a width-filling picture's box goes, as width over height.
-    private static let tallestBox: CGFloat = 16 / 9
+    private static let tallestBox: CGFloat = 3.0 / 4
 
     var body: some View {
         if fillsWidth {
@@ -612,6 +612,8 @@ private struct HeaderMenuButton: View {
                 IconView(icon, size: Theme.iconRow)
                 if let title {
                     Text(title).font(primary ? ThemeFont.labelStrong : ThemeFont.label)
+                    // It opens a menu, and says so.
+                    if primary { IconView(.chevronDown, size: Theme.iconSmall) }
                 }
             }
             .foregroundStyle(primary ? Theme.textOnColor : hovering ? Theme.textPrimary : Theme.textSecondary)

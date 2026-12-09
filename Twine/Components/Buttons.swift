@@ -98,7 +98,8 @@ struct PanelButton: View {
     }
 }
 
-/// A short button with a word on it at the head of a panel, level with the
+/// mode switch beside it: Export, filled with the accent as Home's Create new
+/// is (10 December 2026, the user's request; it was as quiet as the switch).
 /// mode switch beside it and as quiet: Export.
 struct HeadButton: View {
     let title: String
@@ -110,13 +111,13 @@ struct HeadButton: View {
         Button(action: action) {
             Text(title)
                 .font(ThemeFont.labelStrong)
-                .foregroundStyle(Theme.textPrimary)
+                .foregroundStyle(Theme.textOnColor)
                 .lineLimit(1)
                 .fixedSize()
                 .padding(.horizontal, Theme.space12)
                 .frame(height: Theme.panelRow + 4)
                 .background(RoundedRectangle(cornerRadius: Theme.radiusControl + 1)
-                    .fill(hovering ? Theme.panelHover : Theme.panelRaised))
+                    .fill(hovering ? Theme.accentHover : Theme.accent))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
