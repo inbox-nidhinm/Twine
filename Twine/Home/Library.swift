@@ -99,6 +99,11 @@ final class Library {
         }
     }
 
+    /// Home as a list rather than cards, kept between launches.
+    var showsList = UserDefaults.standard.bool(forKey: "homeShowsList") {
+        didSet { UserDefaults.standard.set(showsList, forKey: "homeShowsList") }
+    }
+
     /// Kept between launches (`homeOrder`; `homeSortsByName` before Last
     /// opened was added on 9 December 2026).
     var order: Order = UserDefaults.standard.string(forKey: "homeOrder").flatMap(Order.init(rawValue:))

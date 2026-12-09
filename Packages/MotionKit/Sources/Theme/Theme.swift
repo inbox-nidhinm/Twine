@@ -227,14 +227,17 @@ public enum Theme {
     /// The band under the tab bar that holds Home's titles, each centred
     /// in it.
     public static let homeTitleBand: CGFloat = 76
-    /// The New project tab's page (9 December 2026): its column, how far
+    /// The New project tab's page (9 December 2026): its column (the ⌘K
+    /// card's width, as its search field is that card's), how far
     /// down it starts, its two option tiles, a recent project's row and
     /// the picture in it.
-    public static let newTabColumn: CGFloat = 560
+    public static let newTabColumn: CGFloat = searchWidth
     public static let newTabTop: CGFloat = 128
     public static let newTabTile: CGFloat = 104
-    public static let newTabRow: CGFloat = 88
-    public static let newTabThumb: CGFloat = 72
+    public static let newTabThumb: CGFloat = 120
+    /// Home as a list: a line's picture, and the room its date takes.
+    public static let homeListThumb: CGFloat = 64
+    public static let homeListDate: CGFloat = 88
     /// The opacity joined to a fill's or stroke's hex on its one row.
     public static let paintOpacity: CGFloat = 56
 
@@ -368,6 +371,8 @@ public enum Theme {
     /// search row, a result's row, the tallest its list grows before it
     /// scrolls, and a project's picture in a row.
     public static let searchWidth: CGFloat = 560
+    /// The magnifying glass in a search field.
+    public static let searchIcon: CGFloat = 18
     public static let searchTop: CGFloat = 96
     public static let searchField: CGFloat = 46
     public static let searchRow: CGFloat = 34

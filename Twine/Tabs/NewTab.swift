@@ -162,12 +162,12 @@ struct NewTabView: View {
     }
 
     private var searchField: some View {
-        HStack(spacing: Theme.space8) {
-            IconView(.search, size: Theme.iconRow)
+        HStack(spacing: Theme.space10) {
+            IconView(.search, size: Theme.searchIcon)
                 .foregroundStyle(Theme.textTertiary)
             TextField("Search projects", text: $query)
                 .textFieldStyle(.plain)
-                .font(ThemeFont.label)
+                .font(ThemeFont.search)
                 .foregroundStyle(Theme.textPrimary)
                 .autocorrectionDisabled()
                 // Return opens the first project found.
@@ -177,16 +177,16 @@ struct NewTabView: View {
                     MainWindow.window.makeFirstResponder(nil)
                 }
         }
-        .padding(.horizontal, Theme.space10)
-        .frame(height: Theme.button)
-        .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(Theme.panelRaised))
+        .padding(.horizontal, Theme.panelPad + 2)
+        .frame(height: Theme.searchField)
+        .background(RoundedRectangle(cornerRadius: Theme.radiusPanel).fill(Theme.panelRaised))
     }
 
     private func row(_ item: Library.Item) -> some View {
         Button { library.open(item) } label: {
             HStack(spacing: Theme.space12) {
-                ProjectThumbnail(item: item, side: Theme.newTabThumb, radius: Theme.radiusRow)
-                    .frame(width: Theme.newTabThumb, height: Theme.newTabThumb)
+                ProjectThumbnail(item: item, side: Theme.newTabThumb, radius: Theme.radiusRow, tallest: Theme.newTabThumb * 9 / 16)
+                    .frame(width: Theme.newTabThumb, height: Theme.newTabThumb * 9 / 16)
                 Text(item.name)
                     .font(ThemeFont.label)
                     .foregroundStyle(Theme.textPrimary)
@@ -199,7 +199,7 @@ struct NewTabView: View {
                     .lineLimit(1)
             }
             .padding(.horizontal, Theme.space8)
-            .frame(height: Theme.newTabRow)
+            .padding(.vertical, Theme.space6)
             .background(RoundedRectangle(cornerRadius: Theme.radiusControl)
                 .fill(hovered == item.url ? Theme.rowHover : .clear))
             .contentShape(Rectangle())

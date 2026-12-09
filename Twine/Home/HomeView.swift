@@ -35,9 +35,10 @@ struct HomeView: View {
     /// centred in it, so they sit on one line over one rule across the
     /// window (9 December 2026: 54 before, with the titles on its foot).
     private let titleBlock: CGFloat = Theme.homeTitleBand
-    /// re-Flip's card: 158 wide, a square thumbnail inset 5, the name and
+    /// The card: 306 wide (twice re-Flip's 158 less its insets, 9 December
+    /// 2026), a thumbnail inset 5, the name and
     /// date inset 12 under it, and 12 of foot.
-    private let card: CGFloat = 158
+    private let card: CGFloat = 306
     private let cardPad: CGFloat = 5
     private let cardFoot: CGFloat = 12
     private let captionInset: CGFloat = 12
@@ -318,6 +319,13 @@ struct HomeView: View {
                         .item(order.title, checked: library.order == order) { library.order = order }
                     }
                 }
+                // Cards or a list, beside the order.
+                HStack(spacing: Theme.trayPad) {
+                    ViewModeButton(icon: .group, help: "Show as cards", on: !library.showsList) { library.showsList = false }
+                    ViewModeButton(icon: .textAlignLeft, help: "Show as a list", on: library.showsList) { library.showsList = true }
+                }
+                .padding(Theme.trayPad)
+                .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(Theme.panelRaised.opacity(0.5)))
                 // The one button that starts a project, in the accent, with
                 // both ways under it (it was two buttons).
                 HeaderMenuButton(icon: .plus, title: "Create new", primary: true, help: "A new project") {
@@ -336,15 +344,22 @@ struct HomeView: View {
             Rectangle().fill(Theme.border).frame(height: Theme.hairline)
 
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: card, maximum: card), spacing: gutter,
-                                             alignment: .topLeading)],
-                          alignment: .leading, spacing: gutter) {
-                    // An empty shelf shows where a project starts, in the
-                    // place the first card will take.
-                    if library.shownItems.isEmpty && library.filter.isEmpty { newProjectTile }
-                    ForEach(library.shownItems) { item in projectCard(item) }
+                if library.showsList && !library.shownItems.isEmpty {
+                    LazyVStack(spacing: Theme.space2) {
+                        ForEach(library.shownItems) { item in projectRow(item) }
+                    }
+                    .padding(margin)
+                } else {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: card, maximum: card), spacing: gutter,
+                                                 alignment: .topLeading)],
+                              alignment: .leading, spacing: gutter) {
+                        // An empty shelf shows where a project starts, in the
+                        // place the first card will take.
+                        if library.shownItems.isEmpty && library.filter.isEmpty { newProjectTile }
+                        ForEach(library.shownItems) { item in projectCard(item) }
+                    }
+                    .padding(margin)
                 }
-                .padding(margin)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -382,19 +397,8 @@ struct HomeView: View {
 
             Group {
                 if renaming == item.url {
-                    TextField("", text: $draft)
-                        .textFieldStyle(.plain)
-                        .font(ThemeFont.label)
-                        .foregroundStyle(Theme.textPrimary)
-                        .focused($renameFocused)
-                        .padding(.horizontal, Theme.space6)
-                        .frame(height: Theme.panelRow - 2)
-                        .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(Theme.panelRaised))
+                    renameField(item)
                         .padding(.top, Theme.space8)
-                        .onAppear { DispatchQueue.main.async { renameFocused = true } }
-                        .onSubmit { commitRename(item) }
-                        .onExitCommand { renaming = nil }
-                        .onChange(of: renameFocused) { _, now in if !now, renaming == item.url { commitRename(item) } }
                 } else {
                     Text(item.name)
                         .font(ThemeFont.label)
@@ -418,6 +422,62 @@ struct HomeView: View {
         .frame(width: card, alignment: .leading)
         // The sidebar's own colour under the pointer, and nothing otherwise.
         .background(RoundedRectangle(cornerRadius: Theme.radiusPanel).fill(lit ? Theme.panel : .clear))
+        .projectActions(item, in: self)
+    }
+
+    /// A project as one line of the list view (9 December 2026): a small
+    /// picture, the name, then its folder and date at the right.
+    private func projectRow(_ item: Library.Item) -> some View {
+        let lit = hovered == item.url || renaming == item.url
+        return HStack(spacing: Theme.space12) {
+            ProjectThumbnail(item: item, side: Theme.homeListThumb, radius: Theme.radiusRow, tallest: Theme.homeListThumb * 9 / 16)
+                .frame(width: Theme.homeListThumb, height: Theme.homeListThumb * 9 / 16)
+            if renaming == item.url {
+                renameField(item)
+                    .frame(maxWidth: Theme.cardWidth)
+            } else {
+                Text(item.name)
+                    .font(ThemeFont.label)
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: Theme.space12)
+            Text(library.selectedFolder == nil ? item.folder?.lastPathComponent ?? "" : "")
+                .font(ThemeFont.caption)
+                .foregroundStyle(Theme.textTertiary)
+                .lineLimit(1)
+            Text(item.modified.formatted(date: .abbreviated, time: .omitted))
+                .font(ThemeFont.caption)
+                .foregroundStyle(Theme.textTertiary)
+                .lineLimit(1)
+                .frame(width: Theme.homeListDate, alignment: .trailing)
+        }
+        .padding(.horizontal, Theme.space8)
+        .padding(.vertical, Theme.space6)
+        .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(lit ? Theme.panel : .clear))
+        .projectActions(item, in: self)
+    }
+
+    /// The field a project's name becomes while it is renamed.
+    private func renameField(_ item: Library.Item) -> some View {
+        TextField("", text: $draft)
+            .textFieldStyle(.plain)
+            .font(ThemeFont.label)
+            .foregroundStyle(Theme.textPrimary)
+            .focused($renameFocused)
+            .padding(.horizontal, Theme.space6)
+            .frame(height: Theme.panelRow - 2)
+            .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(Theme.panelRaised))
+            .onAppear { DispatchQueue.main.async { renameFocused = true } }
+            .onSubmit { commitRename(item) }
+            .onExitCommand { renaming = nil }
+            .onChange(of: renameFocused) { _, now in if !now, renaming == item.url { commitRename(item) } }
+    }
+
+    /// What a project answers to, as a card or as a line of the list: the
+    /// pointer, a click to open, a drag into a folder and its menu.
+    fileprivate func actions<Content: View>(_ content: Content, for item: Library.Item) -> some View {
+        content
         .contentShape(Rectangle())
         .onHover { hovered = $0 ? item.url : (hovered == item.url ? nil : hovered) }
         .onTapGesture { if renaming != item.url { library.open(item) } }
@@ -472,6 +532,8 @@ struct ProjectThumbnail: View {
     /// The widest and tallest it may be.
     let side: CGFloat
     let radius: CGFloat
+    /// The tallest it may be, when that is less than `side`.
+    var tallest: CGFloat? = nil
 
     /// Width over height: the picture's, or the composition's.
     private var aspect: CGFloat {
@@ -483,7 +545,11 @@ struct ProjectThumbnail: View {
     /// Sized from its proportions rather than by fitting into a square, which
     /// would hold the whole square open around a wide picture.
     private var size: CGSize {
-        aspect >= 1 ? CGSize(width: side, height: side / aspect) : CGSize(width: side * aspect, height: side)
+        let fitted = aspect >= 1 ? CGSize(width: side, height: side / aspect) : CGSize(width: side * aspect, height: side)
+        // In a list, never taller than a wide picture would be, so a tall
+        // project does not make its line taller than the rest.
+        guard let tallest, fitted.height > tallest else { return fitted }
+        return CGSize(width: fitted.width * tallest / fitted.height, height: tallest)
     }
 
     var body: some View {
@@ -545,5 +611,36 @@ private struct HeaderMenuButton: View {
     private var fill: Color {
         if primary { return hovering ? Theme.accentHover : Theme.accent }
         return hovering ? Theme.panelRaised : Theme.panelRaised.opacity(0.5)
+    }
+}
+
+private extension View {
+    /// A project's clicks, drag and menu, for its card and its list line.
+    func projectActions(_ item: Library.Item, in home: HomeView) -> some View {
+        home.actions(self, for: item)
+    }
+}
+
+/// One of the two buttons that choose cards or a list: lit when in force.
+private struct ViewModeButton: View {
+    let icon: Icon
+    let help: String
+    let on: Bool
+    let action: () -> Void
+
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            IconView(icon, size: Theme.iconRow)
+                .foregroundStyle(on || hovering ? Theme.textPrimary : Theme.textTertiary)
+                .frame(width: Theme.button - Theme.trayPad * 2, height: Theme.button - Theme.trayPad * 2)
+                .background(RoundedRectangle(cornerRadius: Theme.radiusRow).fill(on ? Theme.chosen : .clear))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(help)
+        .accessibilityLabel(help)
     }
 }

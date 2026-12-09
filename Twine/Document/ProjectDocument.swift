@@ -441,8 +441,9 @@ final class ProjectDocument: NSDocument {
 /// The home screen's picture of a project: its first frame, through the same
 /// renderer as the canvas and export.
 enum Thumbnail {
-    /// The longer side, in pixels. Cards are 148pt wide, so this is sharp at 2x.
-    static let longSide = 320.0
+    /// The longer side, in pixels. Cards are 296pt wide (9 December 2026,
+    /// twice what they were), so this is sharp at 2x.
+    static let longSide = 640.0
 
     private static var renderer: OffscreenRenderer?
     /// Video decoders of the thumbnail's own: sharing the canvas's would send
