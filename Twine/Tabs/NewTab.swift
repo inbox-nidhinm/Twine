@@ -191,6 +191,7 @@ struct NewTabView: View {
                     .font(ThemeFont.label)
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
+                if library.isLatest(item) { LatestTag() }
                 Spacer(minLength: Theme.space12)
                 Text([item.folder?.lastPathComponent,
                       item.modified.formatted(date: .abbreviated, time: .omitted)].compactMap { $0 }.joined(separator: " · "))

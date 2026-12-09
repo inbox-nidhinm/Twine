@@ -410,6 +410,9 @@ struct HomeView: View {
             // the card and as tall as that makes it, up to a square for a
             // tall one, with nothing filling around it.
             ProjectThumbnail(item: item, side: card - cardPad * 2, radius: thumbRadius, fillsWidth: true)
+                .overlay(alignment: .topLeading) {
+                    if library.isLatest(item) { LatestTag().padding(Theme.space8) }
+                }
 
             Group {
                 if renaming == item.url {
@@ -456,6 +459,7 @@ struct HomeView: View {
                     .font(ThemeFont.label)
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
+                if library.isLatest(item) { LatestTag() }
             }
             Spacer(minLength: Theme.space12)
             Text(library.selectedFolder == nil ? item.folder?.lastPathComponent ?? "" : "")
@@ -512,6 +516,9 @@ struct HomeView: View {
                     renaming = item.url
                 },
                 .item("Duplicate") { library.duplicate(item) },
+                .item(library.isLatest(item) ? "Remove Latest Tag" : "Tag as Latest") {
+                    library.setLatest(item, !library.isLatest(item))
+                },
                 .item("Show in Finder") { library.reveal(item) },
                 .item("Info") { library.info = item },
             ] + moveEntries(item) + [
@@ -681,5 +688,20 @@ private struct ViewModeButton: View {
         .onHover { hovering = $0 }
         .help(help)
         .accessibilityLabel(help)
+    }
+}
+
+/// The mark on a project tagged Latest: the current one of its folder's
+/// versions.
+struct LatestTag: View {
+    var body: some View {
+        Text("Latest")
+            .font(ThemeFont.caption.weight(.semibold))
+            .foregroundStyle(Theme.textOnColor)
+            .padding(.horizontal, Theme.space6)
+            .frame(height: Theme.latestTag)
+            .background(Capsule().fill(Theme.accent))
+            .fixedSize()
+            .accessibilityLabel("Latest")
     }
 }

@@ -123,6 +123,51 @@ final class Library {
         UserDefaults.standard.set(opened, forKey: "homeLastOpened")
     }
 
+    // MARK: The Latest tag
+
+    /// The projects tagged Latest, by path, kept in defaults (`homeLatest`).
+    /// A tag says which of a folder's versions is the current one (10
+    /// December 2026, the user's request), so a folder has at most one, and
+    /// it shows wherever the project does, All Projects included. Kept
+    /// outside the project's file: Home shows it without reading the file.
+    private(set) var latest: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "homeLatest") ?? []) {
+        didSet { UserDefaults.standard.set(latest.sorted(), forKey: "homeLatest") }
+    }
+
+    func isLatest(_ item: Item) -> Bool { latest.contains(item.url.standardizedFileURL.path) }
+
+    /// Tags `item` Latest, taking the tag from any other project beside it
+    /// (in its folder, or loose with it), or takes its tag away.
+    func setLatest(_ item: Item, _ on: Bool) {
+        var now = latest
+        if on {
+            for other in items where other.folder == item.folder { now.remove(other.url.standardizedFileURL.path) }
+            now.insert(item.url.standardizedFileURL.path)
+        } else {
+            now.remove(item.url.standardizedFileURL.path)
+        }
+        // Tags of projects that are gone are let go.
+        latest = now.filter { FileManager.default.fileExists(atPath: $0) }
+    }
+
+    /// A project renamed or moved in Twine keeps what is remembered of it
+    /// by its path: its Latest tag and when it was last opened.
+    func carry(from old: URL, to new: URL) {
+        let (a, b) = (old.standardizedFileURL.path, new.standardizedFileURL.path)
+        guard a != b else { return }
+        if latest.contains(a) {
+            var now = latest
+            now.remove(a)
+            now.insert(b)
+            latest = now
+        }
+        if let date = opened[a] {
+            opened[a] = nil
+            opened[b] = date
+            UserDefaults.standard.set(opened, forKey: "homeLastOpened")
+        }
+    }
+
     func count(in folder: Folder) -> Int { items.filter { $0.folder == folder.url }.count }
 
     /// Lets go of what was read of `url`, so the next `refresh` reads its
@@ -265,9 +310,14 @@ final class Library {
             n += 1
         }
         if let open = openDocument(at: url) {
-            open.move(to: target) { error in if let error { NSApp.presentError(error) } }
+            open.move(to: target) { [weak self] error in
+                if let error { NSApp.presentError(error) } else { self?.carry(from: url, to: target) }
+            }
         } else {
-            do { try FileManager.default.moveItem(at: url, to: target) } catch { NSApp.presentError(error) }
+            do {
+                try FileManager.default.moveItem(at: url, to: target)
+                carry(from: url, to: target)
+            } catch { NSApp.presentError(error) }
         }
         refresh()
     }
@@ -309,7 +359,10 @@ final class Library {
             guard !FileManager.default.fileExists(atPath: target.path) else {
                 return say("There is already a project called \u{201C}\(trimmed)\u{201D} here.")
             }
-            do { try FileManager.default.moveItem(at: item.url, to: target) } catch { NSApp.presentError(error) }
+            do {
+                try FileManager.default.moveItem(at: item.url, to: target)
+                carry(from: item.url, to: target)
+            } catch { NSApp.presentError(error) }
         }
         refresh()
     }

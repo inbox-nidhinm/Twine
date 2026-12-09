@@ -431,7 +431,9 @@ final class ProjectDocument: NSDocument {
             return done(false)
         }
         move(to: target) { error in
-            if let error { NSApp.presentError(error) }
+            if let error { NSApp.presentError(error) } else {
+                HomeWindowController.shared.library.carry(from: url, to: target)
+            }
             OpenProjects.shared.noteRenamed()
             done(error == nil)
         }
