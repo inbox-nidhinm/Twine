@@ -136,6 +136,28 @@ final class TimelineRulerView: NSView {
 
     private var endX: CGFloat { controller.map { $0.editor.viewport.x(for: $0.duration) } ?? -100 }
 
+    /// A right-click on the ruler, the playhead's pill included, offers to
+    /// make the playhead's frame the project's picture on the home screen
+    /// (10 December 2026): many videos open on an empty frame.
+    override func rightMouseDown(with event: NSEvent) {
+        guard let controller, let window = window as? ChromelessWindow, let menus = window.menus,
+              let content = window.contentView else { return }
+        controller.stop()
+        let inWindow = event.locationInWindow
+        let origin = CGPoint(x: inWindow.x, y: content.bounds.height - inWindow.y)
+        let now = controller.thumbnailFrameTime
+        let here = controller.frameRate.snapped(controller.editor.time)
+        var entries: [MenuEntry] = [
+            .item("Use This Frame as Thumbnail", checked: now.map { abs($0 - here) < 0.0005 } ?? (here == 0)) {
+                controller.setThumbnailFrame(here)
+            },
+        ]
+        if now != nil {
+            entries.append(.item("Use First Frame as Thumbnail") { controller.setThumbnailFrame(nil) })
+        }
+        menus.show(entries, at: origin)
+    }
+
     override func mouseDown(with event: NSEvent) {
         guard let controller else { return }
         let p = convert(event.locationInWindow, from: nil)

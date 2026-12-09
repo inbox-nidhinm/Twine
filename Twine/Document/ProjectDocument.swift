@@ -468,7 +468,12 @@ enum Thumbnail {
         videos.keep(only: Set(project.media.map(\.id)))
         renderer?.media = ThumbnailMedia(pictures: pictures, videos: videos)
         defer { renderer?.media = nil }
-        guard let image = renderer?.image(of: evaluate(project, at: 0)) else { return nil }
+        // The frame chosen from the playhead's menu, or the first; one past
+        // the end, after the scene was shortened, is the last.
+        let rate = project.composition.frameRate
+        let last = rate.time(ofFrame: max(project.composition.frameCount - 1, 0))
+        let moment = min(max(project.thumbnailTime ?? 0, 0), last)
+        guard let image = renderer?.image(of: evaluate(project, at: moment)) else { return nil }
         let data = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil)
         else { return nil }

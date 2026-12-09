@@ -10,6 +10,8 @@ import MotionModel
 /// habit: a view has no other route to the document.
 public enum EditorCommand: Sendable {
     case setComposition(Composition)
+    /// The moment the home screen's picture shows, nil for the first frame.
+    case setThumbnailTime(Double?)
     /// Inserts layers as siblings, in order, starting at `index` inside
     /// `parentID` (nil for the top level). A nil index puts them in front.
     case insertLayers([Layer], parentID: UUID?, index: Int?)
@@ -41,6 +43,7 @@ public enum EditorCommand: Sendable {
     public var actionName: String {
         switch self {
         case .setComposition: return "Composition Settings"
+        case .setThumbnailTime: return "Thumbnail Frame"
         case .insertLayers(let layers, _, _): return layers.count == 1 ? "Add Layer" : "Add Layers"
         case .deleteLayers(let ids): return ids.count == 1 ? "Delete Layer" : "Delete Layers"
         case .moveLayers: return "Move Layers"
@@ -101,6 +104,10 @@ public enum EditorCommand: Sendable {
                 throw EditorError.invalidValue
             }
             p.composition = composition
+
+        case .setThumbnailTime(let time):
+            if let time, !(time.isFinite && time >= 0) { throw EditorError.invalidValue }
+            p.thumbnailTime = time
 
         case .insertLayers(let layers, let parentID, let index):
             var at = index
