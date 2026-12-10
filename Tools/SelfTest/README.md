@@ -39,7 +39,8 @@ Separate steps with `;`. Prefix a mouse or key step with held keys: `shift+`, `c
 | `hover X Y`, `rhover X Y`, `chover X Y` | Pointer moves handed straight to the timeline tracks, the ruler or the canvas (`chover` logs `HOVER`) |
 | `call NAME` | `search` (the ⌘K card, in the editor or on the home screen; `type` takes one word, so put `key space` between words), `duplicate`, `selectall` (Edit > Select All, by where the last click was), `duplicateproject` (File > Duplicate: the project copied beside itself and opened), `shortcuts`, `copy`, `paste`, `undo`, `focuscanvas`, `copyeasing`, `pasteeasing`, `copystyle`, `pastestyle`, `exportmovie` (opens the export panel; again, exports), `exportframe`, `staggermenu`, `group`, `frameselection` |
 | `savepanel PATH`, `waitexport` | Fills and closes a save panel, waits for an export |
-| `import PATH`, `save` | Imports media (an `.svg` comes in as layers), saves (logging `SAVE` with how long the save held the main thread) |
+| `import PATH`, `save`, `psave` | Imports media (an `.svg` comes in as layers); saves, logging `SAVE` with how long the save took from start to finish (it is written on a background thread); `psave` saves and logs how long the main thread was held, by the call and at most after it |
+| `quit` | Quits as Quit Twine does, at once. Right after an edit or a `save`, to check the project on disk has the edit (`closewindow` does the same by the window's close button) |
 | `selectlayer NAME`, `layeractions` | Selects a layer by name; picks every action of the selected layers |
 | `groupscene`, `copyactions`, `pasteactions`, `duplicateactions`, `scenes` | Group into Scene, Copy, Paste (onto the selected layers) and Duplicate on the picked actions; logs every scene with its members' names, layers and starts |
 | `actions`, `spec`, `text` | Logs every action, the selected actions' specs, the selected text layer |
@@ -82,6 +83,15 @@ Separate steps with `;`. Prefix a mouse or key step with held keys: `shift+`, `c
 | `perfpreview S` | The export panel's preview playing for S seconds (open the panel first with `call exportmovie`) |
 | `perfplay S [FROM]`, `perfscrub N`, `perfdrag N`, `perfdragat X Y N`, `perfselect N` | Timings (`PERF` lines): playback frame rate (from FROM seconds in, with the app's memory after), seek, canvas drag, drag at a point, select |
 | `clicksample X Y`, `addsample move` | Samples the playhead after a click, or after adding an action |
+| `pselect KIND N`, `pselectall N`, `pselectmany N` | Timings that wait a full turn of the run loop for each step, so SwiftUI's update and Core Animation's commit are counted (the `perf...` steps above wait on the main queue, which can get ahead of both): selecting N layers of a kind in turn (`top`, `text`, `shape`, `group`), with a deselect between; Select All and deselect, N times; the first N layers of the tree selected at once |
+| `pnudge N`, `pundo N` | The selection nudged a pixel N times, one edit each; undo and redo in turn |
+| `pscrub FROM N [FRAMES]` | N seeks from FROM seconds, FRAMES frames apart (1 if left out), with the app's memory after |
+| `pzoom N`, `pzoomin N`, `ppan N` | The canvas zoomed in and out in turn; zoomed in a tenth a step N times, as a pinch does, then back out; panned |
+| `phover X Y N` | The pointer moving right over the canvas from the point, three points a step |
+| `ptzoom N`, `ptscroll N`, `pscroll X Y DY N` | The timeline zoomed and scrolled; the scroll view under the point scrolled DY a step |
+| `pdrag X Y N`, `pdragsel N` | A press at the point, or on the middle of the selected layer, then a drag right a point a turn: logs the press, the steps and the release |
+| `popen PATH`, `ptab N`, `pmode N` | A project opened in a tab of its own (never a real one); Home and the first project's tab shown in turn; Design and Animate switched N times |
+| `occl`, `mem` | Logs whether the window is on screen, its size and scale; the app's memory |
 
 ## Profiling
 

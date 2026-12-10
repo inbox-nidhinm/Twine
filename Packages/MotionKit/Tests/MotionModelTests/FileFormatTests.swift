@@ -139,6 +139,19 @@ func kitchenSinkProject() -> Project {
         #expect(try ProjectFormat.encode(decoded) == data)
     }
 
+    /// Files are written on one line: indented, a deeply nested project's
+    /// file was mostly the spaces before each line. One written indented,
+    /// as every file was before 11 December 2026, reads the same.
+    @Test func filesAreWrittenOnOneLineAndIndentedOnesStillRead() throws {
+        let project = kitchenSinkProject()
+        let data = try ProjectFormat.encode(project)
+        #expect(!data.contains(UInt8(ascii: "\n")))
+        let object = try JSONSerialization.jsonObject(with: data)
+        let indented = try JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys])
+        #expect(indented.count > data.count)
+        #expect(try ProjectFormat.decode(indented) == project)
+    }
+
     @Test func fileCarriesItsFormatVersion() throws {
         let data = try ProjectFormat.encode(Project())
         let object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])

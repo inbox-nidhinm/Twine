@@ -106,8 +106,8 @@ import MotionEvaluation
         masked.legacyMask = MaskReference(layerID: mask.id)
         // As an older Twine wrote it: the masked layer names its mask.
         var json = String(decoding: try ProjectFormat.encode(Project(layers: [mask, masked])), as: UTF8.self)
-        json = json.replacingOccurrences(of: "\"formatVersion\" : 5", with: "\"formatVersion\" : 4")
-        json = json.replacingOccurrences(of: "\"name\" : \"Masked\",", with: "\"mask\" : { \"isInverted\" : false, \"layerID\" : \"\(mask.id.uuidString)\" }, \"name\" : \"Masked\",")
+        json = json.replacingOccurrences(of: "\"formatVersion\":5", with: "\"formatVersion\":4")
+        json = json.replacingOccurrences(of: "\"name\":\"Masked\",", with: "\"mask\":{\"isInverted\":false,\"layerID\":\"\(mask.id.uuidString)\"},\"name\":\"Masked\",")
         let read = try ProjectFormat.decode(Data(json.utf8))
         #expect(read.layers[1].legacyMask?.layerID == mask.id)
         // Written again, it is not kept.

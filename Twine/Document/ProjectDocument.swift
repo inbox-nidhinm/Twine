@@ -4,6 +4,7 @@ import MotionEditing
 import MotionEvaluation
 import MotionRendering
 import ImageIO
+import Synchronization
 import UniformTypeIdentifiers
 
 /// One open project (a `.twine` package).
@@ -13,6 +14,13 @@ import UniformTypeIdentifiers
 /// Revert To, and never asks before closing. The undo manager is the
 /// document's own, which is what drives that: every command the store records
 /// counts as a change to save.
+///
+/// A save is written on a background thread (11 December 2026). On the main
+/// thread it only takes a copy of the project, which costs nothing, as the
+/// project is a value (`Saving`, taken in `changeCountToken(for:)`); turning
+/// it into text and writing the package happen away from it. Done on the
+/// main thread, as it was, every edit in a large project was followed a
+/// second later by a freeze of 150 to 260 ms.
 @objc(ProjectDocument)
 final class ProjectDocument: NSDocument {
     /// Nil only between `init` and the first read.
@@ -24,18 +32,129 @@ final class ProjectDocument: NSDocument {
     /// carried across saves untouched instead of being read and rewritten.
     ///
     /// Outside the main actor because `FileWrapper` cannot cross into it. Only
-    /// `read` and `fileWrapper(ofType:)` touch it, and both run on the main
-    /// thread, which the overrides below make sure of.
+    /// `read` and `fileWrapper(ofType:)` touch it: a read on the main thread,
+    /// a save on the thread that writes it, and never both at once, as
+    /// `NSDocument` lets one thing at a time at a document's file.
     nonisolated(unsafe) private var package: FileWrapper?
 
     nonisolated override class var autosavesInPlace: Bool { true }
 
-    /// Reads and saves stay on the main thread, where the store lives. That is
-    /// what the two overrides below rely on when they step onto the main actor.
+    /// Reads stay on the main thread, where the store lives: `read` steps
+    /// onto the main actor.
     nonisolated override class func canConcurrentlyReadDocuments(ofType typeName: String) -> Bool { false }
 
+    /// Saves are written on a background thread, from the copy taken as
+    /// each one starts.
     nonisolated override func canAsynchronouslyWrite(to url: URL, ofType typeName: String,
-                                                     for saveOperation: NSDocument.SaveOperationType) -> Bool { false }
+                                                     for saveOperation: NSDocument.SaveOperationType) -> Bool { true }
+
+    /// What one save writes, gathered on the main thread as the save starts,
+    /// so the writing needs nothing more from it.
+    private struct Saving: Sendable {
+        var project: Project
+        /// The thumbnail to write, or nil to keep the one in the package.
+        var thumbnail: Data?
+        /// Files imported this session, by name, where they wait.
+        var staged: [String: URL]
+        /// The saved package's media folder, to take files from.
+        var savedMedia: URL?
+    }
+
+    /// The copy taken for the latest save to start, kept until no save is
+    /// under way, and the one being written. Behind a lock since the first
+    /// is set on the main thread and both are read on the thread that writes.
+    private struct Saves: Sendable {
+        var next: Saving?
+        var writing: Saving?
+    }
+    private let saves = Mutex(Saves())
+
+    /// The start of every save, on the main thread, before anything is
+    /// written: `NSDocument` asks here for a mark of how far the changes
+    /// have got, to count the document saved up to it afterwards. The
+    /// project is copied at the same moment, so what is written is exactly
+    /// what the mark stands for: a change made while the save is still
+    /// being written belongs to the next one.
+    override func changeCountToken(for saveOperation: NSDocument.SaveOperationType) -> Any {
+        if let store {
+            let project = store.project
+            let saving = Saving(project: project, thumbnail: thumbnailForSaving(project), staged: stagedMedia,
+                                savedMedia: fileURL?.appendingPathComponent(ProjectFormat.mediaFolderName))
+            saves.withLock { $0.next = saving }
+            changedSinceSave = false
+        }
+        return super.changeCountToken(for: saveOperation)
+    }
+
+    /// Counts the saves under way, so quitting can wait for them
+    /// (`whenSaved`), and lets go of the copy once none is.
+    override func save(to url: URL, ofType typeName: String, for saveOperation: NSDocument.SaveOperationType,
+                       completionHandler: @escaping (Error?) -> Void) {
+        savesUnderWay += 1
+        // The handler is called on the main thread, as `NSDocument` promises.
+        super.save(to: url, ofType: typeName, for: saveOperation) { [weak self] error in
+            completionHandler(error)
+            guard let self else { return }
+            // A picture drawn for a save that failed went nowhere.
+            if error != nil {
+                self.thumbnailIsStale = true
+                self.changedSinceSave = true
+            }
+            self.savesUnderWay -= 1
+            guard self.savesUnderWay == 0 else { return }
+            self.saves.withLock { $0.next = nil }
+            let waiting = self.afterSaves
+            self.afterSaves = []
+            for then in waiting { then() }
+        }
+    }
+
+    private var savesUnderWay = 0
+    private var afterSaves: [() -> Void] = []
+
+    /// Saves what is not yet saved, waits for any save still being written,
+    /// then calls `then`. Closing the window and quitting go through here:
+    /// a save now carries on after the call that started it returns, and an
+    /// app that quit at once would leave it half done, with the last
+    /// changes lost. This last save draws the thumbnail however slow it is,
+    /// as the home screen shows it next, and nobody feels a pause in a
+    /// window that is closing.
+    func whenSaved(_ then: @escaping () -> Void) {
+        let settled = { [weak self] in
+            guard let self, self.savesUnderWay > 0 else { return then() }
+            self.afterSaves.append(then)
+        }
+        guard !isClosed else { return settled() }
+        // A save already being written that holds every change is only
+        // waited for: the window's closing starts one, and the quit that
+        // follows asks again.
+        let edited = hasUnautosavedChanges || isDocumentEdited
+        var saves = edited && (savesUnderWay == 0 || changedSinceSave)
+        if !saves, thumbnailIsStale, savesUnderWay == 0 {
+            updateChangeCount(.changeDone)
+            saves = true
+        }
+        guard saves else { return settled() }
+        drawsThumbnailNext = true
+        autosave(withImplicitCancellability: false) { _ in settled() }
+    }
+
+    /// Whether anything has changed since the last save started.
+    private var changedSinceSave = false
+
+    /// The copy the save now being written works from. On the writing
+    /// thread that is the one taken as the save started; on the main thread
+    /// (a save `NSDocument` chose to write there) it is taken now, if none
+    /// was.
+    nonisolated private func savingNow() throws -> Saving {
+        if let saving = saves.withLock({ $0.writing ?? $0.next }) { return saving }
+        guard Thread.isMainThread else { throw ProjectFileError.missingDocument }
+        return try MainActor.assumeIsolated {
+            guard let store else { throw ProjectFileError.missingDocument }
+            return Saving(project: store.project, thumbnail: thumbnailForSaving(store.project), staged: stagedMedia,
+                          savedMedia: fileURL?.appendingPathComponent(ProjectFormat.mediaFolderName))
+        }
+    }
 
     nonisolated override func read(from fileWrapper: FileWrapper, ofType typeName: String) throws {
         // Only an ordinary file is read: asked for its contents, a link or
@@ -80,10 +199,9 @@ final class ProjectDocument: NSDocument {
     }
 
     nonisolated override func fileWrapper(ofType typeName: String) throws -> FileWrapper {
-        let (json, thumbnail) = try MainActor.assumeIsolated { () throws -> (Data, Data?) in
-            guard let store else { throw ProjectFileError.missingDocument }
-            return (try ProjectFormat.encode(store.project), thumbnailForSaving(store.project))
-        }
+        let saving = try savingNow()
+        let json = try ProjectFormat.encode(saving.project)
+        let thumbnail = saving.thumbnail
         let root = package ?? FileWrapper(directoryWithFileWrappers: [:])
 
         if let thumbnail {
@@ -110,11 +228,8 @@ final class ProjectDocument: NSDocument {
         // cloned by an earlier save is taken into the wrapper from the saved
         // package, as a file read from there is, so it is linked across as
         // the rest of the media is, never copied again.
-        let saved = MainActor.assumeIsolated { () -> [String] in
-            (store?.project.media ?? []).map(\.fileName)
-        }
-        if let folder = root.fileWrappers?[ProjectFormat.mediaFolderName],
-           let savedFolder = fileURL?.appendingPathComponent(ProjectFormat.mediaFolderName) {
+        let saved = saving.project.media.map(\.fileName)
+        if let folder = root.fileWrappers?[ProjectFormat.mediaFolderName], let savedFolder = saving.savedMedia {
             for name in saved where folder.fileWrappers?[name] == nil {
                 guard let file = Self.packageFile(name, in: savedFolder),
                       let wrapper = try? FileWrapper(url: file, options: []) else { continue }
@@ -133,10 +248,15 @@ final class ProjectDocument: NSDocument {
     /// no space. A file found in neither place is left out, with a notice.
     nonisolated override func write(to url: URL, ofType typeName: String, for saveOperation: NSDocument.SaveOperationType,
                                     originalContentsURL: URL?) throws {
+        // The copy is this write's own from here to its end, and the main
+        // thread, which waits for a save being written elsewhere, is let
+        // go: nothing below needs it.
+        let saving = try savingNow()
+        saves.withLock { $0.writing = saving }
+        defer { saves.withLock { $0.writing = nil } }
+        if !Thread.isMainThread { unblockUserInteraction() }
         try super.write(to: url, ofType: typeName, for: saveOperation, originalContentsURL: originalContentsURL)
-        let wanted = MainActor.assumeIsolated { () -> [(name: String, staged: URL?, shown: String)] in
-            (store?.project.media ?? []).map { ($0.fileName, stagedMedia[$0.fileName], $0.originalName) }
-        }
+        let wanted = saving.project.media.map { (name: $0.fileName, staged: saving.staged[$0.fileName], shown: $0.originalName) }
         let fm = FileManager.default
         let folder = url.appendingPathComponent(ProjectFormat.mediaFolderName)
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -153,8 +273,9 @@ final class ProjectDocument: NSDocument {
             try fm.copyItem(at: source, to: target)
         }
         if !lost.isEmpty {
-            MainActor.assumeIsolated {
-                editorController?.editor.showNotice("Couldn't keep \(lost.joined(separator: ", ")) in the project.")
+            let notice = "Couldn't keep \(lost.joined(separator: ", ")) in the project."
+            DispatchQueue.main.async { [weak self] in
+                self?.editorController?.editor.showNotice(notice)
             }
         }
     }
@@ -232,6 +353,7 @@ final class ProjectDocument: NSDocument {
 
     override func updateChangeCount(_ change: NSDocument.ChangeType) {
         super.updateChangeCount(change)
+        if change != .changeCleared { changedSinceSave = true }
         scheduleSaveSoon()
     }
 
@@ -241,6 +363,9 @@ final class ProjectDocument: NSDocument {
         let timer = Timer(timeInterval: 1, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
+                // A drag begun within the second is left to finish: its
+                // end counts as a change and brings the save back.
+                if self.store?.isChanging == true { return self.scheduleSaveSoon() }
                 // Undo and redo count as changes too, so a delete undone or
                 // redone lets go of what it no longer needs here.
                 self.editorController?.releaseUnusedMedia()
@@ -292,6 +417,9 @@ final class ProjectDocument: NSDocument {
     private var thumbnailIsStale = false
     /// Longer than this, and saves while editing leave the thumbnail alone.
     private static let slowThumbnail = 0.05
+    /// More layers than this, and the thumbnail is taken to be slow before
+    /// it has ever been drawn.
+    private static let manyLayers = 400
     /// The frame the picture last drawn shows (nil inside for the first
     /// frame), unknown until one is drawn; and whether the next save draws
     /// the picture however slow it is.
@@ -318,8 +446,23 @@ final class ProjectDocument: NSDocument {
     /// open while the home screen shows, so a slow project's picture never
     /// caught up: the user chose a frame for one and Home kept the old one.
     private func thumbnailForSaving(_ project: Project) -> Data? {
+        // How long it takes is known only once it has been drawn, and in a
+        // heavy project that first drawing was a freeze of a third of a
+        // second, a moment after the session's first edit. A project of
+        // many layers is taken to be slow from the start (11 December 2026).
+        if drawnThumbnailTime == nil {
+            var layers = 0
+            project.forEachLayer { _ in layers += 1 }
+            if layers > Self.manyLayers {
+                thumbnailIsSlow = true
+                drawnThumbnailTime = .some(project.thumbnailTime)
+            }
+        }
         let chosenAnew = drawnThumbnailTime.map { $0 != project.thumbnailTime } ?? false
-        if thumbnailIsSlow, !drawsThumbnailNext, !chosenAnew {
+        // Nor is it drawn while the project plays: drawing it is the one
+        // part of a save still on the main thread, and even a quick one is
+        // a frame or two lost.
+        if thumbnailIsSlow || editor.isPlaying, !drawsThumbnailNext, !chosenAnew {
             thumbnailIsStale = true
             return nil
         }

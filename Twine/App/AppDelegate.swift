@@ -68,13 +68,68 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     /// Quitting stops an export that is running, so it asks first: minutes
     /// of a long export used to go with one Command-Q, without a word.
+    ///
+    /// And it waits for every project to be saved (11 December 2026): a
+    /// save is written on a background thread now, so one begun as the
+    /// window closed, or a second before, is still being written here.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard !Self.exportStopAgreed, Self.isExporting, MainWindow.window.isVisible else { return .terminateNow }
-        Self.askToStopExport(or: "Stop and Quit") { stop in
-            NSApp.reply(toApplicationShouldTerminate: stop)
+        if !Self.exportStopAgreed, Self.isExporting, MainWindow.window.isVisible {
+            Self.askToStopExport(or: "Stop and Quit") { stop in
+                guard stop else { return NSApp.reply(toApplicationShouldTerminate: false) }
+                Self.whenProjectsSaved { NSApp.reply(toApplicationShouldTerminate: true) }
+            }
+            return .terminateLater
         }
+        // Nothing to wait for is the usual case, and quits at once.
+        var saved = false, waits = false
+        Self.whenProjectsSaved {
+            saved = true
+            if waits { NSApp.reply(toApplicationShouldTerminate: true) }
+        }
+        if saved { return .terminateNow }
+        waits = true
         return .terminateLater
     }
+
+    /// Calls `then` once every open project is saved and no save is still
+    /// being written. A save that has not finished in `longestSave` seconds
+    /// is waited for no longer: one stuck for good (a drive gone mid-write)
+    /// would otherwise keep Twine from ever quitting, with no window left
+    /// to say why.
+    static func whenProjectsSaved(_ then: @escaping () -> Void) {
+        let projects = NSDocumentController.shared.documents.compactMap { $0 as? ProjectDocument }
+        let wait = SaveWait(left: projects.count, then: then)
+        guard !projects.isEmpty else { return wait.finish() }
+        for project in projects {
+            project.whenSaved { wait.oneDone() }
+        }
+        guard !wait.called else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(longestSave))
+            wait.finish()
+        }
+    }
+
+    /// What `whenProjectsSaved` keeps while it waits.
+    private final class SaveWait {
+        var left: Int
+        var called = false
+        let then: () -> Void
+        init(left: Int, then: @escaping () -> Void) { self.left = left; self.then = then }
+
+        func oneDone() {
+            left -= 1
+            if left == 0 { finish() }
+        }
+
+        func finish() {
+            guard !called else { return }
+            called = true
+            then()
+        }
+    }
+
+    private static let longestSave = 15.0
 
     /// Set once the person has agreed to stop the export, so closing the
     /// window and the quit that follows it ask only once.

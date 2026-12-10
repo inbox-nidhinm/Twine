@@ -31,7 +31,8 @@ final class EditorController {
     /// in the package, so an undo brings them back from there. Run when
     /// changes settle (`ProjectDocument`), not on every step.
     func releaseUnusedMedia() {
-        let used = Set(project.allLayers.flatMap(\.mediaIDs))
+        var used = Set<UUID>()
+        project.forEachLayer { used.formUnion($0.mediaIDs) }
         // The samples are the app's own, and cheap to keep.
         media.keep(only: used.union(TemplateSampleFiles.ids))
         waveforms.keep(only: used)

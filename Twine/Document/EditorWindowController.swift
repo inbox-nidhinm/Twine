@@ -107,9 +107,9 @@ final class EditorWindowController: NSWindowController, NSMenuItemValidation {
         controller.finishEditing()
         controller.closeDown()
         editor.exports.cancel()
-        if let document = document as? ProjectDocument, document.hasUnautosavedChanges || document.isDocumentEdited {
-            document.autosave(withImplicitCancellability: false) { _ in }
-        }
+        // The save is written on a background thread: the quit that
+        // follows waits for it (`AppDelegate.whenProjectsSaved`).
+        (document as? ProjectDocument)?.whenSaved {}
     }
 
     // MARK: Dropped files

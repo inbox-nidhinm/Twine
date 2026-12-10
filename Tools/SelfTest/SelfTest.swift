@@ -19,6 +19,14 @@ final class Held {
     var clicks = 1
 }
 
+/// What `turns` keeps between turns of the run loop.
+final class Turns {
+    var k = 0
+    var times: [Double] = []
+    var mark = 0.0
+    var observer: CFRunLoopObserver?
+}
+
 enum SelfTest {
     /// The kit's own clipboard for copied layers, never the person's.
     static let board = NSPasteboard(name: NSPasteboard.Name("com.nidhin.twine.selftest.layers"))
@@ -72,6 +80,46 @@ enum SelfTest {
                                           windowNumber: 0, context: nil, subtype: 0, data1: 0, data2: 0) {
                 NSApp.postEvent(e, atStart: false)
             }
+        }
+
+        /// Runs `action` count times, one for each full turn of the run loop
+        /// (after Core Animation's commit and SwiftUI's update, which a block
+        /// on the main queue can get ahead of), and hands back how long each
+        /// turn took, in milliseconds. The `p...` timing steps are built on it.
+        func turns(_ count: Int, _ action: @escaping @MainActor (Int) -> Void, done: @escaping @MainActor ([Double]) -> Void) {
+            let t = Turns()
+            t.observer = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, true, CFIndex.max) { _, _ in
+                MainActor.assumeIsolated {
+                    let now = CACurrentMediaTime()
+                    if t.k > 0 { t.times.append((now - t.mark) * 1000) }
+                    if t.k >= count {
+                        CFRunLoopRemoveObserver(CFRunLoopGetMain(), t.observer, .commonModes)
+                        t.observer = nil
+                        done(t.times); return
+                    }
+                    t.mark = CACurrentMediaTime()
+                    action(t.k); t.k += 1
+                    CFRunLoopWakeUp(CFRunLoopGetMain())
+                }
+            }
+            CFRunLoopAddObserver(CFRunLoopGetMain(), t.observer, .commonModes)
+            CFRunLoopWakeUp(CFRunLoopGetMain())
+        }
+        func stats(_ t: [Double]) -> String {
+            guard !t.isEmpty else { return "none" }
+            let s = t.sorted()
+            return String(format: "mean %.1f median %.1f p95 %.1f worst %.1f ms (n=%d)", t.reduce(0, +) / Double(t.count),
+                          s[s.count / 2], s[min(Int(Double(s.count) * 0.95), s.count - 1)], s[s.count - 1], t.count)
+        }
+        func halves(_ t: [Double]) -> (String, String) {
+            (stats(t.enumerated().filter { $0.offset % 2 == 0 }.map(\.element)), stats(t.enumerated().filter { $0.offset % 2 == 1 }.map(\.element)))
+        }
+        func footprint() -> Int {
+            var info = task_vm_info_data_t()
+            var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+            let ok = withUnsafeMutablePointer(to: &info) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) } }
+            return ok == KERN_SUCCESS ? Int(info.phys_footprint / 1_048_576) : 0
         }
         func shot(_ name: String, then next: @escaping () -> Void) {
             let path = shots + "/" + name + ".png"
@@ -562,6 +610,167 @@ enum SelfTest {
                     DispatchQueue.main.async { step() }
                 }
                 step(); return
+            case "occl":
+                log("OCCL visible=\(window.occlusionState.contains(.visible)) scale=\(window.backingScaleFactor) frame=\(window.frame) memory=\(footprint())MB")
+            case "mem":
+                log("MEM \(footprint())MB")
+            case "pselect":
+                // pselect KIND N: selects N layers of a kind (top, text, shape, group) in turn.
+                var ids: [UUID] = []
+                let kind = parts[1]
+                controller.project.forEachLayer { l in
+                    switch (kind, l.content) {
+                    case ("text", .text), ("shape", .shape), ("group", .group): ids.append(l.id)
+                    default: break
+                    }
+                }
+                if kind == "top" { ids = controller.project.layers.map(\.id) }
+                guard !ids.isEmpty else { log("PSELECT none"); break }
+                let picks = Swift.stride(from: 0, to: ids.count, by: max(ids.count / 20, 1)).map { ids[$0] }
+                turns(Int(n.first ?? 20) * 2, { k in
+                    if k % 2 == 0 { controller.select([picks[(k / 2) % picks.count]]) } else { controller.deselectAll() }
+                }) { t in
+                    let h = halves(t)
+                    log("PERF pselect \(kind) of \(ids.count): select \(h.0); deselect \(h.1)")
+                    next()
+                }
+                return
+            case "pselectall":
+                turns(Int(n.first ?? 3) * 2, { k in if k % 2 == 0 { controller.selectAll() } else { controller.deselectAll() } }) { t in
+                    let h = halves(t)
+                    log("PERF pselectall: select \(h.0); deselect \(h.1)")
+                    next()
+                }
+                return
+            case "pnudge":
+                turns(Int(n.first ?? 20), { k in controller.nudge(by: Vec2(k % 2 == 0 ? 1 : -1, 0)) }) { t in
+                    log("PERF pnudge \(stats(t)) sel=\(controller.selection.count)"); next()
+                }
+                return
+            case "pundo":
+                turns(Int(n.first ?? 10), { k in if k % 2 == 0 { window.undoManager?.undo() } else { window.undoManager?.redo() } }) { t in
+                    let h = halves(t)
+                    log("PERF pundo: undo \(h.0); redo \(h.1)"); next()
+                }
+                return
+            case "pscrub":
+                // pscrub FROM N [FRAMES]: seeks N times from FROM seconds, FRAMES frames apart.
+                let hop = n.count > 2 ? n[2] : 1
+                turns(Int(n[1]), { k in controller.seek(to: n[0] + Double(k) * hop / 60) }) { t in
+                    log("PERF pscrub from \(n[0]): \(stats(t)) memory=\(footprint())MB"); next()
+                }
+                return
+            case "pzoom":
+                turns(Int(n.first ?? 20), { k in controller.canvas?.zoom(by: k % 2 == 0 ? 1.25 : 0.8) }) { t in
+                    log("PERF pzoom \(stats(t))"); next()
+                }
+                return
+            case "pzoomin":
+                // Zooms in by a tenth a step, as a pinch does, then back out.
+                let count = Int(n.first ?? 20)
+                turns(count * 2, { k in controller.canvas?.zoom(by: k < count ? 1.1 : 1 / 1.1) }) { t in
+                    log("PERF pzoomin \(stats(t)) memory=\(footprint())MB"); next()
+                }
+                return
+            case "ppan":
+                turns(Int(n.first ?? 20), { k in
+                    if let cg = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: 0, wheel2: k % 2 == 0 ? 12 : -12, wheel3: 0),
+                       let e = NSEvent(cgEvent: cg) { controller.canvas?.scrollWheel(with: e) }
+                }) { t in log("PERF ppan \(stats(t))"); next() }
+                return
+            case "phover":
+                // phover X Y N: the pointer moving right over the canvas, three points a step.
+                turns(Int(n[2]), { k in
+                    let p = NSPoint(x: n[0] + Double(k) * 3, y: window.contentView!.bounds.height - n[1])
+                    let e = NSEvent.mouseEvent(with: .mouseMoved, location: p, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                               windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 0, pressure: 0)!
+                    controller.canvas?.mouseMoved(with: e)
+                }) { t in log("PERF phover \(stats(t))"); next() }
+                return
+            case "ptzoom":
+                turns(Int(n.first ?? 20), { k in controller.editor.viewport.pointsPerSecond *= (k % 2 == 0 ? 1.1 : 1 / 1.1) }) { t in
+                    log("PERF ptzoom \(stats(t))"); next()
+                }
+                return
+            case "ptscroll":
+                turns(Int(n.first ?? 20), { k in controller.editor.viewport.start += (k % 2 == 0 ? 0.3 : -0.3) }) { t in
+                    log("PERF ptscroll \(stats(t))"); next()
+                }
+                return
+            case "pscroll":
+                // pscroll X Y DY N: the scroll view under the point, DY further down a step.
+                var v = (window as? ChromelessWindow)?.viewUnder(NSPoint(x: n[0], y: window.contentView!.bounds.height - n[1]))
+                while let view = v, !(view is NSScrollView) { v = view.superview }
+                guard let scroll = v as? NSScrollView else { log("PSCROLL no scroll view"); break }
+                turns(Int(n[3]), { _ in
+                    let clip = scroll.contentView
+                    var origin = clip.bounds.origin
+                    origin.y += clip.isFlipped ? n[2] : -n[2]
+                    clip.scroll(to: origin)
+                    scroll.reflectScrolledClipView(clip)
+                }) { t in log("PERF pscroll \(stats(t)) to \(Int(scroll.contentView.bounds.origin.y)) of \(Int(scroll.documentView?.frame.height ?? 0))"); next() }
+                return
+            case "pdrag":
+                // pdrag X Y N: presses and drags right a point a turn.
+                let pressed = CACurrentMediaTime()
+                mouse(.leftMouseDown, n[0], n[1])
+                let press = (CACurrentMediaTime() - pressed) * 1000
+                turns(Int(n[2]), { k in mouse(.leftMouseDragged, n[0] + Double(k + 1), n[1]) }) { t in
+                    let lifted = CACurrentMediaTime()
+                    mouse(.leftMouseUp, n[0] + n[2], n[1])
+                    log(String(format: "PERF pdrag press %.1f ms, steps ", press) + stats(t) + String(format: ", release %.1f ms", (CACurrentMediaTime() - lifted) * 1000) + " sel=\(controller.selectedLayers.map(\.name))")
+                    next()
+                }
+                return
+            case "popen":
+                let began = CACurrentMediaTime()
+                NSDocumentController.shared.openDocument(withContentsOf: URL(fileURLWithPath: parts.dropFirst().joined(separator: " ")), display: true) { _, _, error in
+                    MainActor.assumeIsolated {
+                        let opened = (CACurrentMediaTime() - began) * 1000
+                        turns(4, { _ in }) { t in
+                            log(String(format: "PERF popen %.0f ms to shown, next turns ", opened) + t.map { String(format: "%.0f", $0) }.joined(separator: " ") + " ms, memory=\(footprint())MB")
+                            next()
+                        }
+                    }
+                }
+                return
+            case "ptab":
+                turns(Int(n.first ?? 6), { k in OpenProjects.shared.showTab(number: k % 2 == 0 ? 1 : 2) }) { t in
+                    let h = halves(t)
+                    log("PERF ptab: to Home \(h.0); to project \(h.1)"); next()
+                }
+                return
+            case "pdragsel":
+                // pdragsel N: presses on the middle of the selected layer and drags it right a point a turn.
+                guard let canvas = controller.canvas, let scene = canvas.scene, let id = controller.selection.first,
+                      let corners = scene.worldCorners(of: id) else { log("PDRAGSEL none"); break }
+                let mid = Vec2(corners.map(\.x).reduce(0, +) / 4, corners.map(\.y).reduce(0, +) / 4)
+                let v = canvas.convert(canvas.compositionToView(mid), to: nil)
+                let x = Double(v.x), y = Double(window.contentView!.bounds.height - v.y)
+                let pressed = CACurrentMediaTime()
+                mouse(.leftMouseDown, x, y)
+                let press = (CACurrentMediaTime() - pressed) * 1000
+                turns(Int(n[0]), { k in mouse(.leftMouseDragged, x + Double(k + 1), y) }) { t in
+                    let lifted = CACurrentMediaTime()
+                    mouse(.leftMouseUp, x + n[0], y)
+                    log(String(format: "PERF pdragsel at %.0f,%.0f press %.1f ms, steps ", x, y, press) + stats(t) + String(format: ", release %.1f ms", (CACurrentMediaTime() - lifted) * 1000) + " sel=\(controller.selectedLayers.map(\.name))")
+                    next()
+                }
+                return
+            case "pmode":
+                turns(Int(n.first ?? 4), { k in controller.setMode(controller.editor.mode == .design ? .animate : .design) }) { t in
+                    log("PERF pmode " + t.map { String(format: "%.0f", $0) }.joined(separator: " ") + " ms, now \(controller.editor.mode) memory=\(footprint())MB"); next()
+                }
+                return
+            case "pselectmany":
+                // pselectmany N: selects the first N layers found, walking the tree, at once.
+                var ids: [UUID] = []
+                controller.project.forEachLayer { l in if ids.count < Int(n[0]) { ids.append(l.id) } }
+                turns(4, { k in if k % 2 == 0 { controller.select(ids) } else { controller.deselectAll() } }) { t in
+                    let h = halves(t)
+                    log("PERF pselectmany \(ids.count): select \(h.0); deselect \(h.1)"); next()
+                }
+                return
             case "cursor":
                 let names: [(String, NSCursor)] = [("arrow", Cursors.arrow), ("crosshair", Cursors.crosshair), ("hand", Cursors.hand),
                     ("grabbed", Cursors.handGrabbed), ("h", Cursors.resizeHorizontal), ("v", Cursors.resizeVertical),
@@ -951,11 +1160,46 @@ enum SelfTest {
                 }
                 log(line)
             case "save":
-                // Saving runs on the main thread, so its time is how long the app froze.
+                // How long the save took from start to finish. It is written
+                // on a background thread, so this is not how long the app
+                // froze: `psave` measures that.
                 let began = Date()
                 OpenProjects.shared.active?.autosave(withImplicitCancellability: false) { _ in
                     log("SAVE \(Int(Date().timeIntervalSince(began) * 1000)) ms")
                 }
+            case "quit":
+                // Quits as Quit Twine does, at once: after an edit or a
+                // `save`, to check the quit waits for the save.
+                NSApp.terminate(nil)
+            case "psave":
+                // Saves, and logs how long the main thread was held: by the
+                // call that starts the save, and the longest it then went
+                // without a turn until the save finished.
+                final class Beat { var last = 0.0; var worst = 0.0; var total: Double?; var edited = false }
+                let beat = Beat()
+                let began = CACurrentMediaTime()
+                beat.edited = OpenProjects.shared.active?.isDocumentEdited ?? false
+                OpenProjects.shared.active?.autosave(withImplicitCancellability: false) { error in
+                    MainActor.assumeIsolated {
+                        beat.total = (CACurrentMediaTime() - began) * 1000
+                        if let error { log("PSAVE error \(error.localizedDescription)") }
+                    }
+                }
+                let call = (CACurrentMediaTime() - began) * 1000
+                beat.last = CACurrentMediaTime()
+                func pulse() {
+                    let now = CACurrentMediaTime()
+                    beat.worst = max(beat.worst, (now - beat.last) * 1000)
+                    beat.last = now
+                    if let total = beat.total {
+                        log(String(format: "PERF psave edited=%@ main thread held %.1f ms by the call, then %.1f ms at most; done after %.0f ms",
+                                   beat.edited ? "yes" : "no", call, beat.worst, total))
+                        next()
+                    } else {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.001) { pulse() }
+                    }
+                }
+                pulse(); return
             case "waitexport":
                 func poll() {
                     if controller.editor.exports.isExporting { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { poll() } } else { next() }

@@ -45,11 +45,11 @@ import Testing
         let project = Project(composition: Composition(width: 1234, height: 567, duration: 6.625),
                               layers: [audio, text, star, poly], actions: [fade], media: [sound])
         let read = try decode(project, swapping: [
-            ("\"width\" : 1234", "\"width\" : 1e300"), ("\"height\" : 567", "\"height\" : -99999999999999999999999"),
+            ("\"width\":1234", "\"width\":1e300"), ("\"height\":567", "\"height\":-99999999999999999999999"),
             ("6.625", "1e400"),
             ("1.375", "-1e300"), ("2.875", "1E+300"), ("4.125", "123456789012345"),
-            ("47.5", "1e300"), ("123.25", "-1e300"), ("\"points\" : 7", "\"points\" : 1e15"),
-            ("\"sides\" : 9", "\"sides\" : 9000000000000"),
+            ("47.5", "1e300"), ("123.25", "-1e300"), ("\"points\":7", "\"points\":1e15"),
+            ("\"sides\":9", "\"sides\":9000000000000"),
         ])
         #expect(read.composition.width == FileSafety.largestComposition)
         #expect(read.composition.height == 1)

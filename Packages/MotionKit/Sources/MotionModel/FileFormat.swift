@@ -56,8 +56,11 @@ public enum ProjectFormat {
 
     public static func encode(_ project: Project) throws -> Data {
         let encoder = JSONEncoder()
-        // Sorted and indented, so two versions of a file diff line by line.
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        // Sorted, so the same project is always the same bytes, and on one
+        // line (11 December 2026). Indented, as it was, most of a deeply
+        // nested project's file was the spaces before each line: 60 MB on
+        // disk for 4.5 MB of project, written again after every change.
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         return try encoder.encode(Envelope(formatVersion: currentVersion, project: project))
     }
 
