@@ -49,8 +49,8 @@ struct SettingsPage: View {
                                     if index > 0 { Rectangle().fill(Theme.border).frame(height: Theme.hairline) }
                                     view(for: section)
                                         .padding(.horizontal, margin)
-                                        .padding(.top, Theme.space16)
-                                        .padding(.bottom, Theme.space16 - Self.rowInset)
+                                        .padding(.top, Theme.settingsSectionPad)
+                                        .padding(.bottom, Theme.settingsSectionPad - Self.rowInset)
                                 }
                             }
                             .frame(maxWidth: .infinity, alignment: .topLeading)

@@ -452,7 +452,10 @@ public enum Theme {
     /// number at its right, the dashes between rows, and Version History's
     /// button.
     public static let settingsColumnMin: CGFloat = 320
-    public static let settingsRow: CGFloat = 48
+    public static let settingsRow: CGFloat = 56
+    /// Between a section's name or its last tile and the line over or
+    /// under it.
+    public static let settingsSectionPad: CGFloat = 24
     public static let settingsTile: CGFloat = 32
     public static let settingsTileIcon: CGFloat = 16
     public static let settingsControl: CGFloat = 150
