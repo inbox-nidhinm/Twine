@@ -183,14 +183,14 @@ struct HomeView: View {
             Rectangle().fill(Theme.border)
                 .frame(height: Theme.hairline)
                 .padding(.top, Theme.rowGap)
-                .padding(.bottom, Theme.rowGap)
+                .padding(.bottom, Theme.homeFootPad)
 
             // Opens Settings; picking a folder is what comes back.
             sidebarRow("Settings", icon: .settings, on: library.showsSettings) {
                 endNewFolder()
                 library.showsSettings = true
             }
-            .padding(.bottom, Theme.rowGap)
+            .padding(.bottom, Theme.homeFootPad)
         }
         .frame(width: sidebar)
         .frame(maxHeight: .infinity)

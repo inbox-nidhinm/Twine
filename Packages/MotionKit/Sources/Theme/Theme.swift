@@ -230,6 +230,10 @@ public enum Theme {
     /// The band under the tab bar that holds Home's titles, each centred
     /// in it.
     public static let homeTitleBand: CGFloat = 76
+    /// The room over and under what sits at Home's foot: the sidebar's
+    /// Settings row and, on Settings, the Version History button. They
+    /// share it so the lines over the two meet.
+    public static let homeFootPad: CGFloat = 12
     /// Twine's symbol before the wordmark there: as tall as its capitals.
     public static let homeSymbol: CGFloat = 16
     /// The PROD tag beside a project's name.

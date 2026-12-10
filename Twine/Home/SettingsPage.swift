@@ -65,7 +65,7 @@ struct SettingsPage: View {
             }
             .frame(height: Theme.listRow)
             .padding(.horizontal, margin)
-            .padding(.vertical, Theme.rowGap)
+            .padding(.vertical, Theme.homeFootPad)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
