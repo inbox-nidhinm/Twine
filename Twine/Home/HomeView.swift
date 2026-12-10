@@ -155,7 +155,7 @@ struct HomeView: View {
             // grew to hold it. Settings stays at the foot, outside.
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    sidebarRow("All Projects", on: !library.showsSettings && library.selectedFolder == nil) { library.selectedFolder = nil }
+                    sidebarRow("All Projects", icon: .dashboard, on: !library.showsSettings && library.selectedFolder == nil) { library.selectedFolder = nil }
                         .background(dropHighlight(Creations.folder.standardizedFileURL))
                         .dropDestination(for: URL.self) { urls, _ in drop(urls, into: nil) } isTargeted: {
                             target(Creations.folder.standardizedFileURL, $0)
@@ -177,7 +177,6 @@ struct HomeView: View {
                     }
                 }
             }
-            .padding(.horizontal, Theme.homeSidebarInset)
             .frame(maxHeight: .infinity)
 
             // Parts the list from Settings, as the title is parted from it.
@@ -191,7 +190,6 @@ struct HomeView: View {
                 endNewFolder()
                 library.showsSettings = true
             }
-            .padding(.horizontal, Theme.homeSidebarInset)
             .padding(.bottom, Theme.homeFootPad)
         }
         .frame(width: sidebar)
@@ -202,12 +200,14 @@ struct HomeView: View {
     }
 
     /// One line in the sidebar, at the layer row's measurements: 32 tall, the
-    /// fill inset 4 with a 4 pt corner, the words 12 in.
+    /// fill inset 4 with a 4 pt corner. Its icon and words sit further in
+    /// than a layer row's (`homeSidebarInset`), under the wordmark, while the
+    /// fill keeps the sidebar's width (10 December 2026).
     private func sidebarRow(_ title: String, icon: Icon? = nil, dim: Bool = false,
                             on: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: Theme.space7) {
-                if let icon { IconView(icon, size: 16) }
+                if let icon { IconView(icon, size: Theme.homeSidebarIcon) }
                 Text(title)
                     .font(ThemeFont.label)
                     .lineLimit(1)
@@ -215,7 +215,7 @@ struct HomeView: View {
             }
             .foregroundStyle(on ? Theme.textPrimary : dim ? Theme.textTertiary : Theme.textSecondary)
             // As far in on the right as on the left.
-            .padding(.horizontal, Theme.panelPad)
+            .padding(.horizontal, Theme.panelPad + Theme.homeSidebarInset)
             .frame(height: Theme.listRow)
             .background(RoundedRectangle(cornerRadius: Theme.radiusRow)
                 .fill(on ? Theme.rowSelected : hoveredRow == title ? Theme.rowHover : .clear)
@@ -230,22 +230,27 @@ struct HomeView: View {
 
     /// A field in a row's place, the same size, for naming a folder.
     private func nameField(placeholder: String, onSubmit: @escaping () -> Void, onCancel: @escaping () -> Void) -> some View {
-        TextField(placeholder, text: $folderDraft)
-            .textFieldStyle(.plain)
-            .font(ThemeFont.label)
-            .foregroundStyle(Theme.textPrimary)
-            .focused($folderFocused)
-            // As far in on the right as on the left.
-            .padding(.horizontal, Theme.panelPad)
-            .frame(height: Theme.listRow)
-            .background(RoundedRectangle(cornerRadius: Theme.radiusRow)
-                .fill(Theme.panelRaised)
-                .padding(.horizontal, Theme.rowGap))
-            .onAppear { DispatchQueue.main.async { folderFocused = true } }
-            .onSubmit(onSubmit)
-            // Clicking away keeps what was typed.
-            .onChange(of: folderFocused) { _, now in if !now { onSubmit() } }
-            .onExitCommand(perform: onCancel)
+        // The folder's icon stays where the row had it, so the name does not
+        // jump when the field takes the row's place.
+        HStack(spacing: Theme.space7) {
+            IconView(.folder, size: Theme.homeSidebarIcon)
+            TextField(placeholder, text: $folderDraft)
+                .textFieldStyle(.plain)
+                .font(ThemeFont.label)
+                .focused($folderFocused)
+        }
+        .foregroundStyle(Theme.textPrimary)
+        // As far in on the right as on the left.
+        .padding(.horizontal, Theme.panelPad + Theme.homeSidebarInset)
+        .frame(height: Theme.listRow)
+        .background(RoundedRectangle(cornerRadius: Theme.radiusRow)
+            .fill(Theme.panelRaised)
+            .padding(.horizontal, Theme.rowGap))
+        .onAppear { DispatchQueue.main.async { folderFocused = true } }
+        .onSubmit(onSubmit)
+        // Clicking away keeps what was typed.
+        .onChange(of: folderFocused) { _, now in if !now { onSubmit() } }
+        .onExitCommand(perform: onCancel)
     }
 
     /// Makes the folder if a name was typed; an empty field costs nothing.
@@ -265,7 +270,7 @@ struct HomeView: View {
             nameField(placeholder: "Folder name", onSubmit: { commitFolderRename(folder) },
                       onCancel: { renamingFolder = nil })
         } else {
-            sidebarRow(folder.name, on: !library.showsSettings && library.selectedFolder == folder.url) {
+            sidebarRow(folder.name, icon: .folder, on: !library.showsSettings && library.selectedFolder == folder.url) {
                 library.selectedFolder = folder.url
             }
             .background(dropHighlight(folder.url))

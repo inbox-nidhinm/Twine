@@ -238,6 +238,8 @@ public enum Theme {
     /// sit than a panel's own padding puts them. The lines across it keep
     /// its whole width.
     public static let homeSidebarInset: CGFloat = 10
+    /// The icon at the head of a sidebar row.
+    public static let homeSidebarIcon: CGFloat = 16
     /// Twine's symbol before the wordmark there: as tall as its capitals.
     public static let homeSymbol: CGFloat = 16
     /// The PROD tag beside a project's name.
