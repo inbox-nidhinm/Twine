@@ -446,13 +446,12 @@ public enum Theme {
     public static let templateGalleryGap: CGFloat = 24
     /// The groups' panel, as wide as Home's sidebar.
     public static let templateSidebarWidth: CGFloat = panelWidth - floatInset * 2
-    /// The Settings page's cards: the narrowest a column of them may be
-    /// (three side by side when the window has room, else two), a row's
-    /// height, the icon tile at a row's left, the width of a menu or number
-    /// at its right, the dashes between rows, and Version History's button.
-    public static let settingsCardMin: CGFloat = 320
-    /// Between cards, across and down.
-    public static let settingsCardGap: CGFloat = 32
+    /// The Settings page's sections: the narrowest a column's rows may be
+    /// (three columns side by side when the window has room, else two), a
+    /// row's height, the icon tile at a row's left, the width of a menu or
+    /// number at its right, the dashes between rows, and Version History's
+    /// button.
+    public static let settingsColumnMin: CGFloat = 320
     public static let settingsRow: CGFloat = 48
     public static let settingsTile: CGFloat = 32
     public static let settingsTileIcon: CGFloat = 16

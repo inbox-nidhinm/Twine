@@ -4,10 +4,12 @@ import MotionModel
 import Theme
 
 /// Everything the app keeps outside a project, in the shelf's place. Each
-/// kind of setting is a card under its name, laid out as the panels are,
-/// its rows an icon, a name and the control, parted by dashed lines; the
-/// cards sit in three columns when the window has room and two when not,
-/// each going under the shortest column so far. At the foot is the
+/// kind of setting is a section under its name, its rows an icon, a name
+/// and the control, parted by dashed lines. The sections stand in three
+/// columns when the window has room and two when not, with hairlines
+/// between them as the shortcuts card has: one down between columns, from
+/// the title's line to the foot's, and one across between sections, the
+/// whole width of its column, so the lines meet. At the foot is the
 /// version, which is read rather than set. Every change is kept at once
 /// (`AppSettings`); there is nothing to apply. Explanations are tooltips.
 struct SettingsPage: View {
@@ -37,19 +39,34 @@ struct SettingsPage: View {
 
             Rectangle().fill(Theme.border).frame(height: Theme.hairline)
 
-            ScrollView {
-                Masonry(minColumn: Theme.settingsCardMin, spacing: Theme.settingsCardGap) {
-                    projects
-                    newProjects
-                    canvas
-                    animation
-                    timeline
-                    appearance
-                    sound
-                    export
-                    agents
+            GeometryReader { room in
+                let columns = Self.columns(in: room.size.width, margin: margin)
+                ScrollView {
+                    HStack(alignment: .top, spacing: Theme.hairline) {
+                        ForEach(Array(columns.enumerated()), id: \.offset) { _, column in
+                            VStack(alignment: .leading, spacing: 0) {
+                                ForEach(Array(column.enumerated()), id: \.element) { index, section in
+                                    if index > 0 { Rectangle().fill(Theme.border).frame(height: Theme.hairline) }
+                                    view(for: section)
+                                        .padding(.horizontal, margin)
+                                        .padding(.top, Theme.space16)
+                                        .padding(.bottom, Theme.space16 - Self.rowInset)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .topLeading)
+                        }
+                    }
                 }
-                .padding(margin)
+                // The lines between columns stand behind the list, not in
+                // it, so they reach the foot however short the columns are.
+                .background {
+                    HStack(spacing: 0) {
+                        ForEach(columns.indices, id: \.self) { place in
+                            if place > 0 { Rectangle().fill(Theme.border).frame(width: Theme.hairline) }
+                            Color.clear.frame(maxWidth: .infinity)
+                        }
+                    }
+                }
             }
 
             // Not a setting: nothing here changes what the app does, so it
@@ -70,10 +87,38 @@ struct SettingsPage: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    // MARK: Cards
+    // MARK: Sections
+
+    private enum Section: Hashable {
+        case projects, newProjects, canvas, animation, timeline, appearance, sound, export, agents
+    }
+
+    /// Which sections stand in which column: three columns when each has
+    /// `Theme.settingsColumnMin` for its rows, else two. Set by hand, as
+    /// the shortcuts card's are, so the columns come out about as tall.
+    private static func columns(in width: CGFloat, margin: CGFloat) -> [[Section]] {
+        width >= (Theme.settingsColumnMin + margin * 2) * 3 + Theme.hairline * 2
+            ? [[.projects, .timeline, .appearance, .agents], [.newProjects, .export], [.canvas, .animation, .sound]]
+            : [[.projects, .canvas, .animation, .timeline, .appearance, .sound], [.newProjects, .export, .agents]]
+    }
+
+    @ViewBuilder
+    private func view(for section: Section) -> some View {
+        switch section {
+        case .projects: projects
+        case .newProjects: newProjects
+        case .canvas: canvas
+        case .animation: animation
+        case .timeline: timeline
+        case .appearance: appearance
+        case .sound: sound
+        case .export: export
+        case .agents: agents
+        }
+    }
 
     private var projects: some View {
-        card("Projects") {
+        section("Projects") {
             folderRow(.folder, "Projects folder", projectsFolder,
                       help: "Where Twine keeps your projects. Projects already made stay where they are.") {
                 Creations.chooseFolder(for: MainWindow.window) { chosen in
@@ -87,7 +132,7 @@ struct SettingsPage: View {
 
     private var newProjects: some View {
         let c = settings.newProject
-        return card("New projects") {
+        return section("New projects") {
             row(.frame, "Size", help: "The size a new project starts at") {
                 MenuField(value: Self.sizes.first { $0.width == c.width && $0.height == c.height }?.name ?? "Custom",
                           entries: {
@@ -147,7 +192,7 @@ struct SettingsPage: View {
     }
 
     private var canvas: some View {
-        card("Canvas") {
+        section("Canvas") {
             row(.arrowRight, "Nudge", help: "How far an arrow key moves the selection") {
                 UnitField(value: settings.nudge, suffix: "px", accepts: Self.validNudge) { settings.nudge = $0 }
                     .frame(width: Theme.settingsControl)
@@ -161,7 +206,7 @@ struct SettingsPage: View {
     }
 
     private var animation: some View {
-        card("New actions") {
+        section("New actions") {
             row(tile: AnyView(EasingTile(preset: settings.actionEasing)), "Easing",
                 help: "The easing a new action starts with. Presets keep their own.") {
                 MenuField(value: settings.actionEasing.title, entries: {
@@ -182,7 +227,7 @@ struct SettingsPage: View {
     }
 
     private var timeline: some View {
-        card("Timeline") {
+        section("Timeline") {
             toggle(.keyframe, "Show times as frames", isOn: settings.showsFrames,
                    help: "Times read as frame numbers rather than seconds, on the timeline and in the inspector") {
                 settings.showsFrames.toggle()
@@ -191,7 +236,7 @@ struct SettingsPage: View {
     }
 
     private var appearance: some View {
-        card("Appearance") {
+        section("Appearance") {
             toggle(.layerBlur, "Grain", isOn: settings.showsGrain,
                    help: "A fine speckle over the panels and round the canvas, as on paper. Off, every surface is flat.") {
                 settings.showsGrain.toggle()
@@ -200,7 +245,7 @@ struct SettingsPage: View {
     }
 
     private var sound: some View {
-        card("Sound") {
+        section("Sound") {
             toggle(settings.playsSound ? .speaker : .speakerOff, "Play sound while editing", isOn: settings.playsSound,
                    help: "Whether playing in the editor and the export preview is heard. Exports always keep their sound.") {
                 settings.playsSound.toggle()
@@ -209,7 +254,7 @@ struct SettingsPage: View {
     }
 
     private var export: some View {
-        card("Export") {
+        section("Export") {
             row(.export, "Save exports", help: "Ask where each export goes, or put every one in a folder") {
                 MenuField(value: settings.exportFolder == nil ? "Ask Each Time" : "In a Folder", entries: {
                     [
@@ -277,7 +322,7 @@ struct SettingsPage: View {
     }
 
     private var agents: some View {
-        card("AI apps") {
+        section("AI apps") {
             toggle(.mcp, "Let AI apps use Twine", isOn: settings.allowsAgents,
                    help: "Claude, Cursor and other apps that speak MCP can read and change the open project, draw its frames and export it. Every change they make undoes like your own.") {
                 settings.allowsAgents.toggle()
@@ -297,26 +342,19 @@ struct SettingsPage: View {
 
     // MARK: Pieces
 
-    /// A kind of setting: its name over a card holding its rows.
-    private func card<Content: View>(_ title: String, @ViewBuilder _ rows: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: Theme.columnGap) {
+    /// A kind of setting: its name over its rows, with no ground or edge
+    /// of its own. The hairlines round it are the page's.
+    private func section<Content: View>(_ title: String, @ViewBuilder _ rows: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: Theme.space4) {
             Text(title)
                 .font(ThemeFont.labelStrong)
                 .foregroundStyle(Theme.textSecondary)
-                .padding(.leading, Theme.rowGap)
-            // As far in at the top and bottom as at the sides: a row
-            // already leaves `rowInset` round its tile, so the card adds
-            // the rest.
             VStack(alignment: .leading, spacing: 0) { rows() }
-                .padding(.horizontal, Theme.panelPad)
-                .padding(.vertical, Theme.panelPad - Self.rowInset)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                // Flat on the page, with no shadow (the user's choice).
-                .floatingPanel(shadow: false)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// The dashed line between two rows of a card.
+    /// The dashed line between two rows of a section.
     private var dashes: some View {
         Line()
             .stroke(Theme.border, style: StrokeStyle(lineWidth: Theme.hairline, dash: Theme.settingsDash))
@@ -441,54 +479,6 @@ private nonisolated struct Line: Shape {
         Path { p in
             p.move(to: CGPoint(x: rect.minX, y: rect.midY))
             p.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
-        }
-    }
-}
-
-/// Columns of cards, each laid under whichever column is shortest so far,
-/// as many columns as fit at `minColumn` wide, two at least and three at
-/// most, all as wide as the room shared between them.
-struct Masonry: Layout {
-    let minColumn: CGFloat
-    let spacing: CGFloat
-    var fewest = 2
-    var most = 3
-
-    /// SwiftUI also asks at no width and at endless width while sizing
-    /// things up: those get the fewest and the most.
-    private func columns(for width: CGFloat) -> Int {
-        guard width.isFinite else { return most }
-        let fit = (width + spacing) / (minColumn + spacing)
-        return min(max(fit.isFinite ? Int(fit) : fewest, fewest), most)
-    }
-
-    /// Where each card goes, and how tall the whole is.
-    private func arrange(_ subviews: Subviews, width: CGFloat) -> (frames: [CGRect], height: CGFloat) {
-        let count = columns(for: width)
-        let column = max((width - spacing * CGFloat(count - 1)) / CGFloat(count), 0)
-        var heights = Array(repeating: CGFloat(0), count: count)
-        var frames: [CGRect] = []
-        for view in subviews {
-            let shortest = heights.indices.min { heights[$0] < heights[$1] } ?? 0
-            let h = view.sizeThatFits(ProposedViewSize(width: column, height: nil)).height
-            let y = heights[shortest] == 0 ? 0 : heights[shortest] + spacing
-            frames.append(CGRect(x: CGFloat(shortest) * (column + spacing), y: y, width: column, height: h))
-            heights[shortest] = y + h
-        }
-        return (frames, heights.max() ?? 0)
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let ideal = minColumn * CGFloat(fewest) + spacing
-        let width = proposal.width.map { $0.isFinite ? $0 : minColumn * CGFloat(most) + spacing * CGFloat(most - 1) } ?? ideal
-        return CGSize(width: width, height: arrange(subviews, width: width).height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let frames = arrange(subviews, width: bounds.width).frames
-        for (view, frame) in zip(subviews, frames) {
-            view.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
-                       proposal: ProposedViewSize(width: frame.width, height: frame.height))
         }
     }
 }
