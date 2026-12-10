@@ -211,7 +211,7 @@ struct HomeView: View {
                             on: Bool = false, gap: CGFloat = Theme.homeSidebarGap,
                             action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: Theme.space7) {
+            HStack(spacing: Theme.homeSidebarIconGap) {
                 if let icon { IconView(icon, size: Theme.homeSidebarIcon) }
                 Text(title)
                     .font(ThemeFont.label)
@@ -238,7 +238,7 @@ struct HomeView: View {
     private func nameField(placeholder: String, onSubmit: @escaping () -> Void, onCancel: @escaping () -> Void) -> some View {
         // The folder's icon stays where the row had it, so the name does not
         // jump when the field takes the row's place.
-        HStack(spacing: Theme.space7) {
+        HStack(spacing: Theme.homeSidebarIconGap) {
             IconView(.folder, size: Theme.homeSidebarIcon)
             TextField(placeholder, text: $folderDraft)
                 .textFieldStyle(.plain)

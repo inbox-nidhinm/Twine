@@ -243,6 +243,8 @@ public enum Theme {
     public static let homeSidebarGap: CGFloat = 2
     /// The icon at the head of a sidebar row.
     public static let homeSidebarIcon: CGFloat = 16
+    /// Between a sidebar row's icon and its words.
+    public static let homeSidebarIconGap: CGFloat = 12
     /// Twine's symbol before the wordmark there: as tall as its capitals.
     public static let homeSymbol: CGFloat = 16
     /// The PROD tag beside a project's name.
