@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 345
+    static let pushes = 346
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -73,6 +73,7 @@ enum VersionHistory {
             "Text set from the middle or the bottom of a fixed box in Figma lands there when pasted.",
             "Nested bullets are discs at every level, as Figma draws them.",
             "A large project's picture on Home keeps up while its tab is open. Projects slow to draw left their picture until they closed, which a tab no longer does when you go Home, so a frame chosen as the thumbnail did not show. The picture is now drawn when a frame is chosen, when you leave the project's tab, and at launch for any left behind.",
+            "On Settings, the strip holding Version History is as low as the sidebar's Settings row, so the lines over the two meet as one.",
         ], misc: [
             "The version history card is 88% of the window's height, so more of it reads at once.",
             "The shortcuts card is a grid of hairlines: one between each section and the next, one between its columns, meeting where they cross.",

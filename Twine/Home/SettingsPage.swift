@@ -53,7 +53,8 @@ struct SettingsPage: View {
             }
 
             // Not a setting: nothing here changes what the app does, so it
-            // sits apart, at the foot.
+            // sits apart, at the foot, in a strip as tall as the sidebar's
+            // Settings row with its gaps, so the two lines over them meet.
             Rectangle().fill(Theme.border).frame(height: Theme.hairline)
             HStack(spacing: Theme.columnGap) {
                 PanelButton(title: "Version History") { library.showVersionHistory = true }
@@ -62,7 +63,9 @@ struct SettingsPage: View {
                     .font(ThemeFont.caption)
                     .foregroundStyle(Theme.textTertiary)
             }
-            .padding(margin)
+            .frame(height: Theme.listRow)
+            .padding(.horizontal, margin)
+            .padding(.vertical, Theme.rowGap)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
