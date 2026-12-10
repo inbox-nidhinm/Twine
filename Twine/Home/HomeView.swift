@@ -142,7 +142,7 @@ struct HomeView: View {
                     .displayTitle(21)
             }
             .foregroundStyle(Theme.textPrimary)
-            .padding(.horizontal, Theme.panelPad)
+            .padding(.horizontal, Theme.panelPad + Theme.homeSidebarInset)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: titleBlock)
 
@@ -177,6 +177,7 @@ struct HomeView: View {
                     }
                 }
             }
+            .padding(.horizontal, Theme.homeSidebarInset)
             .frame(maxHeight: .infinity)
 
             // Parts the list from Settings, as the title is parted from it.
@@ -190,6 +191,7 @@ struct HomeView: View {
                 endNewFolder()
                 library.showsSettings = true
             }
+            .padding(.horizontal, Theme.homeSidebarInset)
             .padding(.bottom, Theme.homeFootPad)
         }
         .frame(width: sidebar)

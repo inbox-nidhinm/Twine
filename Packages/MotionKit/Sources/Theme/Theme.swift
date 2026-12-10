@@ -234,6 +234,10 @@ public enum Theme {
     /// Settings row and, on Settings, the Version History button. They
     /// share it so the lines over the two meet.
     public static let homeFootPad: CGFloat = 12
+    /// How much further in from the sidebar's sides its wordmark and rows
+    /// sit than a panel's own padding puts them. The lines across it keep
+    /// its whole width.
+    public static let homeSidebarInset: CGFloat = 10
     /// Twine's symbol before the wordmark there: as tall as its capitals.
     public static let homeSymbol: CGFloat = 16
     /// The PROD tag beside a project's name.
