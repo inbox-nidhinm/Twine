@@ -185,8 +185,9 @@ struct HomeView: View {
                 .padding(.top, Theme.rowGap)
                 .padding(.bottom, Theme.homeFootPad)
 
-            // Opens Settings; picking a folder is what comes back.
-            sidebarRow("Settings", icon: .settings, on: library.showsSettings) {
+            // Opens Settings; picking a folder is what comes back. Alone at
+            // the foot, it has no gap, and stays level with Settings' own foot.
+            sidebarRow("Settings", icon: .settings, on: library.showsSettings, gap: 0) {
                 endNewFolder()
                 library.showsSettings = true
             }
@@ -202,9 +203,13 @@ struct HomeView: View {
     /// One line in the sidebar, at the layer row's measurements: 32 tall, the
     /// fill inset 4 with a 4 pt corner. Its icon and words sit further in
     /// than a layer row's (`homeSidebarInset`), under the wordmark, while the
-    /// fill keeps the sidebar's width (10 December 2026).
+    /// fill keeps the sidebar's width (10 December 2026). `gap` is the space
+    /// between its fill and the next row's: half of it over and half under,
+    /// inside the row, so the pointer crossing from one row to the next is
+    /// never over neither.
     private func sidebarRow(_ title: String, icon: Icon? = nil, dim: Bool = false,
-                            on: Bool = false, action: @escaping () -> Void) -> some View {
+                            on: Bool = false, gap: CGFloat = Theme.homeSidebarGap,
+                            action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: Theme.space7) {
                 if let icon { IconView(icon, size: Theme.homeSidebarIcon) }
@@ -220,6 +225,7 @@ struct HomeView: View {
             .background(RoundedRectangle(cornerRadius: Theme.radiusRow)
                 .fill(on ? Theme.rowSelected : hoveredRow == title ? Theme.rowHover : .clear)
                 .padding(.horizontal, Theme.rowGap))
+            .padding(.vertical, gap / 2)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -246,6 +252,7 @@ struct HomeView: View {
         .background(RoundedRectangle(cornerRadius: Theme.radiusRow)
             .fill(Theme.panelRaised)
             .padding(.horizontal, Theme.rowGap))
+        .padding(.vertical, Theme.homeSidebarGap / 2)
         .onAppear { DispatchQueue.main.async { folderFocused = true } }
         .onSubmit(onSubmit)
         // Clicking away keeps what was typed.
@@ -308,6 +315,7 @@ struct HomeView: View {
             .strokeBorder(Theme.accent, lineWidth: Theme.line)
             .background(RoundedRectangle(cornerRadius: Theme.radiusRow).fill(Theme.rowCurrent))
             .padding(.horizontal, Theme.rowGap)
+            .padding(.vertical, Theme.homeSidebarGap / 2)
             .opacity(dropTarget == url ? 1 : 0)
     }
 

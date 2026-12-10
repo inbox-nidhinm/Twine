@@ -238,6 +238,9 @@ public enum Theme {
     /// sit than a panel's own padding puts them. The lines across it keep
     /// its whole width.
     public static let homeSidebarInset: CGFloat = 10
+    /// The space between one sidebar row's fill and the next. Half of it
+    /// is inside each row, so the pointer is always over one of them.
+    public static let homeSidebarGap: CGFloat = 2
     /// The icon at the head of a sidebar row.
     public static let homeSidebarIcon: CGFloat = 16
     /// Twine's symbol before the wordmark there: as tall as its capitals.
