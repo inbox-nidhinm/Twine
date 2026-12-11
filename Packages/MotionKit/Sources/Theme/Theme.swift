@@ -314,6 +314,8 @@ public enum Theme {
     public static let layersHeadInset: CGFloat = 20
     /// The shelf's inset from its sides and between its cards.
     public static let homeMargin: CGFloat = 24
+    /// Each half of Home's Cards or List switch.
+    public static let homeViewTab: CGFloat = 76
     /// Between the header's groups of controls (order and view, then
     /// Create new).
     public static let homeHeaderGap: CGFloat = 20

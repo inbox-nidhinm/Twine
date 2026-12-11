@@ -318,7 +318,8 @@ private struct TextSpacingSettings: View {
                               decimals: 1, suffix: "px", accepts: { $0 > 0 }, mixed: lineMixed) { v in edit { $0.lineHeight = v } }
             }
             .help("Line height, baseline to baseline, in pixels. Empty uses the font's own.")
-            SegmentRow(selection: text.more.letterCase, options: LetterCase.allCases, title: Self.caseTitle) { c in
+            SegmentRow(selection: text.more.letterCase, options: LetterCase.allCases, title: Self.caseTitle,
+                       spoken: Self.caseName) { c in
                 edit { $0.more.letterCase = c }
             }
             .help("Case: as typed, all capitals, all small letters, or a capital on each word")
@@ -337,12 +338,24 @@ private struct TextSpacingSettings: View {
         }
     }
 
+    /// As typed is an em dash, a sign for leaving the letters as they are
+    /// (the user's choice, 11 December 2026, and the one em dash the app
+    /// shows); its name is its tooltip.
     private static func caseTitle(_ c: LetterCase) -> String {
         switch c {
-        case .asTyped: "As typed"
+        case .asTyped: "\u{2014}"
         case .upper: "AG"
         case .lower: "ag"
         case .title: "Ag"
+        }
+    }
+
+    private static func caseName(_ c: LetterCase) -> String {
+        switch c {
+        case .asTyped: "As typed"
+        case .upper: "All capitals"
+        case .lower: "All small letters"
+        case .title: "A capital on each word"
         }
     }
 

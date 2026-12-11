@@ -6,7 +6,7 @@ The original brief is `docs/brief.md`. The project is now working through a Jitt
 
 ## Rules
 
-- **No em dashes anywhere**: UI strings, comments, docs, commit messages.
+- **No em dashes anywhere**: UI strings, comments, docs, commit messages. One exception, the user's choice (11 December 2026): the text settings' Case row shows As typed as an em dash, written `\u{2014}` in the code.
 - No third-party dependencies without asking. The one so far: zstd's official decoder, vendored as `CZstd` (9 December 2026, the user's choice).
 - Every milestone ends with: `./make-app.sh` with no warnings, `./test.sh` passing, the change written into the top build of `Twine/VersionHistory.swift` (see below), a commit, and a push to `inbox-nidhinm/Twine`.
 - **Builds are releases, not changes** (30 September 2026, the user's request): `VersionHistory.builds` has about a dozen entries, each with `features`, `fixes` and `misc` lists (shown as Feature updates, Bug fixes and Misc, an empty list left out). Write each change as a line in the top build's list that fits it; start a new build (which raises the version number) only when the user says to cut one. Fold a change that undoes an earlier one in the same build into the final state. `VersionHistory.pushes` counts pushes to GitHub, the first being v0.0.01 and the 100th v0.1.00 (`release`, shown small beside the card's title): raise it by one in every commit you push. The build numbers in these notes ("build 43") are the old numbering, one per change, from before this.

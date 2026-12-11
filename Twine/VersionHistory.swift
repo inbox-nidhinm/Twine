@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 368
+    static let pushes = 369
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -44,7 +44,7 @@ enum VersionHistory {
             "A new look, from the re-DS page of the Twine Figma file: warm greys with an olive accent, every line half a point thick, and pill buttons. Type stays SF Pro at its sizes. It comes in light and dark.",
             "Settings > Appearance > Theme: Match the Mac, Light or Dark. Matching the Mac follows it as it changes, and a change shows in the window at once.",
             "Selection and hover are a soft highlight, never blue: in the layers panel, menus, the tool bar, the tab bar and Home. The olive accent marks what is on (a switch, a checkbox), the playhead, the field being typed in, the chosen easing, a selected timeline bar and the selection on the canvas.",
-            "Controls are the design system's own: fields 28 high and 8 round on a faint line; switches 32 by 20; rows of words or icons as a pill track whose chosen side hugs its word; menus 12 round with 28-high items, shortcuts in grey and destructive items (Delete, Move to Trash, Delete for Good) in red; pop-ups and dialogs 16 round; buttons as Primary, Outline, Soft, Ghost, Accent and Danger pills.",
+            "Controls are the design system's own: fields 28 high and 8 round on a faint line; switches 32 by 20; rows of words or icons as a pill track, every option the same width so nothing moves when the choice changes, the chosen one in white (black in light); menus 12 round with 28-high items, shortcuts in grey and destructive items (Delete, Move to Trash, Delete for Good) in red; pop-ups and dialogs 16 round; buttons as Primary, Outline, Soft, Ghost, Accent and Danger pills.",
             "A fill's hex and opacity share one field, as in Figma, and the eye and remove buttons beside a row are 24 square.",
             "Home as the new design draws it. The sidebar's rows are 28 high and 8 round, set in from its sides, the current one a little heavier on the soft highlight. Each project is a card of its own with a fine line and a faint shadow, its picture shown whole in a 16 by 9 box, and the Prod tag is a small pill.",
             "The editor as the new design draws it. The layers panel's rows are Home's sidebar rows: set in from the panel's sides, the selected one a little heavier, with the project's name and Layers further in. The timeline's rows are parted by fine lines, its action names in grey and its play buttons side by side. The inspector's Animate and Design switch is as tall as Export beside it, and Design's tool bar is smaller and rounder.",
@@ -53,9 +53,10 @@ enum VersionHistory {
             "Pop-ups as the new design draws them: 12 round, with a close button at the end of each header and more room inside. The search, the shortcuts, the export screen and Version History are 16 round.",
             "Twine asks its questions in a dialog of its own in place of the Mac's alert: emptying the Trash, deleting a project for good, a folder that holds other files, stopping an export, a project that couldn't be saved, and notifications. Return picks the main answer and Escape cancels.",
             "The timeline in the new colours: a selected action's row is olive, deeper under its name and faint across its track, as it was blue before; a selected bar is a light olive, and the others a little lighter grey; the playhead's pill is the deep olive, its line the lighter one.",
+            "Text settings: the Case row's As typed is shown as a dash.",
             "A tick in a menu or the font list sits at the row's end, and rows no longer keep an empty space at their start for one.",
             "New Action, Select Preset, Swap Preset and Group into Scene are quiet rows with an icon, in place of outlined buttons.",
-            "Home's header: the order is a round button, Cards or List a switch that names the one chosen, and Create new a split pill. Its words make a blank project; its chevron opens Blank file and Start from template.",
+            "Home's header: the order is a round button, Cards or List a switch of two equal halves, and Create new a split pill. Its words make a blank project; its chevron opens Blank file and Start from template.",
         ], misc: [
             "Icons are drawn 16 points across with a 1.3 point line.",
             "Grain is off unless switched on in Settings: the new design's surfaces are flat.",

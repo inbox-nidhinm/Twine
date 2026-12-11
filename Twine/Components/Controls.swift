@@ -264,8 +264,11 @@ extension Binding {
 /// A switch of mutually exclusive words or icons (the re-DS page's Twine /
 /// Tab): a pill track on the sunken ground with a half-point control line
 /// and no padding, the chosen side a pill the track's full height, filled
-/// and outlined in the control line's colour. Unlabelled: it sits under a
-/// header that already names it. One hover highlight slides from option to
+/// and outlined in the control line's colour, its word in the primary ink.
+/// Every option is as wide as the others, so nothing moves when the choice
+/// changes (the user's request, 11 December 2026: the chosen side hugging
+/// its word shifted the row). Unlabelled: it sits under a header that
+/// already names it. One hover highlight slides from option to
 /// option under the pointer, and the chosen pill slides to the next option
 /// picked (the user's choice, 2 October 2026), both drawn behind the row
 /// rather than by each option.
@@ -275,6 +278,9 @@ struct SegmentRow<Value: Hashable>: View {
     let title: (Value) -> String
     /// Drawn in place of each title, which becomes its tooltip.
     var icon: ((Value) -> Icon)? = nil
+    /// What VoiceOver and the tooltip say, where the shown title is a sign
+    /// (the case setting's em dash for As typed).
+    var spoken: ((Value) -> String)? = nil
     var height: CGFloat = Theme.control
     let select: (Value) -> Void
 
@@ -288,7 +294,7 @@ struct SegmentRow<Value: Hashable>: View {
         HStack(spacing: 0) {
             ForEach(options.indices, id: \.self) { i in
                 let option = options[i]
-                Segment(title: title(option), icon: icon?(option), isOn: option == selection,
+                Segment(title: title(option), spoken: spoken?(option), icon: icon?(option), isOn: option == selection,
                         isHovered: glide.hovered == i) { select(option) }
                     .onHover { $glide.hover(i, $0) }
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(segmentSpace)) } action: { frames[i] = $0 }
@@ -333,6 +339,7 @@ nonisolated private let segmentSpace = "segments"
 /// One option of a `SegmentRow`, which draws its highlights.
 private struct Segment: View {
     let title: String
+    var spoken: String? = nil
     var icon: Icon? = nil
     let isOn: Bool
     let isHovered: Bool
@@ -344,22 +351,19 @@ private struct Segment: View {
                 if let icon {
                     IconView(icon, size: Theme.iconRow)
                 } else {
-                    // The chosen word is never cut: its pill hugs it and
-                    // the others share what is left (the re-DS page's rule).
                     Text(title)
                         .font(ThemeFont.label)
                         .lineLimit(1)
-                        .fixedSize()
-                        .padding(.horizontal, Theme.space10)
+                        .padding(.horizontal, Theme.space6)
                 }
             }
-                .foregroundStyle(isOn ? Theme.inkSecondaryStrong : isHovered ? Theme.inkPrimary : Theme.inkSecondary)
-                .frame(maxWidth: icon == nil && isOn ? nil : .infinity, maxHeight: .infinity)
+                .foregroundStyle(isOn || isHovered ? Theme.inkPrimary : Theme.inkSecondary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(icon == nil ? "" : title)
-        .accessibilityLabel(title)
+        .help(icon == nil ? spoken ?? "" : title)
+        .accessibilityLabel(spoken ?? title)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }

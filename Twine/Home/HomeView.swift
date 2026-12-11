@@ -732,9 +732,10 @@ private extension View {
     }
 }
 
-/// One of the two buttons that choose cards or a list: the chosen one a
-/// pill the track's full height with its name after its icon, the other its
-/// icon alone (the re-DS page's Twine / Tab).
+/// One of the two buttons that choose cards or a list (the re-DS page's
+/// Twine / Tab): each its icon and name, the two the same width so nothing
+/// moves when the choice changes (the user's request, 11 December 2026),
+/// the chosen one a pill the track's full height.
 private struct ViewModeButton: View {
     let icon: Icon
     let title: String
@@ -748,11 +749,10 @@ private struct ViewModeButton: View {
         Button(action: action) {
             HStack(spacing: Theme.space6) {
                 IconView(icon, size: Theme.iconRow)
-                if on { Text(title).font(ThemeFont.labelMedium).fixedSize() }
+                Text(title).font(ThemeFont.label).fixedSize()
             }
-            .foregroundStyle(on ? Theme.inkSecondaryStrong : hovering ? Theme.inkPrimary : Theme.inkSecondary)
-            .padding(.horizontal, Theme.space12)
-            .frame(height: Theme.button)
+            .foregroundStyle(on || hovering ? Theme.inkPrimary : Theme.inkSecondary)
+            .frame(width: Theme.homeViewTab, height: Theme.button)
             .background(Capsule().fill(on ? Theme.borderControl : .clear))
             .overlay(Capsule().strokeBorder(on ? Theme.borderControl : .clear, lineWidth: Theme.hairline))
             .contentShape(Capsule())
