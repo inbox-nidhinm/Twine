@@ -453,9 +453,9 @@ final class TimelineTracksView: NSView {
         ctx.clip(to: CGRect(x: inset, y: row.y, width: max(room, 0), height: TimelineRow.height))
         let truncating = NSMutableParagraphStyle()
         truncating.lineBreakMode = .byTruncatingTail
-        let layerAttributes: [NSAttributedString.Key: Any] = [.font: ThemeFont.nsInter(13, .medium),
+        let layerAttributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12, weight: .medium),
                                                               .foregroundColor: primary, .paragraphStyle: truncating]
-        let actionAttributes: [NSAttributedString.Key: Any] = [.font: ThemeFont.nsInter(13), .foregroundColor: secondary,
+        let actionAttributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: secondary,
                                                                .paragraphStyle: truncating]
         let layerName = row.layerName as NSString
         let actionName = (row.folded.map { "\($0.count) actions" } ?? action.name) as NSString
@@ -504,9 +504,9 @@ final class TimelineTracksView: NSView {
             : String(format: "%.2f s", span.upperBound - span.lowerBound)
         let truncating = NSMutableParagraphStyle()
         truncating.lineBreakMode = .byTruncatingTail
-        let nameAttributes: [NSAttributedString.Key: Any] = [.font: ThemeFont.nsInter(13, .semibold),
+        let nameAttributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12, weight: .semibold),
                                                              .foregroundColor: NSColor(Theme.inkPrimary), .paragraphStyle: truncating]
-        let lengthAttributes: [NSAttributedString.Key: Any] = [.font: ThemeFont.nsInterDigits(13),
+        let lengthAttributes: [NSAttributedString.Key: Any] = [.font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular),
                                                                .foregroundColor: NSColor(selected ? Theme.inkPrimary : Theme.inkTertiary)]
         let textY = row.y + (TimelineRow.height - 15) / 2
         let lengthText = length as NSString
@@ -962,7 +962,7 @@ final class TimelineTracksView: NSView {
     private func beginRenaming(_ scene: TimelineScene, in row: TimelineRow) {
         endRenaming(keep: true)
         let field = NSTextField(string: scene.name)
-        field.font = ThemeFont.nsInter(13, .semibold)
+        field.font = NSFont.systemFont(ofSize: 12, weight: .semibold)
         field.textColor = NSColor(Theme.inkPrimary)
         field.backgroundColor = NSColor(Theme.surfaceElevated)
         field.drawsBackground = true

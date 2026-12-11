@@ -103,6 +103,9 @@ enum PillKind {
         }
     }
 
+    /// The kinds on a coloured fill, whose word is semibold, as Export's was.
+    var isFilled: Bool { self == .primary || self == .accent || self == .danger }
+
     var ink: Color {
         switch self {
         case .primary: Theme.inkPrimaryInverse
@@ -130,7 +133,7 @@ struct PillButton: View {
         Button(action: action) {
             HStack(spacing: Theme.space6) {
                 if let icon { IconView(icon, size: Theme.icon) }
-                Text(title).font(ThemeFont.button).lineLimit(1).fixedSize()
+                Text(title).font(kind.isFilled ? ThemeFont.labelStrong : ThemeFont.label).lineLimit(1).fixedSize()
             }
             .foregroundStyle(kind == .ghost && hovering && !disabled ? Theme.inkPrimary : kind.ink)
             .padding(.horizontal, Theme.space14)

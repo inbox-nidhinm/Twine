@@ -54,7 +54,7 @@ final class TimelineRulerView: NSView {
         let minor = step / 5
         var t = (viewport.start / minor).rounded(.down) * minor
         let attributes: [NSAttributedString.Key: Any] = [
-            .font: ThemeFont.nsInterDigits(11),
+            .font: NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular),
             .foregroundColor: NSColor(Theme.inkTertiary),
         ]
         ctx.setFillColor(NSColor(Theme.inkTertiary).fading(0.7).cgColor)
@@ -85,7 +85,7 @@ final class TimelineRulerView: NSView {
         let time = (controller.editor.showsFrames ? "\(rate.frame(at: controller.editor.time))"
                                                    : Self.pillFormat(controller.editor.time)) as NSString
         let pillText: [NSAttributedString.Key: Any] = [
-            .font: ThemeFont.nsInterDigits(12, .medium),
+            .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold),
             .foregroundColor: NSColor(Theme.inkOnAccent),
         ]
         let size = time.size(withAttributes: pillText)

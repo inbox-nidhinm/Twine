@@ -207,7 +207,7 @@ nonisolated final class CanvasOverlay: CALayer {
             label.actions = Self.none
             label.contentsScale = 2
             label.fontSize = 10
-            label.font = ThemeFont.nsInterDigits(10, .semibold)
+            label.font = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .semibold)
             label.foregroundColor = NSColor(Theme.inkOnAccent).cgColor
             label.backgroundColor = Self.guide
             label.alignmentMode = .center

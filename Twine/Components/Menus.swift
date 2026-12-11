@@ -393,7 +393,7 @@ private struct MenuCard: View {
                         .padding(.vertical, Theme.space4).padding(.horizontal, Theme.space8)
                 case .header(let title):
                     Text(title)
-                        .font(ThemeFont.menuLabel)
+                        .font(ThemeFont.caption)
                         .foregroundStyle(Theme.inkTertiary)
                         .padding(.horizontal, Theme.space8)
                         .padding(.bottom, Theme.space2)

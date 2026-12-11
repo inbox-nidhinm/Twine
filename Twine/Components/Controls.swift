@@ -347,7 +347,7 @@ private struct Segment: View {
                     // The chosen word is never cut: its pill hugs it and
                     // the others share what is left (the re-DS page's rule).
                     Text(title)
-                        .font(ThemeFont.labelMedium)
+                        .font(ThemeFont.label)
                         .lineLimit(1)
                         .fixedSize()
                         .padding(.horizontal, Theme.space10)

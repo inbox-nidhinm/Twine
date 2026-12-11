@@ -532,87 +532,30 @@ public enum Theme {
 
 // MARK: - Type
 
-/// The type styles. Inter throughout the interface (the re-DS page's rule),
-/// in three weights bundled with this package, and AA Bridge Slab for the
-/// wordmark, page titles and the export panel.
+/// The type styles, by their names in Figma. SF Pro throughout, at the
+/// sizes Twine had before the re-DS design system (the user's choice, 11
+/// December 2026: the re-DS page draws Inter at 13, which made the panels
+/// read larger), except the display face on the home screen.
 public enum ThemeFont {
-    /// Every label, value, menu item, row and field.
-    public static let label = inter(13)
-    /// A row or tab that is current: a selected layer, the showing tab,
-    /// the chosen side of a switch.
-    public static let labelMedium = inter(13, .medium)
-    /// Section headings and pop-up titles.
-    public static let labelStrong = inter(13, .semibold)
-    /// Readouts, metadata and secondary lines.
-    public static let caption = inter(12)
-    /// A menu's group label.
-    public static let menuLabel = inter(12, .medium)
-    /// The unit after a field's value (px, %, s).
-    public static let unit = inter(12)
-    /// A pill button's word.
-    public static let button = inter(14, .medium)
+    /// Every label, value, menu row and tool name.
+    public static let label = Font.system(size: 11)
+    /// Section headings and popup card titles.
+    public static let labelStrong = Font.system(size: 11, weight: .semibold)
+    /// Readout values and secondary lines.
+    public static let caption = Font.system(size: 10)
+    /// The unit letter inside a unit field.
+    public static let unit = Font.system(size: 10, weight: .medium)
     /// What is typed into the ⌘K search card, and its results.
-    public static let search = inter(14)
-    public static let searchResult = inter(13)
-    /// The project's name at the head of the layers panel, and a dialog's
-    /// title.
-    public static let title = inter(15, .semibold)
-    /// A project's or template's name on its card.
-    public static let tileName = inter(14, .medium)
-    /// The Prod tag beside a project's name.
-    public static let tag = inter(11, .medium)
+    public static let search = Font.system(size: 14)
+    public static let searchResult = Font.system(size: 12)
+    /// The document name.
+    public static let title = Font.system(size: 13, weight: .semibold)
+    /// A template's name on its tile on Home's New from Template screen.
+    public static let tileName = Font.system(size: 13)
+    /// The PROD tag beside a project's name on Home.
+    public static let tag = Font.system(size: 8.5, weight: .medium)
     /// Tiny numbers on tiles and markers.
-    public static let micro = inter(9, .medium)
-
-    /// Inter's three weights.
-    public enum Weight: String, CaseIterable, Sendable {
-        case regular = "Inter-Regular"
-        case medium = "Inter-Medium"
-        case semibold = "Inter-SemiBold"
-    }
-
-    /// Inter at `size` and `weight`, for SwiftUI.
-    public static func inter(_ size: CGFloat, _ weight: Weight = .regular) -> Font {
-        Font(nsInter(size, weight) as CTFont)
-    }
-
-    /// Inter at `size` and `weight`, for AppKit drawing (the timeline, the
-    /// canvas's labels). Made from the bundled file, never looked up by
-    /// name, so a different Inter installed on the Mac cannot stand in; if
-    /// the file cannot be read, the system font in the nearest weight shows.
-    public static func nsInter(_ size: CGFloat, _ weight: Weight = .regular) -> NSFont {
-        if let face = interFaces[weight] { return CTFontCreateCopyWithAttributes(face, size, nil, nil) as NSFont }
-        let fallback: NSFont.Weight = switch weight {
-        case .regular: .regular
-        case .medium: .medium
-        case .semibold: .semibold
-        }
-        return .systemFont(ofSize: size, weight: fallback)
-    }
-
-    /// Inter with its figures all one width, for numbers that change in
-    /// place (the ruler, the playhead's time).
-    public static func nsInterDigits(_ size: CGFloat, _ weight: Weight = .regular) -> NSFont {
-        let base = nsInter(size, weight)
-        let tabular = base.fontDescriptor.addingAttributes([.featureSettings: [[
-            NSFontDescriptor.FeatureKey.typeIdentifier: kNumberSpacingType,
-            NSFontDescriptor.FeatureKey.selectorIdentifier: kMonospacedNumbersSelector,
-        ]]])
-        return NSFont(descriptor: tabular, size: size) ?? base
-    }
-
-    /// Core Text fonts never change once made, so one is safe to share.
-    nonisolated(unsafe) private static let interFaces: [Weight: CTFont] = {
-        var faces: [Weight: CTFont] = [:]
-        for weight in Weight.allCases {
-            guard let url = Bundle.module.url(forResource: weight.rawValue, withExtension: "ttf", subdirectory: "Fonts"),
-                  let found = CTFontManagerCreateFontDescriptorsFromURL(url as CFURL) as? [CTFontDescriptor],
-                  let first = found.first
-            else { continue }
-            faces[weight] = CTFontCreateWithFontDescriptor(first, 13, nil)
-        }
-        return faces
-    }()
+    public static let micro = Font.system(size: 8, weight: .medium)
 
     /// AA Bridge Slab, for the home screen's titles and the export panel's name
     /// (Light) and its counter (Extra Light). The value is the weight on the

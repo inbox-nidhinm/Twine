@@ -101,7 +101,7 @@ struct TabBar: View {
                                 .frame(width: Theme.tabDot, height: Theme.tabDot)
                         }
                         Text(name)
-                            .font(on ? ThemeFont.labelMedium : ThemeFont.label)
+                            .font(ThemeFont.label)
                             .foregroundStyle(on ? Theme.inkPrimary : Theme.inkSecondary)
                             .lineLimit(1)
                             .truncationMode(.tail)

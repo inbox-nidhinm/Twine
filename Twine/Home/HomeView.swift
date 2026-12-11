@@ -705,7 +705,7 @@ private struct HeaderMenuButton: View {
             HStack(spacing: Theme.space6) {
                 IconView(icon, size: Theme.iconRow)
                 if let title {
-                    Text(title).font(ThemeFont.button)
+                    Text(title).font(primary ? ThemeFont.labelStrong : ThemeFont.label)
                     // It opens a menu, and says so.
                     if primary { IconView(.chevronDown, size: Theme.iconRow) }
                 }
