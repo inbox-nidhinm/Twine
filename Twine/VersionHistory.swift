@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 369
+    static let pushes = 370
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -58,6 +58,7 @@ enum VersionHistory {
             "New Action, Select Preset, Swap Preset and Group into Scene are quiet rows with an icon, in place of outlined buttons.",
             "Home's header: the order is a round button, Cards or List a switch of two equal halves, and Create new a split pill. Its words make a blank project; its chevron opens Blank file and Start from template.",
         ], misc: [
+            "A new app icon: Twine's mark in deep olive on a grained olive tile.",
             "Icons are drawn 16 points across with a 1.3 point line.",
             "Grain is off unless switched on in Settings: the new design's surfaces are flat.",
         ]),

@@ -145,4 +145,4 @@ SVGs in `Icons/`, 24x24, stroked, `M L H V C Z` only. A path's `opacity` attribu
 python3 Tools/svg_to_swift.py --icons Icons --out Packages/MotionKit/Sources/Theme/Icons.swift
 ```
 
-The app icon is the designer's artwork, `Artwork/AppIcon.png` (a full-bleed square), set into the macOS icon grid (an 824 pt rounded square in a 1024 pt canvas, with a soft shadow) by `swift Tools/make-app-icon.swift Artwork/AppIcon.png Twine/Resources/AppIcon.icns`.
+The app icon is the designer's artwork, `Artwork/AppIcon.png` (a full-bleed square; since 11 December 2026 the olive mark, Figma node 529:11928 of `RRnath7INm7WH7CGLOfLdH`, exported at 1024), set into the macOS icon grid (an 824 pt rounded square in a 1024 pt canvas, with a soft shadow) by `swift Tools/make-app-icon.swift Artwork/AppIcon.png Twine/Resources/AppIcon.icns`.
