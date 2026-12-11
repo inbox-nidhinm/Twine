@@ -205,21 +205,22 @@ final class OpenProjects {
 
     /// Closes `document`'s tab: an export running there asks first, then the
     /// tab to its right shows (to its left if it was the last, Home if it
-    /// was the only one), and the project closes once it has saved.
-    func close(_ document: ProjectDocument) {
-        guard tabs.contains(document) else { return }
+    /// was the only one), and the project closes once it has saved, and
+    /// then `then` runs (never, if the user keeps an export going).
+    func close(_ document: ProjectDocument, then: @escaping () -> Void = {}) {
+        guard tabs.contains(document) else { return then() }
         if document.editor.exports.isExporting, !AppDelegate.exportStopAgreed {
             if active !== document { show(.project(document)) }
             AppDelegate.askToStopExport(or: "Stop and Close", remember: false) { [weak self] stop in
-                if stop { self?.closeNow(document) }
+                if stop { self?.closeNow(document, then: then) }
             }
             return
         }
-        closeNow(document)
+        closeNow(document, then: then)
     }
 
-    private func closeNow(_ document: ProjectDocument) {
-        guard let index = tabs.firstIndex(of: document) else { return }
+    private func closeNow(_ document: ProjectDocument, then: @escaping () -> Void = {}) {
+        guard let index = tabs.firstIndex(of: document) else { return then() }
         if active === document {
             if index + 1 < tabs.count {
                 show(.project(tabs[index + 1]))
@@ -234,9 +235,12 @@ final class OpenProjects {
         tabs.remove(at: index)
         let editor = document.tabController
         if let editor {
-            editor.leave { HomeWindowController.shared.library.refresh() }
+            editor.leave {
+                HomeWindowController.shared.library.refresh()
+                then()
+            }
         } else {
-            document.closeAfterSaving {}
+            document.closeAfterSaving(then: then)
         }
     }
 

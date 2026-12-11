@@ -999,7 +999,35 @@ enum SelfTest {
             case "library":
                 // The home screen's folders and projects, each with its folder.
                 let lib = HomeWindowController.shared.library
-                log("LIBRARY folders=\(lib.folders.map { "\($0.name)(\(lib.count(in: $0)))" }) shown=\(lib.selectedFolder?.lastPathComponent ?? "All") items=\(lib.items.map { "\($0.folder?.lastPathComponent ?? "-")/\($0.name)" }.sorted())")
+                lib.refresh()
+                log("LIBRARY folders=\(lib.folders.map { "\($0.name)(\(lib.count(in: $0)))" }) shown=\(lib.showsTrash ? "Trash" : lib.selectedFolder?.lastPathComponent ?? "All") items=\(lib.items.map { "\($0.folder?.lastPathComponent ?? "-")/\($0.name)" }.sorted())"
+                    + " trash=\(lib.trashed.map { "\($0.folder?.lastPathComponent ?? "-")/\($0.name)(\(lib.daysLeft($0).map(String.init) ?? "forever"))" })")
+            case "trashproject":
+                // A home screen project to Twine's Trash, as its menu's Move to Trash does.
+                let lib = HomeWindowController.shared.library
+                if let item = lib.items.first(where: { $0.name == parts[1] }) { lib.moveToTrash(item) } else { log("no project \(parts[1])") }
+            case "trashfolder":
+                // A folder to the Trash, as its menu does (asking first only when it holds other things).
+                let lib = HomeWindowController.shared.library
+                if let folder = lib.folders.first(where: { $0.name == parts[1] }) { lib.moveToTrash(folder) } else { log("no folder \(parts[1])") }
+            case "newfolder":
+                HomeWindowController.shared.library.newFolder(named: parts[1])
+            case "putback":
+                // A project in the Trash back where it came from, as its menu's Put Back does.
+                let lib = HomeWindowController.shared.library
+                if let item = lib.trashed.first(where: { $0.name == parts[1] }) { lib.putBack(item) } else { log("no trashed project \(parts[1])") }
+            case "showtrash":
+                HomeWindowController.shared.library.showTrash()
+            case "trashage":
+                // Makes a project in the Trash look DAYS days old there, then refreshes, which
+                // deletes it if the Trash keeps projects for less.
+                let file = Creations.trashFolder.appendingPathComponent("Trashed.json")
+                if var all = (try? Data(contentsOf: file)).flatMap({ try? JSONSerialization.jsonObject(with: $0) as? [String: [String: Any]] }),
+                   let key = all.keys.first(where: { ($0 as NSString).deletingPathExtension == parts[1] }), let days = Double(parts[2]) {
+                    all[key]?["trashed"] = Date().addingTimeInterval(-days * 86_400).timeIntervalSinceReferenceDate
+                    try? JSONSerialization.data(withJSONObject: all).write(to: file)
+                    HomeWindowController.shared.library.refresh()
+                } else { log("no trashed project \(parts[1])") }
             case "moveproject":
                 // Moves a home screen project into a folder by name, or out with "-",
                 // as dropping its card on a folder or All Projects does.

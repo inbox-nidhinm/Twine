@@ -23,6 +23,12 @@ enum Creations {
         return defaultFolder
     }
 
+    /// Twine's own Trash (`Library`'s), hidden inside the projects folder,
+    /// so the home screen does not take it for one of the folders.
+    static var trashFolder: URL {
+        folder.appendingPathComponent(".Twine Trash", isDirectory: true)
+    }
+
     static var defaultFolder: URL {
         let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         return documents.appendingPathComponent("Twine Creations", isDirectory: true)

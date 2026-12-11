@@ -11,10 +11,12 @@ extension Library {
         let latest = 6
         let projects = items.enumerated().map { i, item in projectItem(item, onlyWhenSearching: i >= latest) }
         let folders = [SearchItem(id: "folder.all", title: "All Projects", kind: "Folder", icon: .folder,
-                                  isOn: !showsSettings && selectedFolder == nil, run: { [weak self] in self?.selectedFolder = nil })]
+                                  isOn: showsAll, run: { [weak self] in self?.selectedFolder = nil }),
+                       SearchItem(id: "folder.trash", title: "Trash", kind: "Folder", icon: .trash,
+                                  isOn: showsTrash, run: { [weak self] in self?.showTrash() })]
             + self.folders.map { folder in
                 SearchItem(id: "folder.\(folder.url.path)", title: folder.name, kind: "Folder", icon: .folder,
-                           isOn: !showsSettings && selectedFolder == folder.url, run: { [weak self] in self?.selectedFolder = folder.url })
+                           isOn: !showsSettings && !showsTrash && selectedFolder == folder.url, run: { [weak self] in self?.selectedFolder = folder.url })
             }
         let commands = [
             SearchItem(id: "home.newFolder", title: "New Folder", kind: "Home", icon: .folder, keywords: ["make", "create"],

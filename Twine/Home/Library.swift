@@ -15,8 +15,11 @@ final class Library {
         /// before there is a thumbnail. Nil if the file could not be read.
         let composition: Composition?
         let thumbnail: NSImage?
-        /// The folder it is in, nil when loose.
+        /// The folder it is in, nil when loose. For a project in the Trash,
+        /// the folder it came from, which may be gone.
         let folder: URL?
+        /// When it went to Twine's Trash, for a project there.
+        var trashedOn: Date? = nil
 
         var id: URL { url }
         var name: String { url.deletingPathExtension().lastPathComponent }
@@ -30,15 +33,34 @@ final class Library {
 
     private(set) var items: [Item] = []
     private(set) var folders: [Folder] = []
-    /// The folder the shelf shows, nil for All Projects.
+    /// The projects in Twine's Trash, newest first.
+    private(set) var trashed: [Item] = []
     /// The folder the shelf shows, nil for All Projects. Picking one is also
-    /// how Settings is left, as in re-Flip: every sidebar row takes you
-    /// somewhere, and none has to be remembered as switched on.
+    /// how Settings and the Trash are left, as in re-Flip: every sidebar row
+    /// takes you somewhere, and none has to be remembered as switched on.
     var selectedFolder: URL? {
-        didSet { showsSettings = false }
+        didSet {
+            showsSettings = false
+            showsTrash = false
+        }
     }
     /// The Settings page in the shelf's place.
-    var showsSettings = false
+    var showsSettings = false {
+        didSet { if showsSettings { showsTrash = false } }
+    }
+    /// The shelf shows the Trash. Set through `showTrash()`.
+    private(set) var showsTrash = false {
+        didSet { if showsTrash { showsSettings = false } }
+    }
+
+    /// The Trash in the shelf's place.
+    func showTrash() {
+        selectedFolder = nil
+        showsTrash = true
+    }
+
+    /// All Projects is showing: no folder, Trash or Settings.
+    var showsAll: Bool { selectedFolder == nil && !showsTrash && !showsSettings }
     var showVersionHistory = false
     /// A note for the home screen, shown for a few seconds: why a rename
     /// or a new folder did not take, which used to be a beep alone.
@@ -62,7 +84,7 @@ final class Library {
 
     /// What the shelf shows: everything, or one folder's projects.
     var shownItems: [Item] {
-        var shown = selectedFolder.map { folder in items.filter { $0.folder == folder } } ?? items
+        var shown = showsTrash ? trashed : selectedFolder.map { folder in items.filter { $0.folder == folder } } ?? items
         let wanted = filter.trimmingCharacters(in: .whitespaces)
         if !wanted.isEmpty { shown = shown.filter { $0.name.localizedCaseInsensitiveContains(wanted) } }
         switch order {
@@ -182,6 +204,7 @@ final class Library {
     func refresh() {
         let fm = FileManager.default
         try? Creations.ensureFolder()
+        purgeTrash()
         func contents(_ url: URL) -> [URL] {
             ((try? fm.contentsOfDirectory(at: url, includingPropertiesForKeys: [.isDirectoryKey],
                                           options: [.skipsHiddenFiles])) ?? []).map(\.standardizedFileURL)
@@ -197,7 +220,7 @@ final class Library {
         // than by whether it is a directory.
         let projects = top.filter(isProject).map { ($0, nil as URL?) }
             + found.flatMap { folder in contents(folder.url).filter(isProject).map { ($0, folder.url as URL?) } }
-        let made = projects.map { url, folder in
+        func item(_ url: URL, in folder: URL?, trashedOn: Date? = nil) -> Item {
             func modification(_ name: String) -> Date {
                 (try? url.appendingPathComponent(name).resourceValues(forKeys: [.contentModificationDateKey]))?
                     .contentModificationDate ?? .distantPast
@@ -209,7 +232,8 @@ final class Library {
             // for its size, which with many projects stuttered each time
             // the window came to the front.
             if let known = read[url], known.modified == modified {
-                return Item(url: url, modified: modified, composition: known.composition, thumbnail: known.thumbnail, folder: folder)
+                return Item(url: url, modified: modified, composition: known.composition, thumbnail: known.thumbnail,
+                            folder: folder, trashedOn: trashedOn)
             }
             let thumb = ProjectDocument.packageFile(ProjectFormat.thumbnailFileName, in: url).flatMap(NSImage.init(contentsOf:))
             // The document is read only for a project with no picture yet,
@@ -219,13 +243,223 @@ final class Library {
             // home screen up for as long as a few large projects take.
             let composition = thumb == nil ? (try? Creations.read(url))?.composition : nil
             read[url] = (modified, composition, thumb)
-            return Item(url: url, modified: modified, composition: composition, thumbnail: thumb, folder: folder)
+            return Item(url: url, modified: modified, composition: composition, thumbnail: thumb,
+                        folder: folder, trashedOn: trashedOn)
         }
-        read = read.filter { url, _ in projects.contains { $0.0 == url } }
+        let made = projects.map { item($0.0, in: $0.1) }
+        let log = readTrashLog()
+        let inTrash = contents(Creations.trashFolder).filter(isProject)
+        trashed = inTrash.map { url in
+            let entry = log[url.lastPathComponent]
+            return item(url, in: entry?.folder.map { Creations.folder.appendingPathComponent($0, isDirectory: true).standardizedFileURL },
+                        trashedOn: Self.trashDate(of: url, in: log))
+        }
+        .sorted { ($0.trashedOn ?? .distantPast) > ($1.trashedOn ?? .distantPast) }
+        read = read.filter { url, _ in projects.contains { $0.0 == url } || inTrash.contains(url) }
         // Most recently touched first: the thing you were last working on is
         // the thing you are most likely coming back for.
         items = made.sorted { $0.modified > $1.modified }
         if let selectedFolder, !folders.contains(where: { $0.url == selectedFolder }) { self.selectedFolder = nil }
+    }
+
+    // MARK: Trash
+
+    /// Twine's own Trash (11 December 2026, the user's request): a hidden
+    /// folder in the projects folder, never the Mac's Trash. A project
+    /// stays there `AppSettings.trashDays` days, then is deleted for good
+    /// as the home screen next looks (`purgeTrash`). What went in when,
+    /// and from which folder, is kept beside the projects in `Trashed.json`.
+    struct TrashEntry: Codable {
+        var trashed: Date
+        /// The folder it was in, by name; nil when it was loose.
+        var folder: String?
+        /// Its file name before it went in, which a clash there may have
+        /// numbered.
+        var name: String?
+    }
+
+    private static var trashLogURL: URL { Creations.trashFolder.appendingPathComponent("Trashed.json") }
+
+    private func readTrashLog() -> [String: TrashEntry] {
+        guard let data = try? Data(contentsOf: Self.trashLogURL) else { return [:] }
+        return (try? JSONDecoder().decode([String: TrashEntry].self, from: data)) ?? [:]
+    }
+
+    private func writeTrashLog(_ log: [String: TrashEntry]) {
+        guard let data = try? JSONEncoder().encode(log) else { return }
+        try? data.write(to: Self.trashLogURL, options: .atomic)
+    }
+
+    /// When a project went into the Trash: as the log says, or for one put
+    /// there some other way, when it arrived in the folder.
+    private static func trashDate(of url: URL, in log: [String: TrashEntry]) -> Date {
+        log[url.lastPathComponent]?.trashed
+            ?? (try? url.resourceValues(forKeys: [.addedToDirectoryDateKey]))?.addedToDirectoryDate
+            ?? Date()
+    }
+
+    func isTrashed(_ item: Item) -> Bool { item.trashedOn != nil }
+
+    /// Whole days before a project in the Trash is deleted for good, at
+    /// least 1; nil when the Trash keeps everything.
+    func daysLeft(_ item: Item) -> Int? {
+        let days = AppSettings.shared.trashDays
+        guard days > 0, let on = item.trashedOn else { return nil }
+        let left = Double(days) - Date().timeIntervalSince(on) / 86_400
+        return max(Int(left.rounded(.up)), 1)
+    }
+
+    /// Deletes for good each project that has been in the Trash longer
+    /// than Settings keeps them, and lets go of the log's lines for
+    /// projects no longer there.
+    private func purgeTrash() {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: Creations.trashFolder.path) else { return }
+        let found = ((try? fm.contentsOfDirectory(at: Creations.trashFolder, includingPropertiesForKeys: [.addedToDirectoryDateKey],
+                                                   options: [.skipsHiddenFiles])) ?? [])
+            .filter { ProjectFormat.readableExtensions.contains($0.pathExtension) }
+        var log = readTrashLog()
+        let before = log.count
+        let days = AppSettings.shared.trashDays
+        var kept = Set<String>()
+        for url in found {
+            if days > 0, Date().timeIntervalSince(Self.trashDate(of: url, in: log)) > Double(days) * 86_400,
+               (try? fm.removeItem(at: url)) != nil {
+                continue
+            }
+            kept.insert(url.lastPathComponent)
+        }
+        log = log.filter { kept.contains($0.key) }
+        if log.count != before { writeTrashLog(log) }
+    }
+
+    /// Moves `url` into the Trash, noting when and from which folder. The
+    /// caller refreshes.
+    private func trash(_ url: URL, from folder: URL?) {
+        let fm = FileManager.default
+        do {
+            try fm.createDirectory(at: Creations.trashFolder, withIntermediateDirectories: true)
+            let target = Self.freeURL(for: url.lastPathComponent, in: Creations.trashFolder)
+            try fm.moveItem(at: url, to: target)
+            var log = readTrashLog()
+            log[target.lastPathComponent] = TrashEntry(trashed: Date(), folder: folder?.lastPathComponent,
+                                                       name: url.lastPathComponent)
+            writeTrashLog(log)
+            carry(from: url, to: target)
+        } catch {
+            NSApp.presentError(error)
+        }
+    }
+
+    /// Back where it came from: its folder, made again if it has gone, or
+    /// loose. A name taken there gets a number.
+    func putBack(_ item: Item) {
+        let fm = FileManager.default
+        let log = readTrashLog()
+        let entry = log[item.url.lastPathComponent]
+        var destination = Creations.folder.standardizedFileURL
+        if let folder = item.folder {
+            do {
+                try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+                destination = folder
+            } catch {
+                NSApp.presentError(error)
+                return
+            }
+        }
+        let target = Self.freeURL(for: entry?.name ?? item.url.lastPathComponent, in: destination)
+        do {
+            try fm.moveItem(at: item.url, to: target)
+            carry(from: item.url, to: target)
+            forgetTrashed(item.url)
+        } catch {
+            NSApp.presentError(error)
+        }
+        refresh()
+    }
+
+    /// Lets go of the log's line for a project taken out of the Trash.
+    private func forgetTrashed(_ url: URL) {
+        var log = readTrashLog()
+        guard log.removeValue(forKey: url.lastPathComponent) != nil else { return }
+        writeTrashLog(log)
+    }
+
+    private func inTrash(_ url: URL) -> Bool {
+        url.deletingLastPathComponent().standardizedFileURL == Creations.trashFolder.standardizedFileURL
+    }
+
+    /// Deletes one project in the Trash for good, after asking.
+    func deleteForever(_ item: Item) {
+        confirmDeleting("Delete \u{201C}\(item.name)\u{201D} for good?", button: "Delete") { [weak self] in
+            guard let self else { return }
+            do {
+                try FileManager.default.removeItem(at: item.url)
+                self.forgetTrashed(item.url)
+            } catch {
+                NSApp.presentError(error)
+            }
+            self.refresh()
+        }
+    }
+
+    /// Deletes everything in the Trash for good, after asking.
+    func emptyTrash() {
+        let all = trashed
+        guard !all.isEmpty else { return }
+        let n = all.count
+        confirmDeleting("Delete the \(n == 1 ? "project" : "\(n) projects") in the Trash for good?", button: "Empty Trash") { [weak self] in
+            guard let self else { return }
+            for item in all { try? FileManager.default.removeItem(at: item.url) }
+            self.writeTrashLog(self.readTrashLog().filter { name, _ in !all.contains { $0.url.lastPathComponent == name } })
+            self.refresh()
+        }
+    }
+
+    private func confirmDeleting(_ message: String, button: String, then: @escaping () -> Void) {
+        let alert = NSAlert()
+        alert.messageText = message
+        alert.informativeText = "This cannot be undone."
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: button).hasDestructiveAction = true
+        alert.beginSheetModal(for: MainWindow.window) { response in
+            if response == .alertSecondButtonReturn { then() }
+        }
+    }
+
+    /// The first of `name`, `name 2`, `name 3` free in `directory`.
+    private static func freeURL(for name: String, in directory: URL) -> URL {
+        let file = name as NSString
+        var target = directory.appendingPathComponent(name)
+        var n = 2
+        while FileManager.default.fileExists(atPath: target.path) {
+            target = directory.appendingPathComponent("\(file.deletingPathExtension) \(n)").appendingPathExtension(file.pathExtension)
+            n += 1
+        }
+        return target
+    }
+
+    /// Closes the open projects among `urls`, tabs and all, once each has
+    /// finished saving (a save is written aside, and moving a package under
+    /// it would lose it), then goes on. An export the user keeps going
+    /// keeps its project where it is.
+    private func closing(_ urls: [URL], then: @escaping () -> Void) {
+        let open = urls.compactMap(openDocument(at:))
+        guard !open.isEmpty else { return then() }
+        var left = open.count
+        for document in open {
+            document.whenSaved {
+                let finished = {
+                    left -= 1
+                    if left == 0 { then() }
+                }
+                if OpenProjects.shared.tabs.contains(document) {
+                    OpenProjects.shared.close(document, then: finished)
+                } else {
+                    document.closeAfterSaving(then: finished)
+                }
+            }
+        }
     }
 
     // MARK: Folders
@@ -272,8 +506,8 @@ final class Library {
         NSWorkspace.shared.activateFileViewerSelecting([folder.url])
     }
 
-    /// The folder and the projects in it go to the Trash, where they can
-    /// still be put back.
+    /// The projects in the folder go to Twine's Trash, each to be put back
+    /// into a folder of the same name, and the folder goes.
     ///
     /// Any ordinary folder in the projects folder shows as one of Twine's,
     /// and the menu's count is of projects only. One holding anything else
@@ -286,7 +520,7 @@ final class Library {
         guard others > 0 else { return trash(folder) }
         let alert = NSAlert()
         alert.messageText = "\u{201C}\(folder.name)\u{201D} holds \(others) other item\(others == 1 ? "" : "s") that \(others == 1 ? "is not a Twine project" : "are not Twine projects")."
-        alert.informativeText = "Everything in the folder goes to the Trash with it, where it can be put back."
+        alert.informativeText = "Its projects go to Twine\u{2019}s Trash. The folder and everything else in it go to the Mac\u{2019}s Trash."
         alert.addButton(withTitle: "Cancel")
         alert.addButton(withTitle: "Move to Trash")
         alert.beginSheetModal(for: MainWindow.window) { [weak self] response in
@@ -295,8 +529,27 @@ final class Library {
     }
 
     private func trash(_ folder: Folder) {
-        do { try FileManager.default.trashItem(at: folder.url, resultingItemURL: nil) } catch { NSApp.presentError(error) }
-        refresh()
+        let fm = FileManager.default
+        func inside() -> [URL] {
+            (try? fm.contentsOfDirectory(at: folder.url, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
+        }
+        let projects = inside().filter { ProjectFormat.readableExtensions.contains($0.pathExtension) }
+        closing(projects) { [weak self] in
+            guard let self else { return }
+            for url in projects { self.trash(url, from: folder.url) }
+            // What is left is not Twine's: the Mac's Trash takes it, where
+            // it can be put back. An empty folder simply goes.
+            do {
+                if inside().isEmpty {
+                    try fm.removeItem(at: folder.url)
+                } else {
+                    try fm.trashItem(at: folder.url, resultingItemURL: nil)
+                }
+            } catch {
+                NSApp.presentError(error)
+            }
+            self.refresh()
+        }
     }
 
     /// Moves a project into `folder`, or out to the top when nil. A name
@@ -304,14 +557,17 @@ final class Library {
     func move(_ url: URL, to folder: URL?) {
         let destination = folder ?? Creations.folder.standardizedFileURL
         guard url.deletingLastPathComponent().standardizedFileURL != destination.standardizedFileURL else { return }
-        let base = url.deletingPathExtension().lastPathComponent
-        var target = destination.appendingPathComponent(url.lastPathComponent)
-        var n = 2
-        while FileManager.default.fileExists(atPath: target.path) {
-            target = destination.appendingPathComponent("\(base) \(n)").appendingPathExtension(url.pathExtension)
-            n += 1
-        }
-        if let open = openDocument(at: url) {
+        // Out of the Trash by a drag, under the name it went in with.
+        let fromTrash = inTrash(url)
+        let name = fromTrash ? readTrashLog()[url.lastPathComponent]?.name ?? url.lastPathComponent : url.lastPathComponent
+        let target = Self.freeURL(for: name, in: destination)
+        if fromTrash {
+            do {
+                try FileManager.default.moveItem(at: url, to: target)
+                carry(from: url, to: target)
+                forgetTrashed(url)
+            } catch { NSApp.presentError(error) }
+        } else if let open = openDocument(at: url) {
             open.move(to: target) { [weak self] error in
                 if let error { NSApp.presentError(error) } else { self?.carry(from: url, to: target) }
             }
@@ -327,7 +583,7 @@ final class Library {
     /// Whether a dragged URL is a project this library can move.
     func isProject(_ url: URL) -> Bool {
         ProjectFormat.readableExtensions.contains(url.pathExtension)
-            && items.contains { $0.url == url.standardizedFileURL }
+            && (items.contains { $0.url == url.standardizedFileURL } || trashed.contains { $0.url == url.standardizedFileURL })
     }
 
     // MARK: Projects
@@ -380,11 +636,14 @@ final class Library {
         NSWorkspace.shared.activateFileViewerSelecting([item.url])
     }
 
-    /// To the Trash, where it can still be put back. An open project closes first.
+    /// To Twine's Trash, where it can be put back. An open project saves
+    /// and closes first.
     func moveToTrash(_ item: Item) {
-        openDocument(at: item.url)?.close()
-        do { try FileManager.default.trashItem(at: item.url, resultingItemURL: nil) } catch { NSApp.presentError(error) }
-        refresh()
+        guard !isTrashed(item) else { return }
+        closing([item.url]) { [weak self] in
+            self?.trash(item.url, from: item.folder)
+            self?.refresh()
+        }
     }
 
     /// What the Info card shows, read off the main thread: an open project's

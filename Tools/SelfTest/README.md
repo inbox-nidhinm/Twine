@@ -47,7 +47,9 @@ Separate steps with `;`. Prefix a mouse or key step with held keys: `shift+`, `c
 | `path`, `path xy` | Logs the selected shape's points, style and box, and whether its points are showing or being drawn; `xy` adds each point's and handle's place in the window, to click on |
 | `info NAME` | Raises a home screen project's Info card, as its right-click menu does |
 | `moveproject NAME FOLDER`, `showfolder FOLDER` | Moves a home screen project into a folder (`-` for out of one), as a drop does; shows a folder (`-` for All Projects) |
-| `library` | Logs the home screen's folders (with counts), which is showing, and every project with its folder |
+| `library` | Refreshes and logs the home screen's folders (with counts), which is showing, every project with its folder, and the Trash's projects with the folder each came from and its days left |
+| `trashproject NAME`, `trashfolder NAME`, `putback NAME`, `showtrash`, `newfolder NAME` | Moves a project or a folder to Twine's Trash, puts a project back, shows the Trash, makes a folder, as the menus and rows do |
+| `trashage NAME DAYS` | Makes a project in the Trash look DAYS days old there and refreshes, which deletes it if the Trash keeps projects for less |
 | `onboarding [PAGE]` | Raises the onboarding card, as Help > Show Onboarding does (the test copy never shows it by itself), at a page if given (0 or 1); the state line's `onb=` is its page |
 | `folderchosen` | Counts a different folder as chosen on the onboarding, which plays the folder page's video again, without the panel (`onboarding 1` plays it once, as landing on the page does) |
 | `tcard X Y` | Logs `TCARD` with the template card at composition point X Y: the slot a double-click there goes in to, and what a deep pick finds |

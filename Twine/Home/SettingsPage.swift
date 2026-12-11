@@ -127,8 +127,23 @@ struct SettingsPage: View {
                     library.refresh()
                 }
             }
+            dashes
+            row(.trash, "Keep in Trash",
+                help: "How long a project stays in Twine\u{2019}s Trash before it is deleted for good") {
+                MenuField(value: Self.trashTitle(settings.trashDays), entries: {
+                    AppSettings.trashDayChoices.map { days in
+                        .item(Self.trashTitle(days), checked: settings.trashDays == days) {
+                            settings.trashDays = days
+                            library.refresh()
+                        }
+                    }
+                })
+                .frame(width: Theme.settingsControl)
+            }
         }
     }
+
+    private static func trashTitle(_ days: Int) -> String { days == 0 ? "Forever" : "\(days) days" }
 
     private var newProjects: some View {
         let c = settings.newProject

@@ -12,6 +12,9 @@ struct MenuEntry: Identifiable {
         case separator
         /// A small label naming the group of items under it.
         case header(String)
+        /// A row that opens more entries beside the menu: on hover, a click,
+        /// the right arrow or Return.
+        case submenu(title: String, icon: Icon?, entries: [MenuEntry])
     }
 
     let id = UUID()
@@ -28,6 +31,20 @@ struct MenuEntry: Identifiable {
     static let separator = MenuEntry(kind: .separator)
 
     static func header(_ title: String) -> MenuEntry { MenuEntry(kind: .header(title)) }
+
+    static func submenu(_ title: String, icon: Icon? = nil, _ entries: [MenuEntry]) -> MenuEntry {
+        MenuEntry(kind: .submenu(title: title, icon: icon, entries: entries))
+    }
+
+    /// The title of an entry that can be picked: an item that is not
+    /// switched off, or a submenu with something in it.
+    var pickableTitle: String? {
+        switch kind {
+        case .item(let title, _, _, false, _): title
+        case .submenu(let title, _, let entries) where !entries.isEmpty: title
+        default: nil
+        }
+    }
 }
 
 /// The menu that is up in a window, if any.
@@ -58,6 +75,20 @@ final class MenuHost {
     /// as its place in `entries`: the one Return picks.
     var highlighted: Int?
 
+    /// The submenu that is out, beside the row of `entries` it came from
+    /// (`subParent`), if one is. Only one level: no menu needs more.
+    private(set) var subEntries: [MenuEntry] = []
+    private(set) var subParent: Int?
+    /// That row's frame in the window, from its top-left: the submenu
+    /// stands beside it.
+    private(set) var subAnchor: CGRect = .zero
+    /// The submenu's row the pointer or the arrow keys are on. While it is
+    /// set the arrow keys move in the submenu.
+    var subHighlighted: Int?
+    /// Where each submenu row of the open menu is, told by the card as it
+    /// lays them out, so the keyboard can open one too. Not watched.
+    @ObservationIgnored var rowFrames: [Int: CGRect] = [:]
+
     /// The card's frame in the window, from its top-left, told by the layer
     /// that draws it. Not watched: nothing is drawn from it.
     @ObservationIgnored var popupFrame: CGRect = .zero
@@ -79,6 +110,28 @@ final class MenuHost {
         self.origin = origin
         self.growsUp = growsUp
         highlighted = nil
+        rowFrames = [:]
+        closeSubmenu()
+    }
+
+    /// Opens the submenu of the row at `index`, if it is one, lighting the
+    /// row while the submenu is out.
+    func openSubmenu(at index: Int) {
+        guard entries.indices.contains(index), case .submenu(_, _, let inner) = entries[index].kind,
+              !inner.isEmpty else { return closeSubmenu() }
+        highlighted = index
+        guard subParent != index else { return }
+        subEntries = inner
+        subParent = index
+        subAnchor = rowFrames[index] ?? .zero
+        subHighlighted = nil
+    }
+
+    func closeSubmenu() {
+        guard subParent != nil || !subEntries.isEmpty else { return }
+        subEntries = []
+        subParent = nil
+        subHighlighted = nil
     }
 
     func showPopup<Content: View>(at origin: CGPoint, staysOverCanvas: (() -> Bool)? = nil,
@@ -90,6 +143,7 @@ final class MenuHost {
             return
         }
         entries = []
+        closeSubmenu()
         popup = AnyView(content())
         popupOrigin = origin
         popupFrame = .zero
@@ -100,6 +154,7 @@ final class MenuHost {
     func dismiss() {
         if !entries.isEmpty, popup != nil { return closeMenu() }
         entries = []
+        closeSubmenu()
         popup = nil
     }
 
@@ -107,6 +162,7 @@ final class MenuHost {
     func closeMenu() {
         entries = []
         highlighted = nil
+        closeSubmenu()
     }
 
     /// A press in the window at `point` (from its top-left), before it is
@@ -125,43 +181,77 @@ final class MenuHost {
 
     /// A key pressed while a menu is up: the arrows move through it, Return
     /// or Space picks, a letter goes to the next item starting with it, and
-    /// Escape closes it. Every key is the menu's while it is up, so none
-    /// reaches the canvas behind it (Delete used to delete the selection).
-    /// False when no menu is up, and the key is someone else's.
+    /// Escape closes it. The right arrow, Return or Space opens a submenu
+    /// and goes into it, and the left arrow comes back out. Every key is
+    /// the menu's while it is up, so none reaches the canvas behind it
+    /// (Delete used to delete the selection). False when no menu is up,
+    /// and the key is someone else's.
     func key(_ event: NSEvent) -> Bool {
         guard !entries.isEmpty else { return false }
+        let inSubmenu = subParent != nil && subHighlighted != nil
         switch event.keyCode {
-        case 125: move(1)
-        case 126: move(-1)
+        case 125, 126:
+            let by = event.keyCode == 125 ? 1 : -1
+            if inSubmenu {
+                subHighlighted = Self.step(subEntries, from: subHighlighted, by: by)
+            } else {
+                highlighted = Self.step(entries, from: highlighted, by: by)
+                if subParent != nil, subParent != highlighted { closeSubmenu() }
+            }
+        case 123: if subParent != nil { closeSubmenu() }
+        case 124: if !inSubmenu { enterSubmenu() }
         case 36, 76, 49:
-            if let at = highlighted, entries.indices.contains(at), case .item(_, _, _, false, let action) = entries[at].kind {
-                dismiss()
-                action()
+            if inSubmenu {
+                if let at = subHighlighted, subEntries.indices.contains(at), case .item(_, _, _, false, let action) = subEntries[at].kind {
+                    dismiss()
+                    action()
+                }
+            } else if let at = highlighted, entries.indices.contains(at) {
+                switch entries[at].kind {
+                case .item(_, _, _, false, let action):
+                    dismiss()
+                    action()
+                case .submenu: enterSubmenu()
+                default: break
+                }
             }
         case 53: dismiss()
         default:
             if let letter = event.charactersIgnoringModifiers?.lowercased(), letter.count == 1, letter != " " {
-                let order = Array((highlighted ?? -1) + 1 ..< entries.count) + Array(0 ..< min((highlighted ?? -1) + 1, entries.count))
-                highlighted = order.first { title(at: $0)?.lowercased().hasPrefix(letter) == true } ?? highlighted
+                if inSubmenu {
+                    subHighlighted = Self.next(subEntries, after: subHighlighted, startingWith: letter) ?? subHighlighted
+                } else {
+                    highlighted = Self.next(entries, after: highlighted, startingWith: letter) ?? highlighted
+                    if subParent != nil, subParent != highlighted { closeSubmenu() }
+                }
             }
         }
         return true
     }
 
-    /// The title of the item at `index` when it can be picked.
-    private func title(at index: Int) -> String? {
-        guard entries.indices.contains(index), case .item(let title, _, _, false, _) = entries[index].kind else { return nil }
-        return title
+    /// Opens the highlighted row's submenu and lights its first row.
+    private func enterSubmenu() {
+        guard let at = highlighted else { return }
+        openSubmenu(at: at)
+        guard subParent == at else { return }
+        subHighlighted = Self.step(subEntries, from: nil, by: 1)
     }
 
-    private func move(_ by: Int) {
-        let pickable = entries.indices.filter { title(at: $0) != nil }
-        guard !pickable.isEmpty else { return }
-        guard let now = highlighted, let at = pickable.firstIndex(of: now) else {
-            highlighted = by > 0 ? pickable.first : pickable.last
-            return
+    /// The row after `from` by `by` that can be picked, round the ends.
+    private static func step(_ list: [MenuEntry], from: Int?, by: Int) -> Int? {
+        let pickable = list.indices.filter { list[$0].pickableTitle != nil }
+        guard !pickable.isEmpty else { return from }
+        guard let now = from, let at = pickable.firstIndex(of: now) else {
+            return by > 0 ? pickable.first : pickable.last
         }
-        highlighted = pickable[(at + by + pickable.count) % pickable.count]
+        return pickable[(at + by + pickable.count) % pickable.count]
+    }
+
+    /// The next row after `after` whose title starts with `letter`.
+    private static func next(_ list: [MenuEntry], after: Int?, startingWith letter: String) -> Int? {
+        let start = (after ?? -1) + 1
+        let order = Array(start ..< list.count) + Array(0 ..< min(start, list.count))
+        return order.first { list[$0].pickableTitle?.lowercased().hasPrefix(letter) == true }
     }
 }
 
@@ -211,6 +301,10 @@ struct MenuLayer: View {
                         placed(AnyView(MenuCard(entries: menus.entries) { menus.dismiss() }),
                                at: menus.origin, growsUp: menus.growsUp, in: bounds)
                     }
+                    if !menus.subEntries.isEmpty {
+                        beside(AnyView(MenuCard(entries: menus.subEntries, isSubmenu: true) { menus.dismiss() }),
+                               row: menus.subAnchor, in: bounds)
+                    }
                 }
                 .frame(width: bounds.width, height: bounds.height, alignment: .topLeading)
             }
@@ -233,13 +327,59 @@ struct MenuLayer: View {
                 return -min(max(top, inset), max(bounds.height - d.height - inset, 0))
             }
     }
+
+    /// A submenu beside the row it came from, its first row level with
+    /// that row: to the right, or to the left when the right has no room.
+    private func beside(_ card: AnyView, row: CGRect, in bounds: CGSize) -> some View {
+        let inset = Theme.floatInset
+        // From the row's edge out past the menu's own padding, and a hair
+        // more, so the two cards' edges do not meet.
+        let reach = Theme.menuPad + Theme.space2
+        return card
+            .fixedSize()
+            .alignmentGuide(.leading) { d in
+                let right = row.maxX + reach
+                let x = right + d.width + inset <= bounds.width ? right : max(row.minX - reach - d.width, inset)
+                return -x
+            }
+            .alignmentGuide(.top) { d in
+                -min(max(row.minY - Theme.menuPad, inset), max(bounds.height - d.height - inset, 0))
+            }
+    }
 }
 
 private struct MenuCard: View {
     let entries: [MenuEntry]
+    /// The card beside another's row, whose highlight is `subHighlighted`.
+    var isSubmenu = false
     let close: () -> Void
 
     @Environment(MenuHost.self) private var menus
+
+    private func isLit(_ index: Int) -> Bool {
+        isSubmenu ? menus.subHighlighted == index : menus.highlighted == index
+    }
+
+    /// The pointer came onto a row or left it. In the menu, a row that is
+    /// not the open submenu's puts the submenu away, and a submenu row
+    /// opens its own; leaving the open submenu's row keeps it lit, as the
+    /// pointer is on its way to the submenu.
+    private func hover(_ index: Int, _ inside: Bool) {
+        if isSubmenu {
+            if inside { menus.subHighlighted = index } else if menus.subHighlighted == index { menus.subHighlighted = nil }
+            return
+        }
+        if inside {
+            if case .submenu = entries[index].kind {
+                menus.openSubmenu(at: index)
+            } else {
+                menus.closeSubmenu()
+                menus.highlighted = index
+            }
+        } else if menus.highlighted == index, menus.subParent != index {
+            menus.highlighted = nil
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -256,12 +396,19 @@ private struct MenuCard: View {
                 case let .item(title, icon, checked, disabled, action):
                     // One highlight for the pointer and the arrow keys.
                     MenuItemRow(title: title, icon: icon, checked: checked, disabled: disabled, shortcut: entry.shortcut,
-                                lit: menus.highlighted == index,
-                                hover: { inside in
-                                    if inside { menus.highlighted = index } else if menus.highlighted == index { menus.highlighted = nil }
-                                }) {
+                                lit: isLit(index), hover: { hover(index, $0) }) {
                         close()
                         action()
+                    }
+                case let .submenu(title, icon, inner):
+                    // A click opens it too, for a pointer that came in
+                    // too fast for hover.
+                    MenuItemRow(title: title, icon: icon, checked: false, disabled: inner.isEmpty, opensMore: true,
+                                lit: isLit(index), hover: { hover(index, $0) }) {
+                        menus.openSubmenu(at: index)
+                    }
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                        if !isSubmenu { menus.rowFrames[index] = frame }
                     }
                 }
             }
@@ -278,6 +425,8 @@ private struct MenuItemRow: View {
     let checked: Bool
     let disabled: Bool
     var shortcut: String? = nil
+    /// A submenu's row, with a chevron at its end.
+    var opensMore = false
     /// Whether the pointer or the arrow keys are on this row.
     var lit = false
     var hover: (Bool) -> Void = { _ in }
@@ -302,6 +451,10 @@ private struct MenuItemRow: View {
                         .foregroundStyle(lit && !disabled ? Theme.textPrimary.opacity(0.8) : Theme.textTertiary)
                         .lineLimit(1)
                         .fixedSize()
+                }
+                if opensMore {
+                    Spacer(minLength: Theme.space20)
+                    IconView(.chevronRight, size: Theme.iconSmall)
                 }
             }
             .foregroundStyle(disabled ? Theme.textTertiary.opacity(0.6) : Theme.textPrimary)

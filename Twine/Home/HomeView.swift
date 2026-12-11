@@ -155,11 +155,24 @@ struct HomeView: View {
             // grew to hold it. Settings stays at the foot, outside.
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    sidebarRow("All Projects", icon: .dashboard, on: !library.showsSettings && library.selectedFolder == nil) { library.selectedFolder = nil }
+                    sidebarRow("All Projects", icon: .dashboard, on: library.showsAll) { library.selectedFolder = nil }
                         .background(dropHighlight(Creations.folder.standardizedFileURL))
                         .dropDestination(for: URL.self) { urls, _ in drop(urls, into: nil) } isTargeted: {
                             target(Creations.folder.standardizedFileURL, $0)
                         }
+                    // Twine's own Trash, under All Projects (11 December
+                    // 2026); cards dropped on it go in.
+                    sidebarRow("Trash", icon: .trash, on: library.showsTrash) { library.showTrash() }
+                        .background(dropHighlight(Creations.trashFolder.standardizedFileURL))
+                        .dropDestination(for: URL.self) { urls, _ in dropInTrash(urls) } isTargeted: {
+                            target(Creations.trashFolder.standardizedFileURL, $0)
+                        }
+                    // Parts the two from the folders. Inset as far as the
+                    // rows' words, not across the whole sidebar.
+                    Rectangle().fill(Theme.border)
+                        .frame(height: Theme.hairline)
+                        .padding(.horizontal, Theme.panelPad + Theme.homeSidebarInset)
+                        .padding(.vertical, Theme.rowGap)
                     ForEach(library.folders) { folder in folderRow(folder) }
 
                     // Under the folders: a row that turns into the new one's name.
@@ -277,7 +290,7 @@ struct HomeView: View {
             nameField(placeholder: "Folder name", onSubmit: { commitFolderRename(folder) },
                       onCancel: { renamingFolder = nil })
         } else {
-            sidebarRow(folder.name, icon: .folder, on: !library.showsSettings && library.selectedFolder == folder.url) {
+            sidebarRow(folder.name, icon: .folder, on: !library.showsSettings && !library.showsTrash && library.selectedFolder == folder.url) {
                 library.selectedFolder = folder.url
             }
             .background(dropHighlight(folder.url))
@@ -323,6 +336,15 @@ struct HomeView: View {
         if over { dropTarget = url } else if dropTarget == url { dropTarget = nil }
     }
 
+    /// Cards dropped on the Trash go into it.
+    private func dropInTrash(_ urls: [URL]) -> Bool {
+        dropTarget = nil
+        let projects = urls.map(\.standardizedFileURL).compactMap { url in library.items.first { $0.url == url } }
+        guard !projects.isEmpty else { return false }
+        for item in projects { library.moveToTrash(item) }
+        return true
+    }
+
     /// Cards dropped on a folder go into it; on All Projects, out of theirs.
     private func drop(_ urls: [URL], into folder: URL?) -> Bool {
         dropTarget = nil
@@ -337,7 +359,7 @@ struct HomeView: View {
     private var shelf: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center) {
-                Text(library.folders.first { $0.url == library.selectedFolder }?.name ?? "All Projects")
+                Text(library.showsTrash ? "Trash" : library.folders.first { $0.url == library.selectedFolder }?.name ?? "All Projects")
                     .displayTitle(21)
                     .foregroundStyle(Theme.textPrimary)
                 Spacer(minLength: 0)
@@ -358,11 +380,18 @@ struct HomeView: View {
                 }
                 .padding(Theme.trayPad)
                 .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(Theme.panelRaised.opacity(0.5)))
-                // The one button that starts a project, in the accent, with
-                // both ways under it (it was two buttons).
-                HeaderMenuButton(icon: .plus, title: "Create new", primary: true, help: "A new project") {
-                    [.item("Blank file", shortcut: "⌘N") { library.newProject() },
-                     .item("Start from template") { library.pickingTemplate = true }]
+                if library.showsTrash {
+                    // Asks before deleting anything.
+                    PanelButton(title: "Empty Trash", icon: .trash, disabled: library.trashed.isEmpty) { library.emptyTrash() }
+                        .fixedSize()
+                        .help("Delete every project in the Trash for good")
+                } else {
+                    // The one button that starts a project, in the accent, with
+                    // both ways under it (it was two buttons).
+                    HeaderMenuButton(icon: .plus, title: "Create new", primary: true, help: "A new project") {
+                        [.item("Blank file", shortcut: "⌘N") { library.newProject() },
+                         .item("Start from template") { library.pickingTemplate = true }]
+                    }
                 }
             }
             .padding(.leading, margin)
@@ -375,6 +404,12 @@ struct HomeView: View {
 
             Rectangle().fill(Theme.border).frame(height: Theme.hairline)
 
+            if library.showsTrash && library.shownItems.isEmpty {
+                Text(library.filter.isEmpty ? "Trash is empty" : "Nothing in the Trash by that name")
+                    .font(ThemeFont.label)
+                    .foregroundStyle(Theme.textTertiary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
             ScrollView {
                 if library.showsList && !library.shownItems.isEmpty {
                     LazyVStack(spacing: Theme.space2) {
@@ -392,6 +427,7 @@ struct HomeView: View {
                     }
                     .padding(margin)
                 }
+            }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -442,8 +478,10 @@ struct HomeView: View {
                     .frame(height: Theme.latestTag)
                     .padding(.top, Theme.space8)
                     // The date only; in All Projects, after the folder it is in.
+                    // In the Trash, the folder it came from and how long it
+                    // has left there.
                     Text([library.selectedFolder == nil ? item.folder?.lastPathComponent : nil,
-                          item.modified.formatted(date: .abbreviated, time: .omitted)].compactMap { $0 }.joined(separator: " · "))
+                          when(item)].compactMap { $0 }.joined(separator: " · "))
                         .font(ThemeFont.caption)
                         .foregroundStyle(Theme.textTertiary)
                         .lineLimit(1)
@@ -483,7 +521,7 @@ struct HomeView: View {
                 .font(ThemeFont.caption)
                 .foregroundStyle(Theme.textTertiary)
                 .lineLimit(1)
-            Text(item.modified.formatted(date: .abbreviated, time: .omitted))
+            Text(when(item))
                 .font(ThemeFont.caption)
                 .foregroundStyle(Theme.textTertiary)
                 .lineLimit(1)
@@ -493,6 +531,14 @@ struct HomeView: View {
         .padding(.vertical, Theme.space6)
         .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(lit ? Theme.panel : .clear))
         .projectActions(item, in: self)
+    }
+
+    /// When it was last edited; in the Trash, the days it has left there,
+    /// or when it went in if the Trash keeps everything.
+    private func when(_ item: Library.Item) -> String {
+        guard library.isTrashed(item) else { return item.modified.formatted(date: .abbreviated, time: .omitted) }
+        if let days = library.daysLeft(item) { return "\(days) day\(days == 1 ? "" : "s") left" }
+        return (item.trashedOn ?? item.modified).formatted(date: .abbreviated, time: .omitted)
     }
 
     /// The field a project's name becomes while it is renamed.
@@ -517,45 +563,53 @@ struct HomeView: View {
         content
         .contentShape(Rectangle())
         .onHover { hovered = $0 ? item.url : (hovered == item.url ? nil : hovered) }
-        .onTapGesture { if renaming != item.url { library.open(item) } }
+        // One in the Trash does not open: it has to be put back first.
+        .onTapGesture { if renaming != item.url, !library.isTrashed(item) { library.open(item) } }
         // A tap gesture, as the card is also dragged into folders: told to
         // accessibility as a button that opens the project.
         .accessibilityElement(children: .contain)
         .accessibilityLabel(item.name)
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { if renaming != item.url { library.open(item) } }
+        .accessibilityAction { if renaming != item.url, !library.isTrashed(item) { library.open(item) } }
         .draggable(item.url)
         .rightClickMenu {
-            [
+            library.isTrashed(item) ? [
+                .item("Put Back") { library.putBack(item) },
+                .item("Show in Finder") { library.reveal(item) },
+                .item("Info") { library.info = item },
+                .separator,
+                .item("Delete for Good…") { library.deleteForever(item) },
+            ] : [
                 .item("Open") { library.open(item) },
                 .item("Rename") {
                     draft = item.name
                     renaming = item.url
                 },
                 .item("Duplicate") { library.duplicate(item) },
+            ] + moveEntries(item) + [
                 .item(library.isLatest(item) ? "Remove Production Tag" : "Tag as Production") {
                     library.setLatest(item, !library.isLatest(item))
                 },
                 .item("Show in Finder") { library.reveal(item) },
                 .item("Info") { library.info = item },
-            ] + moveEntries(item) + [
                 .separator,
                 .item("Move to Trash") { library.moveToTrash(item) },
             ]
         }
     }
 
-    /// Move to: each folder, and out of the one it is in.
+    /// Move to, a submenu of every folder (11 December 2026, the user's
+    /// request; it was a header over the folders in the menu itself), the
+    /// one it is in ticked, and out of that one.
     private func moveEntries(_ item: Library.Item) -> [MenuEntry] {
         guard !library.folders.isEmpty else { return [] }
-        var entries: [MenuEntry] = [.separator, .header("Move to")]
-        entries += library.folders.map { folder in
+        var entries: [MenuEntry] = library.folders.map { folder in
             .item(folder.name, checked: item.folder == folder.url) { library.move(item.url, to: folder.url) }
         }
         if item.folder != nil {
-            entries.append(.item("Out of the Folder") { library.move(item.url, to: nil) })
+            entries += [.separator, .item("Out of the Folder") { library.move(item.url, to: nil) }]
         }
-        return entries
+        return [.submenu("Move to", entries)]
     }
 
     private func commitRename(_ item: Library.Item) {

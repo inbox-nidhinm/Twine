@@ -47,6 +47,9 @@ final class AppSettings {
     /// Whether an export that finishes or fails sends a macOS notification
     /// (`ExportNotice`).
     var notifiesExports: Bool { didSet { defaults.set(notifiesExports, forKey: Keys.notifiesExports) } }
+    /// How many days a project stays in Twine's Trash before it is deleted
+    /// for good; 0 keeps it until the Trash is emptied (`Library.purgeTrash`).
+    var trashDays: Int { didSet { defaults.set(trashDays, forKey: Keys.trashDays) } }
     /// Whether AI apps (Claude and others speaking MCP) may read and change
     /// the open project, through `AgentService`'s private socket.
     var allowsAgents: Bool {
@@ -60,6 +63,11 @@ final class AppSettings {
     /// Settings existed had too.
     static let standardNudge = 1.0
     static let standardShiftNudge = 10.0
+    /// As long as the Finder's own Trash keeps things when set to empty
+    /// itself.
+    static let standardTrashDays = 30
+    /// The choices Settings offers, 0 being Forever.
+    static let trashDayChoices = [7, 14, 30, 60, 90, 0]
 
     private let defaults = UserDefaults.standard
 
@@ -76,6 +84,7 @@ final class AppSettings {
         static let notifiesExports = "notifiesExports"
         static let allowsAgents = "allowsAgents"
         static let showsMotionBlur = "showsMotionBlur"
+        static let trashDays = "trashDays"
     }
 
     private init() {
@@ -93,6 +102,7 @@ final class AppSettings {
         notifiesExports = d.bool(forKey: Keys.notifiesExports)
         allowsAgents = d.object(forKey: Keys.allowsAgents) as? Bool ?? true
         showsMotionBlur = d.object(forKey: Keys.showsMotionBlur) as? Bool ?? true
+        trashDays = d.object(forKey: Keys.trashDays) as? Int ?? Self.standardTrashDays
     }
 
     /// The easing a new action takes, at the strength every preset is used at.

@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 360
+    static let pushes = 361
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -69,8 +69,11 @@ enum VersionHistory {
             "Settings has no cards: its sections sit straight on the page with hairlines between them, across between sections and down between columns, as the keyboard shortcuts card has. The lines run from the one under the title to the one over Version History. Sections have more room above and below, and their rows sit further apart.",
             "Home's sidebar has more room at its sides: the wordmark and the rows' words sit 10 pixels further in, while a row's highlight and the lines across the sidebar keep its width. Each row has an icon, with room between it and the name: a dashboard for All Projects and a folder for each folder. The rows are 2 pixels apart, and the pointer moving down them is always over one: the space between two belongs to the rows themselves.",
             "Settings > Canvas > Motion blur: switch it off and the canvas draws every layer sharp as you edit and play, which is lighter in heavy projects. Exports and the export preview keep their motion blur either way.",
+            "Home has a Trash of its own, under All Projects, with a short line parting it from the folders. Moving a project or a folder to the Trash puts its projects there, never in the Mac's Trash: right-click one for Put Back (into the folder it came from, made again if it has gone) or Delete for Good, drag it onto a folder to take it out, or Empty Trash at the top. Each card says how many days it has left; Settings > Projects > Keep in Trash sets how long (7 to 90 days, or Forever, 30 to begin with), and a project kept longer is deleted for good.",
+            "Move to on a project's right-click menu on Home opens a submenu of every folder, the one it is in ticked, with Out of the Folder under them. Any of the app's menus can have one now: hover the row or click it, or use the right and left arrows.",
         ], fixes: [
-            "Many tabs fit the window. With more tabs than the bar had room for, the bar grew wider than the window and pushed everything out past its edges, the tabs under the window's buttons. Tabs now give up width, the widest first, their names cut short, so the bar always fits.",
+            "Many tabs fit the window.
+            "Moving an open project to the Trash closes its tab as it saves. Its tab used to stay open with nothing behind it.", With more tabs than the bar had room for, the bar grew wider than the window and pushed everything out past its edges, the tabs under the window's buttons. Tabs now give up width, the widest first, their names cut short, so the bar always fits.",
             "Noise is drawn as Figma draws it: soft blobs, half the layer at full density, in place of square specks.",
             "A Texture keeps the layer's outline clean, as Figma's Clip to shape does, with Rough edges as the other choice.",
             "A coloured word in a text no longer tints the words after it.",

@@ -78,7 +78,7 @@ Everything else is in `docs/decisions/`, one file a topic. **Before working on a
 | `docs/decisions/text.md` | Text |
 | `docs/decisions/canvas.md` | The pen and point editing, Canvas, The tool bar, Canvas outlines, The anchor, Snapping and alignment |
 | `docs/decisions/inspector.md` | The layer inspector, Several layers selected, The inspector's grid, Dragging numbers, Arrow keys in number fields, Fields, Colour picking, Selection colours |
-| `docs/decisions/app.md` | The window's size, One window and many tabs, One flush surface, Home folders, Search, Settings, Onboarding, Opening card, The window chrome, Focus, Saving, Menus |
+| `docs/decisions/app.md` | The window's size, One window and many tabs, One flush surface, Home folders, Twine's Trash, Search, Settings, Onboarding, Opening card, The window chrome, Focus, Saving, Menus |
 | `docs/decisions/import-and-ai.md` | AI apps through MCP, The Figma plugin, SVG import |
 | `docs/decisions/media-and-export.md` | Media, Reading video, GIF and WebM, Export, Lottie |
 | `docs/decisions/timeline.md` | Timeline |
