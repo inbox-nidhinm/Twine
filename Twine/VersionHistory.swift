@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 375
+    static let pushes = 376
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -46,7 +46,7 @@ enum VersionHistory {
             "Selection and hover are a soft highlight, never blue: in the layers panel, menus, the tool bar, the tab bar and Home. The olive accent marks what is on (a switch, a checkbox), the playhead, the field being typed in, the chosen easing, a selected timeline bar and the selection on the canvas.",
             "Controls are the design system's own: fields 28 high and 8 round on a faint line; switches 32 by 20; rows of words or icons as a pill track, every option the same width so nothing moves when the choice changes, the chosen one in white (black in light); menus 12 round with 28-high items, shortcuts in grey and destructive items (Delete, Move to Trash, Delete for Good) in red; pop-ups and dialogs 16 round; buttons as Primary, Outline, Soft, Ghost, Accent and Danger pills.",
             "A fill's hex and opacity share one field, as in Figma, and the eye and remove buttons beside a row are 24 square.",
-            "Home as the new design draws it. The sidebar's rows are 28 high and 8 round, set in from its sides, the current one a little heavier on the soft highlight. Each project is a card of its own with a fine line and a faint shadow, its picture shown whole in a 16 by 9 box, and the Prod tag is a small pill.",
+            "Home as the new design draws it. The sidebar's rows are 28 high and 8 round, set in from its sides, the current one a little heavier on the soft highlight. Each project is a card of its own with a fine line and a faint shadow, its picture shown whole in a 16 by 9 box, and the Prod tag is a small pill at the right end of the name's line.",
             "The editor as the new design draws it. The layers panel's rows are Home's sidebar rows: set in from the panel's sides, the selected one a little heavier, with the project's name and Layers further in. The timeline's rows are parted by fine lines, its action names in grey and its play buttons side by side. The inspector's Animate and Design switch is as tall as Export beside it, and Design's tool bar is smaller and rounder.",
             "Rows in Home's sidebar and the layers panel are a little taller, with more room above and below their names.",
             "Pop-ups, menus and the tool bar cast the new design's softer shadow.",

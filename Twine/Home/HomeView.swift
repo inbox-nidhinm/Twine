@@ -463,12 +463,15 @@ struct HomeView: View {
                 if renaming == item.url {
                     renameField(item)
                 } else {
-                    // The tag sits after the name, not on the picture.
+                    // The tag at the line's right end, level with the name
+                    // (the user's request, 12 December 2026), not on the
+                    // picture.
                     HStack(spacing: Theme.space6) {
                         Text(item.name)
                             .font(ThemeFont.labelMedium)
                             .foregroundStyle(Theme.inkPrimary)
                             .lineLimit(1)
+                        Spacer(minLength: 0)
                         if library.isLatest(item) { LatestTag() }
                     }
                     .frame(height: Theme.latestTag)
