@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 374
+    static let pushes = 375
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -57,6 +57,8 @@ enum VersionHistory {
             "Version History lists every build down its left, its number in a small pill before its name, where the list stays as you read, and shows the notes of the one you pick on the right. Keyboard Shortcuts works the same way, its groups down the left. The up and down arrows move through either list.",
             "A tick in a menu or the font list sits at the row's end, and rows no longer keep an empty space at their start for one.",
             "Home's header: the order is a round button, Cards or List a switch of two equal halves, and Create new a split pill. Its words make a blank project; its chevron opens Blank file and Start from template.",
+        ], fixes: [
+            "A click with the Text tool starts the text where you clicked, the click halfway up its first line, with the caret there. The click used to be the text's top-left corner, so the words began below and to the right of it. Dragging out a width still starts the box at the drag's corner.",
         ], misc: [
             "A new app icon: Twine's mark in deep olive on a grained olive tile.",
             "Icons are drawn 16 points across with a 1.3 point line.",

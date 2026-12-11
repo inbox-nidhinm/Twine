@@ -1424,14 +1424,18 @@ final class EditorController {
 
     // MARK: Making layers
 
-    /// A new text layer with its top-left at `point`, selected. Dark on a
-    /// light background, light on dark.
+    /// A new text layer at `point`, selected. Dark on a light background,
+    /// light on dark.
     @discardableResult
     /// A text layer at a composition point, inside `parentID` when given.
     /// `parentWorld` is the frame as it shows, in Animate (see
     /// `Arrangement.placed(_:into:parentWorld:)`); nil places it in the
-    /// frame as designed.
-    func addText(at point: Vec2, in parentID: UUID? = nil, parentWorld: Affine? = nil, width: Double? = nil) -> UUID? {
+    /// frame as designed. `onLine` puts the point at the start of the first
+    /// line, halfway up it, as a click with the Text tool does (the user's
+    /// request, 12 December 2026: the click was the box's top-left), so the
+    /// words and the caret begin where the click was.
+    func addText(at point: Vec2, in parentID: UUID? = nil, parentWorld: Affine? = nil, width: Double? = nil,
+                 onLine: Bool = false) -> UUID? {
         // Dark on a light ground, light on a dark one: the frame it goes in,
         // when that has a colour, or the composition's background.
         let background = project.composition.background
@@ -1440,6 +1444,8 @@ final class EditorController {
         let light = ground.map { ($0.r + $0.g + $0.b) / 3 > 0.5 } ?? true
         var made = LayerFactory.text(at: point, name: LayerFactory.nextName("Text", in: project),
                                      color: light ? LayerFactory.defaultStroke : .white)
+        // A new text is one line, so half its height is half the line's.
+        if onLine { made.transform.position.y -= made.size.height / 2 }
         // Dragged out with the Text tool: that wide, wrapping inside it.
         if let width, width >= 1 { made = made.resized(width: width) }
         let layer = parentWorld != nil ? Arrangement.placed(made, into: parentID, parentWorld: parentWorld)

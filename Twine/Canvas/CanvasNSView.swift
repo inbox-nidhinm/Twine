@@ -1411,8 +1411,10 @@ final class CanvasNSView: NSView {
             // Dragged far enough to mean a width, in screen points.
             let dragged = abs(box.current.x - box.start.x) > CanvasHandles.hitRadius * 2
             let at = dragged ? Vec2(min(a.x, b.x), min(a.y, b.y)) : a
+            // A click puts the first line's middle on the point; a drag
+            // keeps its corner as the box's top-left.
             if let id = controller.addText(at: at, in: box.parentID, parentWorld: animating ? parentWorld(box.parentID) : nil,
-                                           width: dragged ? abs(b.x - a.x) : nil) {
+                                           width: dragged ? abs(b.x - a.x) : nil, onLine: !dragged) {
                 beginTextEditing(id, selectAll: true)
             }
         case .marquee(let marquee):
