@@ -440,17 +440,21 @@ private struct MenuItemRow: View {
 
     var body: some View {
         Button(action: action) {
+            // A tick goes at the row's end, after its words (the user's
+            // choice, 11 December 2026): no row keeps an empty space at its
+            // start for a tick it may never show.
             HStack(spacing: Theme.space8) {
                 if let icon {
                     IconView(icon, size: Theme.iconRow)
-                } else {
-                    IconView(.check, size: Theme.iconRow)
-                        .opacity(checked ? 1 : 0)
                 }
                 Text(title)
                     .font(ThemeFont.label)
                     .lineLimit(1)
-                Spacer(minLength: shortcut == nil ? 0 : Theme.space20)
+                Spacer(minLength: shortcut == nil && !checked ? 0 : Theme.space20)
+                if checked {
+                    IconView(.check, size: Theme.iconRow)
+                        .foregroundStyle(Theme.inkSecondary)
+                }
                 if let shortcut {
                     Text(shortcut)
                         .font(ThemeFont.label)

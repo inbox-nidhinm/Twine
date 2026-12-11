@@ -336,16 +336,14 @@ struct SettingsPage: View {
         Task {
             guard await !ExportNotice.allow() else { return }
             settings.notifiesExports = false
-            let alert = NSAlert()
-            alert.messageText = "Twine is not allowed to send notifications."
-            alert.informativeText = "Turn on Allow notifications for Twine in System Settings."
-            alert.addButton(withTitle: "Open System Settings")
-            alert.addButton(withTitle: "Cancel")
-            alert.beginSheetModal(for: MainWindow.window) { response in
-                guard response == .alertFirstButtonReturn else { return }
-                awaitsNotices = true
-                ExportNotice.openSystemSettings()
-            }
+            Dialog.ask("Twine is not allowed to send notifications.",
+                       "Turn on Allow notifications for Twine in System Settings.", [
+                .init(title: "Cancel", isCancel: true) {},
+                .init(title: "Open System Settings", kind: .primary, isDefault: true) {
+                    awaitsNotices = true
+                    ExportNotice.openSystemSettings()
+                },
+            ])
         }
     }
 

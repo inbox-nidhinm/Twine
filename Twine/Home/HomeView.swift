@@ -91,6 +91,7 @@ struct HomeView: View {
             }
         }
         .overlay { MenuLayer() }
+        .overlay { DialogLayer() }
         // Over everything: on a first launch it is the whole of what shows.
         .overlay {
             if OnboardingState.shared.isShowing {

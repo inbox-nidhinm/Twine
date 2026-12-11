@@ -417,14 +417,10 @@ final class Library {
     }
 
     private func confirmDeleting(_ message: String, button: String, then: @escaping () -> Void) {
-        let alert = NSAlert()
-        alert.messageText = message
-        alert.informativeText = "This cannot be undone."
-        alert.addButton(withTitle: "Cancel")
-        alert.addButton(withTitle: button).hasDestructiveAction = true
-        alert.beginSheetModal(for: MainWindow.window) { response in
-            if response == .alertSecondButtonReturn { then() }
-        }
+        Dialog.ask(message, "This cannot be undone.", [
+            .init(title: "Cancel", isCancel: true) {},
+            .init(title: button, kind: .danger, isDefault: true, action: then),
+        ])
     }
 
     /// The first of `name`, `name 2`, `name 3` free in `directory`.
@@ -518,14 +514,11 @@ final class Library {
                                                                    options: [.skipsHiddenFiles])) ?? []
         let others = inside.filter { !ProjectFormat.readableExtensions.contains($0.pathExtension) }.count
         guard others > 0 else { return trash(folder) }
-        let alert = NSAlert()
-        alert.messageText = "\u{201C}\(folder.name)\u{201D} holds \(others) other item\(others == 1 ? "" : "s") that \(others == 1 ? "is not a Twine project" : "are not Twine projects")."
-        alert.informativeText = "Its projects go to Twine\u{2019}s Trash. The folder and everything else in it go to the Mac\u{2019}s Trash."
-        alert.addButton(withTitle: "Cancel")
-        alert.addButton(withTitle: "Move to Trash")
-        alert.beginSheetModal(for: MainWindow.window) { [weak self] response in
-            if response == .alertSecondButtonReturn { self?.trash(folder) }
-        }
+        Dialog.ask("\u{201C}\(folder.name)\u{201D} holds \(others) other item\(others == 1 ? "" : "s") that \(others == 1 ? "is not a Twine project" : "are not Twine projects").",
+                   "Its projects go to Twine\u{2019}s Trash. The folder and everything else in it go to the Mac\u{2019}s Trash.", [
+            .init(title: "Cancel", isCancel: true) {},
+            .init(title: "Move to Trash", kind: .danger, isDefault: true) { [weak self] in self?.trash(folder) },
+        ])
     }
 
     private func trash(_ folder: Folder) {

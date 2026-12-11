@@ -61,7 +61,7 @@ struct ExportPanel: View {
             }
             .padding(Theme.buttonInset)
         }
-        .floatingPanel()
+        .floatingPanel(corner: Theme.radiusDialog)
         .padding(Theme.floatInset)
         .background(Theme.surfaceGround.grained().ignoresSafeArea())
         // Clicks never reach the canvas underneath.

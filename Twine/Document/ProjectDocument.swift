@@ -528,22 +528,18 @@ final class ProjectDocument: NSDocument {
     }
 
     private func askAfterFailedSave(_ error: Error, then: @escaping () -> Void) {
-        let alert = NSAlert()
-        alert.messageText = "\u{201C}\(name)\u{201D} couldn't be saved."
         let nsError = error as NSError
-        alert.informativeText = [nsError.localizedDescription, nsError.localizedFailureReason]
-            .compactMap { $0 }.joined(separator: " ")
-        alert.addButton(withTitle: "Try Again")
-        alert.addButton(withTitle: "Close Without Saving")
-        alert.beginSheetModal(for: MainWindow.window) { [weak self] response in
-            guard let self else { return then() }
-            if response == .alertFirstButtonReturn {
-                self.closeAfterSaving(then: then)
-            } else {
-                self.close()
+        let reason = [nsError.localizedDescription, nsError.localizedFailureReason].compactMap { $0 }.joined(separator: " ")
+        Dialog.ask("\u{201C}\(name)\u{201D} couldn't be saved.", reason, [
+            .init(title: "Close Without Saving", kind: .danger) { [weak self] in
+                self?.close()
                 then()
-            }
-        }
+            },
+            .init(title: "Try Again", kind: .primary, isDefault: true) { [weak self] in
+                guard let self else { return then() }
+                self.closeAfterSaving(then: then)
+            },
+        ])
     }
 
     override func makeWindowControllers() {

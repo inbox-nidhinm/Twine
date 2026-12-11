@@ -119,16 +119,27 @@ struct CardChrome<Header: View, Content: View>: View {
     @ViewBuilder var header: () -> Header
     @ViewBuilder var content: () -> Content
 
+    /// The window's menus, which put a pop-up away. Absent where a card is
+    /// shown some other way, which then has no close button.
+    @Environment(MenuHost.self) private var menus: MenuHost?
+
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: Theme.space8) { header() }
+            // The re-DS pop-up: its title, and a close button at its end.
+            HStack(spacing: Theme.space6) {
+                header()
+                if let menus {
+                    IconButton(icon: .close, help: "Close (Esc)") { menus.dismiss() }
+                }
+            }
                 .padding(.leading, headerInset)
-                .padding(.trailing, Theme.panelPad)
+                .padding(.trailing, menus == nil ? Theme.panelPad : Theme.popupCloseInset)
                 .frame(height: Theme.cardHeader)
                 .overlay(alignment: .bottom) { Rectangle().fill(Theme.borderHairline).frame(height: Theme.hairline) }
 
-            VStack(alignment: .leading, spacing: Theme.space8) { content() }
-                .padding(Theme.panelPad)
+            VStack(alignment: .leading, spacing: Theme.popupGap) { content() }
+                .padding([.top, .horizontal], Theme.panelPad)
+                .padding(.bottom, Theme.popupFoot)
         }
         .frame(width: width)
         .floatingPanel()

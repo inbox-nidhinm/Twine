@@ -409,7 +409,10 @@ final class TimelineTracksView: NSView {
         // track, where the bar itself takes the accent; a tint when only
         // its layer is.
         if selected {
-            ctx.setFillColor(NSColor(Theme.fillHighlight).withAlphaComponent(0.4).cgColor)
+            // The soft highlight across the row, stronger on its label.
+            // (Not `withAlphaComponent`, which would replace the token's
+            // own transparency rather than scale it.)
+            ctx.setFillColor(NSColor(Theme.fillHighlight).cgColor)
             ctx.fill(full)
             ctx.setFillColor(NSColor(Theme.fillHighlight).cgColor)
             ctx.fill(label)

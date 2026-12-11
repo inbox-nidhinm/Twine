@@ -45,6 +45,7 @@ struct EditorView: View {
             }
 
             MenuLayer()
+            DialogLayer()
 
             if OnboardingState.shared.isShowing {
                 OnboardingView()

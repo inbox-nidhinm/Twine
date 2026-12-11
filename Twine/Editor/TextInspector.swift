@@ -243,15 +243,18 @@ private struct FontRow: View {
     var body: some View {
         Button(action: pick) {
             HStack(spacing: Theme.space6) {
-                IconView(.check, size: Theme.iconSmall)
-                    .opacity(isCurrent ? 1 : 0)
                 Text(family)
                     .font(family == TextLayout.systemFamily ? .system(size: 13) : .custom(family, size: 13))
                     .lineLimit(1)
                 Spacer(minLength: 0)
+                // At the end, as in menus.
+                if isCurrent {
+                    IconView(.check, size: Theme.iconRow)
+                        .foregroundStyle(Theme.inkSecondary)
+                }
             }
             .foregroundStyle(Theme.inkPrimary)
-            .padding(.horizontal, Theme.space6)
+            .padding(.horizontal, Theme.space8)
             .frame(height: Theme.control)
             .background(RoundedRectangle(cornerRadius: Theme.radiusRow).fill(hovering || isHighlighted ? Theme.fillHighlight : .clear))
             .contentShape(Rectangle())

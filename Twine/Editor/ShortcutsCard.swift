@@ -54,7 +54,7 @@ struct ShortcutsCard: View {
             }
             .frame(width: columnWidth * CGFloat(Self.columns.count) + pad * CGFloat(Self.columns.count * 2)
                    + Theme.hairline * CGFloat(Self.columns.count - 1))
-            .floatingPanel()
+            .floatingPanel(corner: Theme.radiusDialog)
             .onExitCommand(perform: dismiss)
         }
     }

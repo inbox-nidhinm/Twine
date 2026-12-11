@@ -14,6 +14,8 @@ struct EasingCard: View {
     let controller: EditorController
     @State var showsGraph = false
 
+    @Environment(MenuHost.self) private var menus
+
     /// The easings in the order the tiles show them, Custom first.
     static let order: [EasingPreset] = [.smooth, .natural, .slowDown, .accelerate, .spring, .bounce,
                                         .overshoot, .impulse, .swing, .easeOutBack, .easeInBack, .none]
@@ -121,19 +123,21 @@ struct EasingCard: View {
         }
     }
 
-    /// The card's title row, with a back arrow on the graph.
+    /// The card's title row (the re-DS pop-up's): a back arrow before the
+    /// title on the graph, and a close button at its end.
     private func header<Title: View>(back: (() -> Void)? = nil, @ViewBuilder title: () -> Title) -> some View {
-        ZStack {
+        HStack(spacing: Theme.space2) {
+            if let back {
+                IconButton(icon: .chevronLeft, help: "Back to the easings", action: back)
+            }
             title()
                 .font(ThemeFont.labelStrong)
                 .foregroundStyle(Theme.inkPrimary)
-                .frame(maxWidth: .infinity, alignment: back == nil ? .leading : .center)
-            if let back {
-                IconButton(icon: .chevronLeft, help: "Back to the easings", action: back)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
+            Spacer(minLength: 0)
+            IconButton(icon: .close, help: "Close (Esc)") { menus.dismiss() }
         }
-        .padding(.horizontal, back == nil ? Theme.panelPad : Theme.panelPad - 6)
+        .padding(.leading, back == nil ? Theme.panelPad : Theme.popupCloseInset)
+        .padding(.trailing, Theme.popupCloseInset)
         .frame(height: Theme.cardHeader)
         .overlay(alignment: .bottom) { Rectangle().fill(Theme.borderHairline).frame(height: Theme.hairline) }
     }

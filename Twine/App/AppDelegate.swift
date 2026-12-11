@@ -145,16 +145,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     /// Asks, on the window, whether to stop the running export. `done`
     /// hears true when the person chose to stop it.
     static func askToStopExport(or stop: String, remember: Bool = true, done: @escaping (Bool) -> Void) {
-        let alert = NSAlert()
-        alert.messageText = "An export is still running."
-        alert.informativeText = "Stopping now leaves no file."
-        alert.addButton(withTitle: "Keep Exporting")
-        alert.addButton(withTitle: stop)
-        alert.beginSheetModal(for: MainWindow.window) { response in
-            let stops = response == .alertSecondButtonReturn
-            if stops, remember { exportStopAgreed = true }
-            done(stops)
-        }
+        Dialog.ask("An export is still running.", "Stopping now leaves no file.", [
+            .init(title: stop, kind: .danger) {
+                if remember { exportStopAgreed = true }
+                done(true)
+            },
+            .init(title: "Keep Exporting", kind: .primary, isDefault: true) { done(false) },
+        ])
     }
 
     func applicationWillTerminate(_ notification: Notification) {

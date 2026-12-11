@@ -92,7 +92,7 @@ struct SearchCard: View {
                 }
             }
             .frame(width: Theme.searchWidth)
-            .floatingPanel()
+            .floatingPanel(corner: Theme.radiusDialog)
             .padding(.top, Theme.searchTop)
         }
         .onAppear { DispatchQueue.main.async { focused = true } }

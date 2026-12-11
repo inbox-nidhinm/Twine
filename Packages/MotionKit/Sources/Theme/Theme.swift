@@ -352,9 +352,22 @@ public enum Theme {
 
     // MARK: Radii (radius/*)
 
-    /// Pop-ups and dialogs: 16 round with 16 of padding.
-    public static let radiusPanel: CGFloat = 16
+    /// Pop-ups (the fill card, the easing card, the stroke and text
+    /// settings): 12 round. A pop-up's header is `cardHeader` (34) tall,
+    /// its title `panelPad` in and its close button `popupCloseInset` from
+    /// the right; its body is padded `panelPad` and `popupFoot` below, its
+    /// parts `popupGap` apart.
+    public static let radiusPanel: CGFloat = 12
+    public static let popupCloseInset: CGFloat = 6
+    public static let popupFoot: CGFloat = 14
+    public static let popupGap: CGFloat = 10
+    /// Dialogs, the ⌘K search, the shortcuts, the export screen: 16 round,
+    /// dialogs with 16 of padding and `dialogWidth` wide.
+    public static let radiusDialog: CGFloat = 16
     public static let dialogPad: CGFloat = 16
+    public static let dialogWidth: CGFloat = 384
+    /// Over the window behind a dialog.
+    public static let dialogScrim = pair("#0000001f", "#00000059")
     /// Fields, list rows, menu items and square icon buttons.
     public static let radiusControl: CGFloat = 8
     /// Tracks, trays, switches and buttons are pills: this is more than

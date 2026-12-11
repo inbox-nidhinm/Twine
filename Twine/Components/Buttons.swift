@@ -166,6 +166,41 @@ struct PanelButton: View {
     }
 }
 
+/// A row that does something, as the re-DS inspector draws New Action and
+/// Select Preset: an icon and words at the row's start, 28 high and 8
+/// round, the soft highlight under the pointer. Its icon lines up with the
+/// rows above, its highlight reaching `space8` past them on each side.
+struct RowButton: View {
+    let title: String
+    var icon: Icon?
+    var disabled: Bool = false
+    let action: () -> Void
+
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Theme.space8) {
+                if let icon { IconView(icon, size: Theme.iconRow) }
+                Text(title).font(ThemeFont.label).lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(hovering && !disabled ? Theme.inkPrimary : Theme.inkSecondaryStrong)
+            .opacity(disabled ? 0.4 : 1)
+            .padding(.horizontal, Theme.space8)
+            .frame(height: Theme.control)
+            .background(RoundedRectangle(cornerRadius: Theme.radiusRow)
+                .fill(hovering && !disabled ? Theme.fillHighlight : .clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .onHover { hovering = $0 }
+        .padding(.horizontal, -Theme.space8)
+        .accessibilityLabel(title)
+    }
+}
+
 /// The button at the head of the inspector, beside the mode switch: Export,
 /// a primary pill.
 struct HeadButton: View {

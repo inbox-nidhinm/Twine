@@ -130,6 +130,7 @@ struct NewTabView: View {
             }
         }
         .overlay { MenuLayer() }
+        .overlay { DialogLayer() }
         .animation(.easeOut(duration: 0.14), value: library.pickingTemplate)
         .animation(.easeOut(duration: 0.12), value: library.search != nil)
         .ignoresSafeArea()
