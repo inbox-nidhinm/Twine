@@ -115,7 +115,7 @@ private struct HatchingSettings: View {
     private func heading(_ title: String) -> some View {
         Text(title)
             .font(ThemeFont.labelStrong)
-            .foregroundStyle(Theme.textPrimary)
+            .foregroundStyle(Theme.inkPrimary)
     }
 
     private func group(_ title: String, _ h: Hatching, _ keys: [WritableKeyPath<Hatching, Double>]) -> some View {
@@ -129,7 +129,7 @@ private struct HatchingSettings: View {
         HStack(spacing: Theme.space8) {
             Text(label)
                 .font(ThemeFont.label)
-                .foregroundStyle(Theme.textSecondary)
+                .foregroundStyle(Theme.inkSecondary)
                 .lineLimit(1)
             Spacer(minLength: 0)
             content()

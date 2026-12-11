@@ -54,10 +54,10 @@ final class TimelineRulerView: NSView {
         let minor = step / 5
         var t = (viewport.start / minor).rounded(.down) * minor
         let attributes: [NSAttributedString.Key: Any] = [
-            .font: NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular),
-            .foregroundColor: NSColor(Theme.textTertiary),
+            .font: ThemeFont.nsInterDigits(11),
+            .foregroundColor: NSColor(Theme.inkTertiary),
         ]
-        ctx.setFillColor(NSColor(Theme.textTertiary).fading(0.7).cgColor)
+        ctx.setFillColor(NSColor(Theme.inkTertiary).fading(0.7).cgColor)
         while viewport.x(for: t) <= bounds.width + 40 {
             let x = viewport.x(for: t)
             let major = abs((t / step).rounded() * step - t) < minor / 10
@@ -75,19 +75,18 @@ final class TimelineRulerView: NSView {
 
         // The scene's end: a line to drag.
         let ex = endX.rounded() + 0.5
-        ctx.setFillColor(NSColor(Theme.textTertiary).cgColor)
+        ctx.setFillColor(NSColor(Theme.inkTertiary).cgColor)
         ctx.fill(CGRect(x: ex - 0.5, y: 0, width: 1, height: bounds.height))
 
         // The playhead: its line, and a pill carrying the time.
         let px = viewport.x(for: controller.editor.time).rounded() + 0.5
-        let teal = NSColor(Theme.playhead).cgColor
-        ctx.setFillColor(teal)
+        ctx.setFillColor(NSColor(Theme.inkAccent).cgColor)
         ctx.fill(CGRect(x: px - 0.5, y: mid, width: 1, height: bounds.height - mid))
         let time = (controller.editor.showsFrames ? "\(rate.frame(at: controller.editor.time))"
                                                    : Self.pillFormat(controller.editor.time)) as NSString
         let pillText: [NSAttributedString.Key: Any] = [
-            .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold),
-            .foregroundColor: NSColor(Theme.textOnColor),
+            .font: ThemeFont.nsInterDigits(12, .medium),
+            .foregroundColor: NSColor(Theme.inkOnAccent),
         ]
         let size = time.size(withAttributes: pillText)
         var pill = CGRect(x: px - (size.width + 22) / 2, y: mid - 11, width: size.width + 22, height: 22)

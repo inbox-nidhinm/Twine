@@ -259,7 +259,7 @@ private struct DocumentSwatches: View {
         VStack(alignment: .leading, spacing: Theme.space8) {
             Text("Document colours")
                 .font(ThemeFont.caption)
-                .foregroundStyle(Theme.textTertiary)
+                .foregroundStyle(Theme.inkTertiary)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Theme.space6), count: Self.perRow), spacing: Theme.space6) {
                 ForEach(Array(colors.enumerated()), id: \.offset) { _, c in
                     Swatch(color: c, isCurrent: c.near(current)) { pick(c) }
@@ -287,7 +287,7 @@ private struct Swatch: View {
             .aspectRatio(1, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: Theme.radiusControl))
             .overlay(RoundedRectangle(cornerRadius: Theme.radiusControl)
-                .strokeBorder(isCurrent ? Theme.textPrimary : hovering ? Theme.edgeHover : Theme.edge,
+                .strokeBorder(isCurrent ? Theme.inkPrimary : hovering ? Theme.edgeHover : Theme.edge,
                               lineWidth: isCurrent ? 1.5 : 1))
             .contentShape(Rectangle())
         }
@@ -312,10 +312,10 @@ private struct EyedropperButton: View {
             }
         } label: {
             IconView(.eyedropper, size: Theme.iconRow)
-                .foregroundStyle(Theme.textSecondary)
+                .foregroundStyle(Theme.inkSecondary)
                 .frame(width: Theme.control, height: Theme.control)
                 .background(RoundedRectangle(cornerRadius: Theme.radiusControl)
-                    .fill(hovering ? Theme.border : Theme.panelRaised))
+                    .fill(hovering ? Theme.fillHighlightStrong : Theme.fillHighlight))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

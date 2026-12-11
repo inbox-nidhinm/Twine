@@ -61,8 +61,7 @@ struct EditorView: View {
         .animation(Theme.exportFade, value: editor.showExport)
         .animation(.easeOut(duration: 0.18), value: editor.exports.isExporting || editor.exports.finished != nil)
         .ignoresSafeArea()
-        .preferredColorScheme(.dark)
-        .tint(Theme.accent)
+        .tint(Theme.fillAccent)
         // Every number field in the window, its cards and menus included,
         // undoes a drag as one step.
         .environment(\.scrubbing, controller.scrubbing)
@@ -115,7 +114,7 @@ struct EditorView: View {
     /// it: Design's tools along its foot, and notes along its top.
     private var canvasArea: some View {
         ZStack(alignment: .bottom) {
-            Theme.canvas.grained()
+            Theme.surfaceGround.grained()
             CanvasView(controller: controller, editor: editor, insets: canvasInsets)
 
             if editor.mode == .design {

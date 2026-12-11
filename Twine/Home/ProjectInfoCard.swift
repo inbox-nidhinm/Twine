@@ -45,7 +45,7 @@ struct ProjectInfoCard: View {
                 HStack {
                     Text(item.name)
                         .font(ThemeFont.labelStrong)
-                        .foregroundStyle(Theme.textPrimary)
+                        .foregroundStyle(Theme.inkPrimary)
                         .lineLimit(1)
                     Spacer(minLength: 0)
                     IconButton(icon: .close, help: "Close (Esc)", action: dismiss)
@@ -53,7 +53,7 @@ struct ProjectInfoCard: View {
                 .padding(.leading, pad)
                 .padding(.trailing, Theme.sheetCloseInset)
                 .frame(height: Theme.sheetHeader)
-                .overlay(alignment: .bottom) { Rectangle().fill(Theme.border).frame(height: Theme.hairline) }
+                .overlay(alignment: .bottom) { Rectangle().fill(Theme.borderHairline).frame(height: Theme.hairline) }
 
                 VStack(alignment: .leading, spacing: Theme.readingSectionGap) {
                     thumbnail
@@ -113,7 +113,7 @@ struct ProjectInfoCard: View {
         } else {
             Text("This project could not be read.")
                 .font(ThemeFont.label)
-                .foregroundStyle(Theme.textTertiary)
+                .foregroundStyle(Theme.inkTertiary)
         }
     }
 
@@ -121,13 +121,13 @@ struct ProjectInfoCard: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(title)
                 .font(ThemeFont.labelStrong)
-                .foregroundStyle(Theme.textPrimary)
+                .foregroundStyle(Theme.inkPrimary)
                 .padding(.bottom, Theme.rowGap)
             ForEach(rows, id: \.0) { row in
                 HStack {
-                    Text(row.0).foregroundStyle(Theme.textSecondary)
+                    Text(row.0).foregroundStyle(Theme.inkSecondary)
                     Spacer(minLength: Theme.columnGap)
-                    Text(row.1).foregroundStyle(Theme.textPrimary).monospacedDigit().lineLimit(1)
+                    Text(row.1).foregroundStyle(Theme.inkPrimary).monospacedDigit().lineLimit(1)
                 }
                 .font(ThemeFont.label)
                 .frame(height: Theme.panelRow)

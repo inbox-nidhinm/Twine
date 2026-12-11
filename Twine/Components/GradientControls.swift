@@ -145,7 +145,7 @@ struct GradientBar: View {
         }
         .frame(width: Theme.gradientMarker, height: height)
         .clipShape(shape)
-        .overlay(shape.strokeBorder(Theme.textPrimary, lineWidth: isPicked ? 2 : 1.5))
+        .overlay(shape.strokeBorder(Theme.inkPrimary, lineWidth: isPicked ? 2 : 1.5))
         .shadow(color: Theme.shadow, radius: 1.5)
     }
 

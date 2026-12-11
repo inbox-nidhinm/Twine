@@ -37,7 +37,7 @@ public final class GrainSetting {
     }
 
     private init() {
-        isOn = UserDefaults.standard.object(forKey: Self.key) as? Bool ?? true
+        isOn = UserDefaults.standard.object(forKey: Self.key) as? Bool ?? false
     }
 }
 

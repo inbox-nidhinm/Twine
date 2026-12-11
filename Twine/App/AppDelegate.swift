@@ -36,7 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func applicationWillFinishLaunching(_ notification: Notification) {
         // Before anything reads a setting or the projects folder.
         FormerName.carryOver()
-        NSApp.appearance = NSAppearance(named: .darkAqua)
+        AppSettings.shared.applyAppearance()
         Cursors.useAppArrowEverywhere()
         // The list of installed fonts, read aside so no text waits for it.
         TextLayout.readFontsAhead()

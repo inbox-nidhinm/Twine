@@ -366,12 +366,12 @@ final class TimelineTracksView: NSView {
             ctx.fill(CGRect(x: max(endX, gutter), y: 0, width: bounds.width - max(endX, gutter), height: bounds.height))
         }
         // The line between the labels and the bars.
-        ctx.setFillColor(NSColor(Theme.border).cgColor)
+        ctx.setFillColor(NSColor(Theme.borderHairline).cgColor)
         ctx.fill(CGRect(x: gutter - 1, y: 0, width: 1, height: bounds.height))
 
         let px = x(for: controller.editor.time).rounded() + 0.5
         if px >= gutter {
-            ctx.setFillColor(NSColor(Theme.playhead).cgColor)
+            ctx.setFillColor(NSColor(Theme.inkAccent).cgColor)
             ctx.fill(CGRect(x: px - 0.5, y: 0, width: 1, height: bounds.height))
         }
 
@@ -390,10 +390,10 @@ final class TimelineTracksView: NSView {
 
         if case .marquee(let a, let b, _) = drag {
             let rect = CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(b.x - a.x), height: abs(b.y - a.y))
-            ctx.setFillColor(NSColor(Theme.accent).withAlphaComponent(0.1).cgColor)
+            ctx.setFillColor(NSColor(Theme.inkAccent).withAlphaComponent(0.1).cgColor)
             ctx.fill(rect)
-            ctx.setStrokeColor(NSColor(Theme.accent).cgColor)
-            ctx.stroke(rect.insetBy(dx: 0.5, dy: 0.5), width: 1)
+            ctx.setStrokeColor(NSColor(Theme.inkAccent).cgColor)
+            ctx.stroke(rect.insetBy(dx: 0.25, dy: 0.25), width: Theme.hairline)
         }
     }
 
@@ -409,21 +409,21 @@ final class TimelineTracksView: NSView {
         // track, where the bar itself takes the accent; a tint when only
         // its layer is.
         if selected {
-            ctx.setFillColor(NSColor(Theme.rowSelected).withAlphaComponent(0.4).cgColor)
+            ctx.setFillColor(NSColor(Theme.fillHighlight).withAlphaComponent(0.4).cgColor)
             ctx.fill(full)
-            ctx.setFillColor(NSColor(Theme.rowSelected).cgColor)
+            ctx.setFillColor(NSColor(Theme.fillHighlight).cgColor)
             ctx.fill(label)
         } else if layerSelected {
-            ctx.setFillColor(NSColor(Theme.rowHover).cgColor)
+            ctx.setFillColor(NSColor(Theme.fillHighlight).cgColor)
             ctx.fill(full)
         }
         // Under the pointer, the label lights up as a layers panel row does.
         if hoveredLabel == index, !selected {
-            ctx.setFillColor(NSColor(Theme.rowHover).cgColor)
+            ctx.setFillColor(NSColor(Theme.fillHighlight).cgColor)
             ctx.fill(label)
         }
         // The faint line under every row.
-        ctx.setFillColor(NSColor(Theme.border).fading(0.45).cgColor)
+        ctx.setFillColor(NSColor(Theme.borderHairline).fading(0.45).cgColor)
         ctx.fill(CGRect(x: 0, y: row.y + TimelineRow.height - 1, width: bounds.width, height: 1))
         // Down the left of a scene's rows, its line.
         if row.inScene != nil {
@@ -434,8 +434,8 @@ final class TimelineTracksView: NSView {
 
         // The label: layer, then action.
         let dimmed = row.folded == nil ? !action.isEnabled : row.actions.allSatisfy { !$0.isEnabled }
-        let primary = NSColor(selected ? Theme.textPrimary : dimmed ? Theme.textTertiary : Theme.textPrimary)
-        let secondary = NSColor(selected ? Theme.textPrimary : Theme.textTertiary).fading(selected ? 0.75 : 1)
+        let primary = NSColor(selected ? Theme.inkPrimary : dimmed ? Theme.inkTertiary : Theme.inkPrimary)
+        let secondary = NSColor(selected ? Theme.inkPrimary : Theme.inkTertiary).fading(selected ? 0.75 : 1)
         // Under the pointer, and always, crossed out, on an action switched
         // off, as a hidden layer's row shows in the layers panel, so what is
         // off is never missed.
@@ -445,7 +445,7 @@ final class TimelineTracksView: NSView {
             let chevron = CGRect(x: labelInset(row) - Self.labelInset + (Self.labelInset - size) / 2 + 2,
                                  y: row.y + (TimelineRow.height - size) / 2, width: size, height: size)
             drawIcon(row.folded == nil ? .chevronDown : .chevronRight, in: chevron,
-                     color: NSColor(selected ? Theme.textPrimary : Theme.textTertiary), in: ctx)
+                     color: NSColor(selected ? Theme.inkPrimary : Theme.inkTertiary), in: ctx)
         }
         let inset = labelInset(row)
         let room = gutter - inset - (showsEye ? Self.eyeBox + 12 : 12)
@@ -453,9 +453,9 @@ final class TimelineTracksView: NSView {
         ctx.clip(to: CGRect(x: inset, y: row.y, width: max(room, 0), height: TimelineRow.height))
         let truncating = NSMutableParagraphStyle()
         truncating.lineBreakMode = .byTruncatingTail
-        let layerAttributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12, weight: .medium),
+        let layerAttributes: [NSAttributedString.Key: Any] = [.font: ThemeFont.nsInter(13, .medium),
                                                               .foregroundColor: primary, .paragraphStyle: truncating]
-        let actionAttributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: secondary,
+        let actionAttributes: [NSAttributedString.Key: Any] = [.font: ThemeFont.nsInter(13), .foregroundColor: secondary,
                                                                .paragraphStyle: truncating]
         let layerName = row.layerName as NSString
         let actionName = (row.folded.map { "\($0.count) actions" } ?? action.name) as NSString
@@ -477,7 +477,7 @@ final class TimelineTracksView: NSView {
         if showsEye {
             let eye = eyeRect(row).insetBy(dx: 4, dy: 4)
             drawIcon(action.isEnabled ? .eye : .eyeSlash, in: eye,
-                     color: NSColor(selected ? Theme.textPrimary : Theme.textSecondary), in: ctx)
+                     color: NSColor(selected ? Theme.inkPrimary : Theme.inkSecondary), in: ctx)
         }
 
         // The bar, or on a folded row, every bar of the layer.
@@ -496,7 +496,7 @@ final class TimelineTracksView: NSView {
         let size = Self.chevronSize
         drawIcon(folded ? .chevronRight : .chevronDown,
                  in: CGRect(x: (Self.labelInset - size) / 2 + 2, y: row.y + (TimelineRow.height - size) / 2, width: size, height: size),
-                 color: NSColor(selected ? Theme.textPrimary : Theme.textTertiary), in: ctx)
+                 color: NSColor(selected ? Theme.inkPrimary : Theme.inkTertiary), in: ctx)
         let span = Scenes.span(of: row.members) ?? 0...0
         let rate = controller?.frameRate ?? .fps30
         let length = controller?.editor.showsFrames == true
@@ -504,10 +504,10 @@ final class TimelineTracksView: NSView {
             : String(format: "%.2f s", span.upperBound - span.lowerBound)
         let truncating = NSMutableParagraphStyle()
         truncating.lineBreakMode = .byTruncatingTail
-        let nameAttributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12, weight: .semibold),
-                                                             .foregroundColor: NSColor(Theme.textPrimary), .paragraphStyle: truncating]
-        let lengthAttributes: [NSAttributedString.Key: Any] = [.font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular),
-                                                               .foregroundColor: NSColor(selected ? Theme.textPrimary : Theme.textTertiary)]
+        let nameAttributes: [NSAttributedString.Key: Any] = [.font: ThemeFont.nsInter(13, .semibold),
+                                                             .foregroundColor: NSColor(Theme.inkPrimary), .paragraphStyle: truncating]
+        let lengthAttributes: [NSAttributedString.Key: Any] = [.font: ThemeFont.nsInterDigits(13),
+                                                               .foregroundColor: NSColor(selected ? Theme.inkPrimary : Theme.inkTertiary)]
         let textY = row.y + (TimelineRow.height - 15) / 2
         let lengthText = length as NSString
         let lengthWidth = ceil(lengthText.size(withAttributes: lengthAttributes).width)
@@ -525,7 +525,7 @@ final class TimelineTracksView: NSView {
         ctx.clip(to: CGRect(x: gutter, y: row.y, width: bounds.width - gutter, height: TimelineRow.height))
         let path = CGPath(roundedRect: rect, cornerWidth: Theme.radiusBar, cornerHeight: Theme.radiusBar, transform: nil)
         ctx.addPath(path)
-        ctx.setFillColor(NSColor(selected ? Theme.accent : Theme.timelineScene).cgColor)
+        ctx.setFillColor(NSColor(selected ? Theme.fillAccent : Theme.timelineScene).cgColor)
         ctx.fillPath()
         // Where each of its actions runs, faintly, inside the span.
         ctx.setFillColor(NSColor(Theme.timelineSceneRun).cgColor)
@@ -554,12 +554,12 @@ final class TimelineTracksView: NSView {
         let radius = shows ? rect.width / 2 : action.isInstant ? Theme.radiusBar / 2 : Theme.radiusBar
         let path = CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
         ctx.addPath(path)
-        ctx.setFillColor(NSColor(selected ? Theme.accent : Theme.clip).cgColor)
+        ctx.setFillColor(NSColor(selected ? Theme.fillAccent : Theme.fillHighlightStrong).cgColor)
         ctx.fillPath()
         // Bars folded together overlap: an edge keeps each one's ends in sight.
         if row.folded != nil {
             ctx.addPath(path)
-            ctx.setStrokeColor(NSColor(Theme.border).cgColor)
+            ctx.setStrokeColor(NSColor(Theme.borderHairline).cgColor)
             ctx.setLineWidth(1)
             ctx.strokePath()
         } else if case .play(let play) = action.spec {
@@ -618,7 +618,7 @@ final class TimelineTracksView: NSView {
             x += 2
         }
         ctx.addPath(path)
-        ctx.setFillColor(NSColor(Theme.textPrimary).fading(selected ? 0.45 : 0.22).cgColor)
+        ctx.setFillColor(NSColor(Theme.inkPrimary).fading(selected ? 0.45 : 0.22).cgColor)
         ctx.fillPath()
         ctx.restoreGState()
     }
@@ -962,9 +962,9 @@ final class TimelineTracksView: NSView {
     private func beginRenaming(_ scene: TimelineScene, in row: TimelineRow) {
         endRenaming(keep: true)
         let field = NSTextField(string: scene.name)
-        field.font = NSFont.systemFont(ofSize: 12, weight: .semibold)
-        field.textColor = NSColor(Theme.textPrimary)
-        field.backgroundColor = NSColor(Theme.panelRaised)
+        field.font = ThemeFont.nsInter(13, .semibold)
+        field.textColor = NSColor(Theme.inkPrimary)
+        field.backgroundColor = NSColor(Theme.surfaceElevated)
         field.drawsBackground = true
         field.isBordered = false
         field.focusRingType = .none

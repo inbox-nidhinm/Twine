@@ -70,7 +70,7 @@ struct SelectionColorsSection: View {
             if entries.count > Self.peeked {
                 Text("+\(entries.count - Self.peeked)")
                     .font(ThemeFont.label)
-                    .foregroundStyle(Theme.textSecondary)
+                    .foregroundStyle(Theme.inkSecondary)
                     .padding(.leading, Theme.space2)
             }
         }
@@ -120,16 +120,16 @@ struct SelectionColorsSection: View {
                     PaintSwatch(paint: .gradient(gradient, kind))
                     Text(Paint.gradient(gradient, kind).kindName)
                         .font(ThemeFont.label)
-                        .foregroundStyle(Theme.textPrimary)
+                        .foregroundStyle(Theme.inkPrimary)
                         .lineLimit(1)
                     Spacer(minLength: 0)
                     IconView(isOpen ? .chevronUp : .chevronDown, size: Theme.iconSmall)
-                        .foregroundStyle(Theme.textTertiary)
+                        .foregroundStyle(Theme.inkTertiary)
                         .padding(.trailing, Theme.space8)
                 }
                 .frame(height: Theme.control)
                 .frame(maxWidth: .infinity)
-                .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(Theme.panelRaised))
+                .fieldGround()
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

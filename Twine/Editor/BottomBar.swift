@@ -44,7 +44,7 @@ struct ToolBar: View {
             ZStack(alignment: .topLeading) {
                 if let place = glide.place, let box = frames[place] {
                     RoundedRectangle(cornerRadius: radius(place))
-                        .fill(Theme.panelRaised)
+                        .fill(Theme.fillHighlight)
                         .frame(width: box.width, height: box.height)
                         .offset(x: box.minX, y: box.minY)
                         .opacity(glide.hovered == nil ? 0 : 1)
@@ -53,7 +53,7 @@ struct ToolBar: View {
                 // the next tool however it is picked (a click or its key).
                 if let box = frames[.tool(editor.tool)] {
                     RoundedRectangle(cornerRadius: radius(.tool(editor.tool)))
-                        .fill(Theme.chosen)
+                        .fill(Theme.fillHighlightStrong)
                         .frame(width: box.width, height: box.height)
                         .offset(x: box.minX, y: box.minY)
                 }
@@ -97,7 +97,7 @@ struct ToolBar: View {
                        growsUp: true)
         } label: {
             IconView(.chevronDown, size: chevronGlyph)
-                .foregroundStyle(glide.hovered == .chevron ? Theme.textPrimary : Theme.textTertiary)
+                .foregroundStyle(glide.hovered == .chevron ? Theme.inkPrimary : Theme.inkTertiary)
                 .frame(width: chevronGlyph + (Theme.modeButton - Theme.icon) / 2, height: Theme.modeButton)
                 .contentShape(Rectangle())
         }

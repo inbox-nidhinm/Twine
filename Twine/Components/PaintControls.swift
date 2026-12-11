@@ -207,9 +207,9 @@ struct PaintSwatch: View {
                 RadialGradient(stops: g.swiftUIStops, center: UnitPoint(x: g.start.x, y: g.start.y),
                                startRadius: 0, endRadius: size * hypot(g.end.x - g.start.x, g.end.y - g.start.y))
             case .image:
-                Theme.panelRaised
+                Theme.fillHighlightStrong
                 IconView(.image, size: size * 0.6)
-                    .foregroundStyle(Theme.textSecondary)
+                    .foregroundStyle(Theme.inkSecondary)
             }
         }
         .frame(width: size, height: size)

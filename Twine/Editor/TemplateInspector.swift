@@ -78,7 +78,7 @@ struct TemplateSection: View {
             let chosen = setup.settings[control.key]?.choice ?? standard
             if options.count <= 3 {
                 VStack(alignment: .leading, spacing: Theme.space6) {
-                    Text(control.name).font(ThemeFont.label).foregroundStyle(Theme.textSecondary)
+                    Text(control.name).font(ThemeFont.label).foregroundStyle(Theme.inkSecondary)
                     SegmentRow(selection: chosen, options: options.map(\.key),
                                title: { key in options.first { $0.key == key }?.title ?? key }) { key in
                         controller.editTemplate(layer.id) { $0.settings[control.key] = .choice(key) }
@@ -128,17 +128,17 @@ struct TemplateSlotSection: View {
             VStack(alignment: .leading, spacing: Theme.space10) {
                 Button { controller.chooseTemplatePicture(template.id, slot: index) } label: {
                     ZStack {
-                        shape.fill(targeted ? Theme.panelHover : Theme.panelRaised)
+                        shape.fill(targeted ? Theme.fillHighlightStrong : Theme.fillHighlight)
                         if let media, let image = controller.preview(of: media) {
                             Image(decorative: image, scale: 1).resizable().aspectRatio(contentMode: .fit)
                         } else {
-                            Text(TemplateSlots.emptyName).font(ThemeFont.label).foregroundStyle(Theme.textTertiary)
+                            Text(TemplateSlots.emptyName).font(ThemeFont.label).foregroundStyle(Theme.inkTertiary)
                         }
                     }
                     .frame(maxWidth: .infinity)
                     .aspectRatio(4.0 / 3, contentMode: .fit)
                     .clipShape(shape)
-                    .overlay(shape.strokeBorder(targeted ? Theme.textSecondary : Theme.edge, lineWidth: Theme.hairline))
+                    .overlay(shape.strokeBorder(targeted ? Theme.inkSecondary : Theme.edge, lineWidth: Theme.hairline))
                     .contentShape(shape)
                 }
                 .buttonStyle(.plain)

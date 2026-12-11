@@ -116,12 +116,12 @@ struct PaintRow: View {
         Button(action: open) {
             Text(paint.kindName)
                 .font(ThemeFont.label)
-                .foregroundStyle(Theme.textPrimary)
+                .foregroundStyle(Theme.inkPrimary)
                 .lineLimit(1)
                 .padding(.horizontal, Theme.space8)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .frame(height: Theme.control)
-                .background(hovering ? Theme.panelHover : Theme.panelRaised)
+                .background(hovering ? Theme.fillHighlight : .clear)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

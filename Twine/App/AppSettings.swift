@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Observation
 import MotionModel
 import Theme
@@ -32,6 +32,41 @@ final class AppSettings {
     var exportFolder: URL? {
         didSet { defaults.set(exportFolder?.standardizedFileURL.path, forKey: Keys.exportFolder) }
     }
+    /// Light or dark, or whichever the Mac is in (11 December 2026, with the
+    /// re-DS design system, which has both). Applied to the whole app at
+    /// once, every open tab included.
+    var appearance: Appearance {
+        didSet {
+            defaults.set(appearance.rawValue, forKey: Keys.appearance)
+            applyAppearance()
+        }
+    }
+
+    enum Appearance: String, CaseIterable {
+        case system, light, dark
+
+        var title: String {
+            switch self {
+            case .system: "Match the Mac"
+            case .light: "Light"
+            case .dark: "Dark"
+            }
+        }
+
+        /// Nil follows the Mac, and changes with it.
+        var nsAppearance: NSAppearance? {
+            switch self {
+            case .system: nil
+            case .light: NSAppearance(named: .aqua)
+            case .dark: NSAppearance(named: .darkAqua)
+            }
+        }
+    }
+
+    func applyAppearance() {
+        NSApp.appearance = appearance.nsAppearance
+    }
+
     /// Whether panels and the canvas's surround take Flip's grain, or are
     /// flat. Kept by the theme, which draws it (`GrainSetting`).
     var showsGrain: Bool {
@@ -85,6 +120,7 @@ final class AppSettings {
         static let allowsAgents = "allowsAgents"
         static let showsMotionBlur = "showsMotionBlur"
         static let trashDays = "trashDays"
+        static let appearance = "appearance"
     }
 
     private init() {
@@ -103,6 +139,7 @@ final class AppSettings {
         allowsAgents = d.object(forKey: Keys.allowsAgents) as? Bool ?? true
         showsMotionBlur = d.object(forKey: Keys.showsMotionBlur) as? Bool ?? true
         trashDays = d.object(forKey: Keys.trashDays) as? Int ?? Self.standardTrashDays
+        appearance = d.string(forKey: Keys.appearance).flatMap(Appearance.init(rawValue:)) ?? .system
     }
 
     /// The easing a new action takes, at the strength every preset is used at.

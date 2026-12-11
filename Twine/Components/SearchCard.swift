@@ -87,7 +87,7 @@ struct SearchCard: View {
             VStack(spacing: 0) {
                 field
                 if !isNaming {
-                    Rectangle().fill(Theme.border).frame(height: Theme.hairline)
+                    Rectangle().fill(Theme.borderHairline).frame(height: Theme.hairline)
                     list
                 }
             }
@@ -103,21 +103,21 @@ struct SearchCard: View {
     private var field: some View {
         HStack(spacing: Theme.space10) {
             IconView(isNaming ? .text : .search, size: 18)
-                .foregroundStyle(Theme.textTertiary)
+                .foregroundStyle(Theme.inkTertiary)
             if let title = stepTitle {
                 Text(title)
                     .font(ThemeFont.label)
-                    .foregroundStyle(Theme.textSecondary)
+                    .foregroundStyle(Theme.inkSecondary)
                     .lineLimit(1)
                     .padding(.horizontal, Theme.space6)
                     .frame(height: Theme.control - 4)
-                    .background(RoundedRectangle(cornerRadius: Theme.radiusRow).fill(Theme.panelRaised))
+                    .background(RoundedRectangle(cornerRadius: Theme.radiusRow).fill(Theme.fillHighlightStrong))
                     .fixedSize()
             }
             TextField(placeholder, text: $query)
                 .textFieldStyle(.plain)
                 .font(ThemeFont.search)
-                .foregroundStyle(Theme.textPrimary)
+                .foregroundStyle(Theme.inkPrimary)
                 .focused($focused)
                 .onSubmit(submit)
                 .onChange(of: query) { _, _ in highlighted = 0 }
@@ -204,7 +204,7 @@ struct SearchCard: View {
                     if groups.isEmpty {
                         Text("No results")
                             .font(ThemeFont.searchResult)
-                            .foregroundStyle(Theme.textTertiary)
+                            .foregroundStyle(Theme.inkTertiary)
                             .padding(.horizontal, Theme.panelPad + 2)
                             .frame(height: Theme.searchRow)
                     }
@@ -213,7 +213,7 @@ struct SearchCard: View {
                         if let title = groups[g].title {
                             Text(title)
                                 .font(ThemeFont.caption)
-                                .foregroundStyle(Theme.textTertiary)
+                                .foregroundStyle(Theme.inkTertiary)
                                 .padding(.horizontal, Theme.panelPad + 2)
                                 .frame(height: Theme.control, alignment: .bottomLeading)
                                 .padding(.top, g == 0 ? 0 : Theme.rowGap)
@@ -253,35 +253,35 @@ struct SearchCard: View {
                             if let icon = item.icon { IconView(icon, size: 16) } else { Color.clear }
                         }
                         .frame(width: Theme.searchThumb.width, height: Theme.searchThumb.height)
-                        .foregroundStyle(lit ? Theme.textPrimary : Theme.textSecondary)
+                        .foregroundStyle(lit ? Theme.inkPrimary : Theme.inkSecondary)
                     }
                     Text(item.title)
                         .font(ThemeFont.searchResult)
-                        .foregroundStyle(Theme.textPrimary)
+                        .foregroundStyle(Theme.inkPrimary)
                         .lineLimit(1)
                         .layoutPriority(1)
                     if let detail = item.detail {
                         Text(detail)
                             .font(ThemeFont.searchResult)
-                            .foregroundStyle(Theme.textTertiary)
+                            .foregroundStyle(Theme.inkTertiary)
                             .lineLimit(1)
                             .truncationMode(.middle)
                     }
                     Spacer(minLength: 8)
                     if item.isOn {
-                        IconView(.check, size: Theme.iconSmall).foregroundStyle(Theme.textSecondary)
+                        IconView(.check, size: Theme.iconSmall).foregroundStyle(Theme.inkSecondary)
                     }
                     if let shortcut = item.shortcut {
                         Text(shortcut)
                             .font(ThemeFont.label)
-                            .foregroundStyle(Theme.textSecondary)
+                            .foregroundStyle(Theme.inkSecondary)
                             .padding(.horizontal, Theme.space5)
                             .frame(minWidth: 20, minHeight: 20)
-                            .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(Theme.panelRaised))
+                            .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(Theme.fillHighlightStrong))
                     }
                     Text(item.kind)
                         .font(ThemeFont.caption)
-                        .foregroundStyle(Theme.textTertiary)
+                        .foregroundStyle(Theme.inkTertiary)
                         .lineLimit(1)
                         .fixedSize()
                     // Room for the arrow laid over the row's end.
@@ -289,7 +289,7 @@ struct SearchCard: View {
                 }
                 .padding(.horizontal, Theme.panelPad - Theme.menuPad + 2)
                 .frame(height: Theme.searchRow)
-                .background(RoundedRectangle(cornerRadius: Theme.radiusRow).fill(lit ? Theme.rowSelected : .clear))
+                .background(RoundedRectangle(cornerRadius: Theme.radiusRow).fill(lit ? Theme.fillHighlight : .clear))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -297,7 +297,7 @@ struct SearchCard: View {
             if item.more != nil {
                 Button { showMore(item) } label: {
                     IconView(.chevronRight, size: 14)
-                        .foregroundStyle(Theme.textTertiary)
+                        .foregroundStyle(Theme.inkTertiary)
                         .frame(width: Theme.control, height: Theme.control)
                         .contentShape(Rectangle())
                 }

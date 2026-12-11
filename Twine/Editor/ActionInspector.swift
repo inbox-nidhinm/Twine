@@ -171,7 +171,7 @@ private struct PresetFields: View {
     @ViewBuilder private var textRows: some View {
         Text("Text animation")
             .font(ThemeFont.labelStrong)
-            .foregroundStyle(Theme.textPrimary)
+            .foregroundStyle(Theme.inkPrimary)
             .padding(.top, Theme.space4)
         LabeledRow(label: "Apply to") {
             MenuField(value: Self.title(settings.unit), entries: {
@@ -262,7 +262,7 @@ private struct PresetFields: View {
             VStack(alignment: .leading, spacing: Theme.space6) {
                 Text(directionLabel)
                     .font(ThemeFont.label)
-                    .foregroundStyle(Theme.textSecondary)
+                    .foregroundStyle(Theme.inkSecondary)
                 SegmentRow(selection: settings.direction ?? own.direction ?? .left, options: PresetDirection.allCases,
                            title: { $0.rawValue.capitalized }, icon: Self.arrow) { d in edit("Direction") { $0.direction = d } }
             }
@@ -299,7 +299,7 @@ private struct PresetFields: View {
             HStack {
                 Text("Fade")
                     .font(ThemeFont.label)
-                    .foregroundStyle(Theme.textSecondary)
+                    .foregroundStyle(Theme.inkSecondary)
                 Spacer(minLength: 0)
                 let fades = settings.fades ?? own.fades ?? true
                 PillToggle(isOn: fades) { edit(fades ? "Stop Fading" : "Fade") { $0.fades = !fades } }
@@ -310,7 +310,7 @@ private struct PresetFields: View {
             VStack(alignment: .leading, spacing: Theme.space6) {
                 Text("Corner")
                     .font(ThemeFont.label)
-                    .foregroundStyle(Theme.textSecondary)
+                    .foregroundStyle(Theme.inkSecondary)
                 SegmentRow(selection: settings.corner ?? own.corner ?? .topRight, options: PresetCorner.allCases,
                            title: Self.title, icon: Self.icon) { c in edit("Corner") { $0.corner = c } }
             }
@@ -321,7 +321,7 @@ private struct PresetFields: View {
             VStack(alignment: .leading, spacing: Theme.space6) {
                 Text(kind.entering == false ? "To" : "From")
                     .font(ThemeFont.label)
-                    .foregroundStyle(Theme.textSecondary)
+                    .foregroundStyle(Theme.inkSecondary)
                 ColorRow(color: settings.color ?? own.color ?? PresetRecipe.rollColor, title: kind.entering == false ? "To" : "From",
                          edit: EditCallbacks(
                             commit: { c in edit("Colour") { $0.color = c } },
@@ -499,22 +499,24 @@ private struct EasingFields: View {
                 HStack(spacing: Theme.space8) {
                     if let shared {
                         EasingPath(easing: shared, low: -0.5, high: 1.5)
-                            .stroke(Theme.textSecondary, style: StrokeStyle(lineWidth: Theme.line, lineCap: .round, lineJoin: .round))
+                            .stroke(Theme.inkSecondary, style: StrokeStyle(lineWidth: Theme.line, lineCap: .round, lineJoin: .round))
                             .frame(width: 10, height: 20)
                     }
                     Text(shared?.title ?? "Mixed")
                         .font(ThemeFont.label)
-                        .foregroundStyle(Theme.textPrimary)
+                        .foregroundStyle(Theme.inkPrimary)
                         .lineLimit(1)
                     Spacer(minLength: 0)
                     IconView(.chevronDown, size: Theme.iconSmall)
-                        .foregroundStyle(Theme.textTertiary)
+                        .foregroundStyle(Theme.inkTertiary)
                 }
-                .padding(.horizontal, Theme.space8)
-                .frame(height: Theme.panelRow + 4)
+                .padding(.leading, Theme.space10)
+                .padding(.trailing, Theme.space8)
+                .frame(height: Theme.control)
                 .frame(maxWidth: .infinity)
+                .fieldGround()
                 .background(RoundedRectangle(cornerRadius: Theme.radiusControl)
-                    .fill(hovering ? Theme.panelHover : Theme.panelRaised))
+                    .fill(hovering ? Theme.fillHighlight : .clear))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -651,7 +653,7 @@ private struct ValueFields: View {
         HStack {
             Text("Curved path")
                 .font(ThemeFont.label)
-                .foregroundStyle(Theme.textSecondary)
+                .foregroundStyle(Theme.inkSecondary)
             Spacer(minLength: 0)
             PillToggle(isOn: m.curve != nil) {
                 editMove(m.curve == nil ? "Curve Path" : "Straighten Path") { m, s in
@@ -669,7 +671,7 @@ private struct ValueFields: View {
             HStack {
                 Text("Rotate along path")
                     .font(ThemeFont.label)
-                    .foregroundStyle(Theme.textSecondary)
+                    .foregroundStyle(Theme.inkSecondary)
                 Spacer(minLength: 0)
                 PillToggle(isOn: m.turnsAlongPath) {
                     editMove(m.turnsAlongPath ? "Stop Rotating Along Path" : "Rotate Along Path") { m, _ in m.turnsAlongPath.toggle() }
@@ -989,7 +991,7 @@ private struct ValueFields: View {
                                            _ set: @escaping (@escaping (inout Space3D) -> Void) -> Void) -> some View {
         if first {
             if isometric {
-                Text("Isometric").font(ThemeFont.label).foregroundStyle(Theme.textSecondary)
+                Text("Isometric").font(ThemeFont.label).foregroundStyle(Theme.inkSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 OptionalField(unit: "Distance", value: space?.distance, placeholder: placeholder.distance, decimals: 0,

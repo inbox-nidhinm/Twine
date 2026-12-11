@@ -73,7 +73,7 @@ struct OnboardingView: View {
         ZStack {
             // The app's own ground rather than a scrim: on a first launch
             // there is nothing behind worth showing through.
-            Theme.canvas
+            Theme.surfaceGround
                 .grained()
                 .contentShape(Rectangle())
 
@@ -83,9 +83,9 @@ struct OnboardingView: View {
                     .frame(width: card.width - panelWidth, height: card.height)
             }
             .frame(width: card.width, height: card.height)
-            .background(Theme.panel.grained())
+            .background(Theme.surfaceElevated.grained())
             .clipShape(RoundedRectangle(cornerRadius: Theme.radiusCard))
-            .overlay(RoundedRectangle(cornerRadius: Theme.radiusCard).strokeBorder(Theme.border, lineWidth: Theme.hairline))
+            .overlay(RoundedRectangle(cornerRadius: Theme.radiusCard).strokeBorder(Theme.borderHairline, lineWidth: Theme.hairline))
             // Hinged on its left edge like a page on a spine, with enough
             // perspective that the far edge foreshortens on the way over.
             .rotation3DEffect(.degrees(leaf), axis: (x: 0, y: 1, z: 0), anchor: .leading, perspective: 0.35)
@@ -104,7 +104,7 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(title)
                 .displayTitle(Theme.onboardingTitle)
-                .foregroundStyle(Theme.textPrimary)
+                .foregroundStyle(Theme.inkPrimary)
                 .fixedSize(horizontal: false, vertical: true)
                 .id(title)
 
@@ -123,7 +123,7 @@ struct OnboardingView: View {
         }
         .padding(Theme.onboardingPad)
         .frame(width: panelWidth, height: card.height, alignment: .topLeading)
-        .background(Theme.panel.grained())
+        .background(Theme.surfaceElevated.grained())
         // Edge-on there is nothing to read, which hides the change of page.
         .opacity(leaf.magnitude > 88 ? 0 : 1)
     }
@@ -133,10 +133,10 @@ struct OnboardingView: View {
         Button(action: chooseFolder) {
             HStack(spacing: Theme.space8) {
                 IconView(.folder, size: Theme.iconRow)
-                    .foregroundStyle(Theme.textTertiary)
+                    .foregroundStyle(Theme.inkTertiary)
                 Text(Self.shortPath(folder))
                     .font(ThemeFont.label)
-                    .foregroundStyle(Theme.textSecondary)
+                    .foregroundStyle(Theme.inkSecondary)
                     .lineLimit(1)
                     .truncationMode(.head)
                 Spacer(minLength: 0)
@@ -145,7 +145,7 @@ struct OnboardingView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             // Bled out past the text, so the path starts where the buttons do.
             .background(RoundedRectangle(cornerRadius: Theme.radiusControl)
-                .fill(folderHover ? Theme.panelHover : Theme.panelRaised)
+                .fill(folderHover ? Theme.fillHighlightStrong : Theme.fillHighlight)
                 .padding(.horizontal, -Theme.space8))
             .contentShape(Rectangle())
         }
@@ -285,9 +285,9 @@ private struct OnboardingArt: View {
                     .resizable()
                     .scaledToFill()
             } else {
-                Theme.panelRaised.grained()
+                Theme.fillHighlight.grained()
                 IconView(.image, size: 40)
-                    .foregroundStyle(Theme.textTertiary)
+                    .foregroundStyle(Theme.inkTertiary)
             }
         }
         .overlay {
@@ -319,7 +319,7 @@ private struct OnboardingArt: View {
             let baseline = top + Theme.onboardingFolderBaseline * scale
             Text(text)
                 .font(.system(size: Theme.onboardingFolderName * scale))
-                .foregroundStyle(Theme.textPrimary)
+                .foregroundStyle(Theme.inkPrimary)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .padding(.horizontal, Theme.onboardingPad)
@@ -434,30 +434,13 @@ private struct LoopingVideo: NSViewRepresentable {
 }
 
 /// One of the pair at the foot of a page: the one that moves on is the
-/// accent, the one that goes back a step up from the panel.
+/// primary pill, the one that goes back an outline pill.
 private struct OnboardingButton: View {
     let label: String
     let filled: Bool
     let action: () -> Void
 
-    @State private var hovering = false
-
-    private var fill: Color {
-        if filled { return hovering ? Theme.accentHover : Theme.accent }
-        return hovering ? Theme.panelHover : Theme.panelRaised
-    }
-
     var body: some View {
-        Button(action: action) {
-            Text(label)
-                .font(ThemeFont.labelStrong)
-                .foregroundStyle(filled ? Theme.textOnColor : Theme.textSecondary)
-                .padding(.horizontal, Theme.space14)
-                .frame(height: Theme.onboardingButton)
-                .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(fill))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
+        PillButton(title: label, kind: filled ? .primary : .outline, height: Theme.onboardingButton, action: action)
     }
 }

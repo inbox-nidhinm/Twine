@@ -58,7 +58,7 @@ nonisolated final class CanvasOverlay: CALayer {
     private let cropLine = CAShapeLayer()
     private let cropHandles = CAShapeLayer()
 
-    private static let accent = NSColor(Theme.accent).cgColor
+    private static let accent = NSColor(Theme.canvasAccent).cgColor
     private static let handle = NSColor(Theme.handle).cgColor
 
     override init() {
@@ -90,7 +90,7 @@ nonisolated final class CanvasOverlay: CALayer {
             l.strokeColor = Self.accent
             l.lineWidth = Theme.hairline
         }
-        marquee.fillColor = NSColor(Theme.accent).withAlphaComponent(0.08).cgColor
+        marquee.fillColor = NSColor(Theme.canvasAccent).withAlphaComponent(0.08).cgColor
         marquee.strokeColor = Self.accent
         marquee.lineWidth = Theme.hairline
         handles.fillColor = Self.handle
@@ -104,7 +104,7 @@ nonisolated final class CanvasOverlay: CALayer {
         motion.lineWidth = Theme.line
         motion.lineDashPattern = [5, 4]
         motionArms.fillColor = nil
-        motionArms.strokeColor = NSColor(Theme.accent).withAlphaComponent(0.6).cgColor
+        motionArms.strokeColor = NSColor(Theme.canvasAccent).withAlphaComponent(0.6).cgColor
         motionArms.lineWidth = Theme.hairline
         motionStart.fillColor = Self.handle
         motionStart.strokeColor = Self.accent
@@ -115,7 +115,7 @@ nonisolated final class CanvasOverlay: CALayer {
         motionHandles.fillColor = Self.handle
         motionHandles.strokeColor = Self.accent
         motionHandles.lineWidth = Theme.hairline
-        textSelection.fillColor = NSColor(Theme.accent).withAlphaComponent(0.3).cgColor
+        textSelection.fillColor = NSColor(Theme.canvasAccent).withAlphaComponent(0.3).cgColor
         textMarked.fillColor = nil
         textMarked.strokeColor = Self.accent
         textMarked.lineWidth = Theme.line
@@ -126,7 +126,7 @@ nonisolated final class CanvasOverlay: CALayer {
             l.lineWidth = Theme.hairline
         }
         pathArms.fillColor = nil
-        pathArms.strokeColor = NSColor(Theme.accent).withAlphaComponent(0.7).cgColor
+        pathArms.strokeColor = NSColor(Theme.canvasAccent).withAlphaComponent(0.7).cgColor
         pathArms.lineWidth = Theme.hairline
         cropPicture.anchorPoint = .zero
         cropPicture.actions = Self.none.merging(["transform": NSNull(), "opacity": NSNull()]) { a, _ in a }
@@ -207,8 +207,8 @@ nonisolated final class CanvasOverlay: CALayer {
             label.actions = Self.none
             label.contentsScale = 2
             label.fontSize = 10
-            label.font = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .semibold)
-            label.foregroundColor = NSColor(Theme.textOnColor).cgColor
+            label.font = ThemeFont.nsInterDigits(10, .semibold)
+            label.foregroundColor = NSColor(Theme.inkOnAccent).cgColor
             label.backgroundColor = Self.guide
             label.alignmentMode = .center
             label.cornerRadius = 3

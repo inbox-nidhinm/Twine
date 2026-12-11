@@ -39,7 +39,7 @@ struct TemplatePicker: View {
                     .focused($searching)
                     .padding(.horizontal, Theme.space8)
                     .frame(height: Theme.control)
-                    .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(Theme.panelRaised))
+                    .fieldGround()
                     .focusRing(searching)
                     .onSubmit {
                         if let first = matching.first {
@@ -55,7 +55,7 @@ struct TemplatePicker: View {
                 if matching.isEmpty {
                     Text("No templates")
                         .font(ThemeFont.label)
-                        .foregroundStyle(Theme.textTertiary)
+                        .foregroundStyle(Theme.inkTertiary)
                 }
                 ForEach(TemplateGroup.allCases, id: \.self) { group in
                     let shown = matching.filter { $0.group == group }
@@ -63,7 +63,7 @@ struct TemplatePicker: View {
                         VStack(alignment: .leading, spacing: Theme.space8) {
                             Text(group.title)
                                 .font(ThemeFont.labelStrong)
-                                .foregroundStyle(Theme.textPrimary)
+                                .foregroundStyle(Theme.inkPrimary)
                             LazyVGrid(columns: columns, spacing: Theme.space10) {
                                 ForEach(shown) { info in
                                     TemplateChoice(info: info) { pick(info) }
@@ -97,15 +97,15 @@ private struct TemplateChoice: View {
                     if let image {
                         Image(decorative: image, scale: 2).resizable()
                     } else {
-                        Theme.panelRaised
+                        Theme.fillHighlight
                     }
                 }
                 .aspectRatio(Double(TemplatePosters.width) / Double(TemplatePosters.height), contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: Theme.radiusWell))
-                .overlay(RoundedRectangle(cornerRadius: Theme.radiusWell).strokeBorder(hovering ? Theme.textTertiary : .clear, lineWidth: Theme.hairline))
+                .overlay(RoundedRectangle(cornerRadius: Theme.radiusWell).strokeBorder(hovering ? Theme.inkTertiary : .clear, lineWidth: Theme.hairline))
                 Text(info.name)
                     .font(ThemeFont.label)
-                    .foregroundStyle(hovering ? Theme.textPrimary : Theme.textSecondary)
+                    .foregroundStyle(hovering ? Theme.inkPrimary : Theme.inkSecondary)
                     .lineLimit(1)
             }
             .contentShape(Rectangle())

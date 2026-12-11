@@ -51,7 +51,7 @@ struct PresetPicker: View {
                     .focused($searching)
                     .padding(.horizontal, Theme.space8)
                     .frame(height: Theme.control)
-                    .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(Theme.panelRaised))
+                    .fieldGround()
                     .focusRing(searching)
                     // Return takes the first match, as the first tile shown.
                     .onSubmit {
@@ -68,7 +68,7 @@ struct PresetPicker: View {
                 if matching.isEmpty {
                     Text("No presets")
                         .font(ThemeFont.label)
-                        .foregroundStyle(Theme.textTertiary)
+                        .foregroundStyle(Theme.inkTertiary)
                 }
                 ForEach(groups, id: \.self) { group in
                     let shown = matching.filter { $0.group == group }
@@ -76,7 +76,7 @@ struct PresetPicker: View {
                         VStack(alignment: .leading, spacing: Theme.space8) {
                             Text(group.title)
                                 .font(ThemeFont.labelStrong)
-                                .foregroundStyle(Theme.textPrimary)
+                                .foregroundStyle(Theme.inkPrimary)
                             LazyVGrid(columns: columns, spacing: Theme.space10) {
                                 ForEach(shown) { preset in
                                     PresetTile(preset: preset, swapping: swapping) { pick(preset) }
@@ -105,11 +105,11 @@ private struct PresetTile: View {
                 Color.clear
                     .aspectRatio(1, contentMode: .fit)
                     .overlay { PresetThumbnail(preset: preset) }
-                    .background(hovering ? Theme.panelHover : Theme.panelRaised)
+                    .background(hovering ? Theme.fillHighlightStrong : Theme.fillHighlight)
                     .clipShape(RoundedRectangle(cornerRadius: Theme.radiusWell))
                 Text(preset.name)
                     .font(ThemeFont.caption)
-                    .foregroundStyle(hovering ? Theme.textPrimary : Theme.textSecondary)
+                    .foregroundStyle(hovering ? Theme.inkPrimary : Theme.inkSecondary)
                     .lineLimit(1)
             }
             .contentShape(Rectangle())

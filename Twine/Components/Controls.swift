@@ -28,7 +28,7 @@ struct SliderRow<Accessory: View>: View {
             HStack(spacing: 0) {
                 Text(label)
                     .font(ThemeFont.label)
-                    .foregroundStyle(Theme.textSecondary)
+                    .foregroundStyle(Theme.inkSecondary)
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 accessory()
@@ -69,15 +69,15 @@ private struct PillTrack: View {
             let onFill = fillRight > geo.size.width - readoutWidth - 4
 
             ZStack(alignment: .leading) {
-                RoundedRectangle(cornerRadius: Theme.radiusTrack)
-                    .fill(Theme.canvas)
-                    .overlay(RoundedRectangle(cornerRadius: Theme.radiusTrack)
-                        .strokeBorder(Theme.edge, lineWidth: Theme.hairline))
+                Capsule()
+                    .fill(Theme.surfaceSunken)
+                    .overlay(Capsule().strokeBorder(Theme.borderControl, lineWidth: Theme.hairline))
 
                 // Covered area and handle in one shape, so there is no seam
-                // between two whites.
-                RoundedRectangle(cornerRadius: Theme.radiusTrack - 1)
-                    .fill(Theme.thumb)
+                // between two fills.
+                Capsule()
+                    .fill(Theme.fillKnob)
+                    .shadow(color: Theme.knobShadow, radius: 1, y: 1)
                     .frame(width: thumbWidth + travel * CGFloat(t), height: Theme.track - inset * 2)
                     .overlay(alignment: .trailing) {
                         RoundedRectangle(cornerRadius: Theme.radiusGrip)
@@ -90,7 +90,7 @@ private struct PillTrack: View {
                 Text(readout)
                     .font(ThemeFont.label)
                     .monospacedDigit()
-                    .foregroundStyle(onFill ? Theme.textOnFill : Theme.textTertiary)
+                    .foregroundStyle(onFill ? Theme.textOnFill : Theme.inkSecondary)
                     .lineLimit(1)
                     .frame(width: readoutWidth, alignment: .trailing)
                     .frame(maxWidth: .infinity, alignment: .trailing)
@@ -129,38 +129,32 @@ extension SliderRow where Accessory == EmptyView {
     }
 }
 
-/// The switch, built from the slider's parts: the same track and the same
-/// white pill, moved to one end or the other. Off sits in the canvas's dark,
-/// on in the inspector's grey for chosen things.
+/// The switch (the re-DS page's Twine / Switch): a 32 by 20 pill, olive when
+/// on and grey when off, its white knob 2 in from the end it rests at.
 struct PillToggle: View {
     let isOn: Bool
     /// What it switches, for VoiceOver: the row's name.
     var label = ""
-    /// On for some of the layers it stands for and off for others: the pill
+    /// On for some of the layers it stands for and off for others: the knob
     /// rests in the middle.
     var mixed = false
     let toggle: () -> Void
 
     @State private var hovering = false
 
-    private let width: CGFloat = 46
-    private let inset: CGFloat = 2
-
     var body: some View {
-        let thumb = Theme.track - inset * 2
+        let inset = (Theme.switchHeight - Theme.switchKnob) / 2
         Button(action: toggle) {
             ZStack(alignment: mixed ? .center : isOn ? .trailing : .leading) {
-                RoundedRectangle(cornerRadius: Theme.radiusTrack)
-                    .fill(isOn || mixed ? (hovering ? Theme.chosenHover : Theme.chosen) : Theme.canvas)
-                    .overlay(RoundedRectangle(cornerRadius: Theme.radiusTrack)
-                        .strokeBorder(hovering ? Theme.edgeHover : Theme.edge, lineWidth: Theme.hairline))
-                RoundedRectangle(cornerRadius: Theme.radiusTrack - 1)
-                    .fill(Theme.thumb)
-                    .frame(width: thumb, height: thumb)
-                    .overlay(RoundedRectangle(cornerRadius: Theme.radiusGrip).fill(Theme.grip).frame(width: Theme.gripWidth, height: Theme.gripHeight))
+                Capsule()
+                    .fill(isOn && !mixed ? (hovering ? Theme.fillAccentHover : Theme.fillAccent) : Theme.fillNeutral)
+                Circle()
+                    .fill(Theme.fillKnob)
+                    .shadow(color: Theme.knobShadow, radius: 1, y: 1)
+                    .frame(width: Theme.switchKnob, height: Theme.switchKnob)
                     .padding(.horizontal, inset)
             }
-            .frame(width: width, height: Theme.track)
+            .frame(width: Theme.switchWidth, height: Theme.switchHeight)
             .animation(.easeOut(duration: 0.16), value: isOn)
             .animation(.easeOut(duration: 0.16), value: mixed)
             .contentShape(Rectangle())
@@ -182,12 +176,12 @@ struct ToggleRow: View {
         HStack(spacing: Theme.space8) {
             Text(label)
                 .font(ThemeFont.label)
-                .foregroundStyle(Theme.textSecondary)
+                .foregroundStyle(Theme.inkSecondary)
                 .lineLimit(1)
             Spacer(minLength: 0)
             PillToggle(isOn: isOn, label: label, mixed: mixed, toggle: toggle)
         }
-        .frame(height: Theme.panelRow + 4)
+        .frame(height: Theme.panelRow)
     }
 }
 
@@ -204,20 +198,20 @@ struct CheckRow: View {
     var body: some View {
         Button(action: toggle) {
             HStack(spacing: Theme.space8) {
-                RoundedRectangle(cornerRadius: Theme.radiusSwatchMark + 1)
-                    .fill(isOn ? Theme.textPrimary : .clear)
-                    .overlay(RoundedRectangle(cornerRadius: Theme.radiusSwatchMark + 1)
-                        .strokeBorder(isOn ? .clear : hovering ? Theme.edgeHover : Theme.textTertiary, lineWidth: Theme.hairline))
+                RoundedRectangle(cornerRadius: Theme.radiusSwatchMark + 2)
+                    .fill(isOn ? Theme.fillAccent : Theme.surfaceElevated)
+                    .overlay(RoundedRectangle(cornerRadius: Theme.radiusSwatchMark + 2)
+                        .strokeBorder(isOn ? .clear : hovering ? Theme.inkTertiary : Theme.borderControl, lineWidth: Theme.hairline))
                     .overlay {
                         if isOn {
                             IconView(.check, size: Theme.checkbox - 2, lineWidth: Theme.checkStroke)
-                                .foregroundStyle(Theme.canvas)
+                                .foregroundStyle(Theme.inkOnAccent)
                         }
                     }
                     .frame(width: Theme.checkbox, height: Theme.checkbox)
                 Text(label)
                     .font(ThemeFont.label)
-                    .foregroundStyle(hovering ? Theme.textPrimary : Theme.textSecondary)
+                    .foregroundStyle(hovering ? Theme.inkPrimary : Theme.inkSecondary)
                     .lineLimit(1)
                 Spacer(minLength: 0)
             }
@@ -267,17 +261,21 @@ extension Binding {
     }
 }
 
-/// A row of mutually exclusive words, the chosen one raised in grey.
-/// Unlabelled: it sits under a header that already names it. As on the tool
-/// bar, one hover highlight slides from option to option under the pointer,
-/// and the chosen grey slides to the next option picked (the user's choice,
-/// 2 October 2026), both drawn behind the row rather than by each option.
+/// A switch of mutually exclusive words or icons (the re-DS page's Twine /
+/// Tab): a pill track on the sunken ground with a half-point control line
+/// and no padding, the chosen side a pill the track's full height, filled
+/// and outlined in the control line's colour. Unlabelled: it sits under a
+/// header that already names it. One hover highlight slides from option to
+/// option under the pointer, and the chosen pill slides to the next option
+/// picked (the user's choice, 2 October 2026), both drawn behind the row
+/// rather than by each option.
 struct SegmentRow<Value: Hashable>: View {
     let selection: Value
     let options: [Value]
     let title: (Value) -> String
     /// Drawn in place of each title, which becomes its tooltip.
     var icon: ((Value) -> Icon)? = nil
+    var height: CGFloat = Theme.control
     let select: (Value) -> Void
 
     @State private var glide = GlideHover<Int>()
@@ -287,7 +285,7 @@ struct SegmentRow<Value: Hashable>: View {
     @State private var frames: [Int: CGRect] = [:]
 
     var body: some View {
-        HStack(spacing: Theme.space2) {
+        HStack(spacing: 0) {
             ForEach(options.indices, id: \.self) { i in
                 let option = options[i]
                 Segment(title: title(option), icon: icon?(option), isOn: option == selection,
@@ -299,24 +297,29 @@ struct SegmentRow<Value: Hashable>: View {
         .coordinateSpace(.named(segmentSpace))
         .background(alignment: .topLeading) {
             ZStack(alignment: .topLeading) {
-                if let place = glide.place, let box = frames[place] {
-                    highlight(Theme.rowHover, box)
+                if let place = glide.place, let box = frames[place], options.firstIndex(of: selection) != place {
+                    highlight(Theme.fillHighlight, box)
                         .opacity(glide.hovered == nil ? 0 : 1)
                 }
                 if let i = options.firstIndex(of: selection), let box = frames[i] {
-                    highlight(Theme.chosen, box)
+                    highlight(Theme.borderControl, box)
+                        .overlay(alignment: .topLeading) {
+                            Capsule().strokeBorder(Theme.borderControl, lineWidth: Theme.hairline)
+                                .frame(width: box.width, height: box.height)
+                                .offset(x: box.minX, y: box.minY)
+                        }
                 }
             }
         }
-        // The chosen grey and its white words change together.
+        // The chosen pill and its words change together.
         .animation(Theme.hoverGlide, value: selection)
-        .padding(Theme.trayPad)
-        .background(RoundedRectangle(cornerRadius: Theme.radiusControl + 1).fill(Theme.panelRaised))
-        .frame(height: Theme.panelRow + 4)
+        .frame(height: height)
+        .background(Capsule().fill(Theme.surfaceSunken))
+        .overlay(Capsule().strokeBorder(Theme.borderControl, lineWidth: Theme.hairline))
     }
 
     private func highlight(_ fill: Color, _ box: CGRect) -> some View {
-        RoundedRectangle(cornerRadius: Theme.radiusRow)
+        Capsule()
             .fill(fill)
             .frame(width: box.width, height: box.height)
             .offset(x: box.minX, y: box.minY)
@@ -341,13 +344,17 @@ private struct Segment: View {
                 if let icon {
                     IconView(icon, size: Theme.iconRow)
                 } else {
+                    // The chosen word is never cut: its pill hugs it and
+                    // the others share what is left (the re-DS page's rule).
                     Text(title)
-                        .font(ThemeFont.label)
+                        .font(ThemeFont.labelMedium)
                         .lineLimit(1)
+                        .fixedSize()
+                        .padding(.horizontal, Theme.space10)
                 }
             }
-                .foregroundStyle(isOn ? Theme.textOnColor : isHovered ? Theme.textPrimary : Theme.textSecondary)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .foregroundStyle(isOn ? Theme.inkSecondaryStrong : isHovered ? Theme.inkPrimary : Theme.inkSecondary)
+                .frame(maxWidth: icon == nil && isOn ? nil : .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -392,22 +399,22 @@ struct UnitField: View {
     @Environment(\.scrubbing) private var scrubbing
 
     var body: some View {
-        HStack(spacing: Theme.space5) {
+        HStack(spacing: Theme.space6) {
             if let icon {
-                IconView(icon, size: Theme.iconSmall)
-                    .foregroundStyle(Theme.fieldLabel)
+                IconView(icon, size: Theme.iconRow)
+                    .foregroundStyle(Theme.inkTertiary)
             } else if !unit.isEmpty {
                 // Never cut short: the number gives way first.
                 Text(unit)
                     .font(ThemeFont.unit)
-                    .foregroundStyle(Theme.fieldLabel)
+                    .foregroundStyle(Theme.inkTertiary)
                     .fixedSize()
             }
             TextField("", text: $text)
                 .textFieldStyle(.plain)
                 .font(ThemeFont.label)
                 .monospacedDigit()
-                .foregroundStyle(Theme.textPrimary)
+                .foregroundStyle(Theme.inkPrimary)
                 .liftedFieldText()
                 .focused($focused)
                 .onSubmit(apply)
@@ -437,10 +444,10 @@ struct UnitField: View {
             // The unit stays put at the end, typed or not.
             if !suffix.isEmpty { UnitSuffix(suffix) }
         }
-        .padding(.horizontal, Theme.space8)
+        .modifier(FieldInsets(trailingPart: true))
         .frame(height: Theme.control)
         .frame(maxWidth: .infinity)
-        .background(RoundedRectangle(cornerRadius: corner).fill(Theme.panelRaised))
+        .fieldGround(corner: corner)
         .focusRing(focused, corner: corner)
         // A click anywhere in the box, its letter included, starts typing;
         // a drag across it changes the number.
@@ -584,22 +591,22 @@ struct OptionalField: View {
     @Environment(\.scrubbing) private var scrubbing
 
     var body: some View {
-        HStack(spacing: Theme.space5) {
+        HStack(spacing: Theme.space6) {
             if let icon {
-                IconView(icon, size: Theme.iconSmall)
-                    .foregroundStyle(Theme.fieldLabel)
+                IconView(icon, size: Theme.iconRow)
+                    .foregroundStyle(Theme.inkTertiary)
             } else if !unit.isEmpty {
                 // Never cut short: the number gives way first.
                 Text(unit)
                     .font(ThemeFont.unit)
-                    .foregroundStyle(Theme.fieldLabel)
+                    .foregroundStyle(Theme.inkTertiary)
                     .fixedSize()
             }
-            TextField("", text: $text, prompt: Text(mixed ? UnitField.mixedText : format(placeholder)).foregroundStyle(Theme.textTertiary))
+            TextField("", text: $text, prompt: Text(mixed ? UnitField.mixedText : format(placeholder)).foregroundStyle(Theme.inkTertiary))
                 .textFieldStyle(.plain)
                 .font(ThemeFont.label)
                 .monospacedDigit()
-                .foregroundStyle(Theme.textPrimary)
+                .foregroundStyle(Theme.inkPrimary)
                 .liftedFieldText()
                 .focused($focused)
                 .onSubmit(apply)
@@ -620,10 +627,11 @@ struct OptionalField: View {
                 }
             if !suffix.isEmpty { UnitSuffix(suffix) }
         }
-        .padding(.horizontal, Theme.space8)
+        .padding(.leading, Theme.space10)
+        .padding(.trailing, Theme.space8)
         .frame(height: Theme.control)
         .frame(maxWidth: .infinity)
-        .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(Theme.panelRaised))
+        .fieldGround()
         .focusRing(focused)
         // A click starts typing; a drag changes the number, from the one
         // it falls back to while empty.
@@ -707,7 +715,7 @@ struct LabeledRow<Content: View>: View {
         HStack(spacing: Theme.space8) {
             Text(label)
                 .font(ThemeFont.label)
-                .foregroundStyle(Theme.textSecondary)
+                .foregroundStyle(Theme.inkSecondary)
                 .lineLimit(1)
                 .frame(width: Theme.labelWidth, alignment: .leading)
             content()
@@ -748,7 +756,7 @@ struct StackedRow<Accessory: View, Content: View>: View {
                 } else {
                     Text(label)
                         .font(ThemeFont.label)
-                        .foregroundStyle(Theme.textSecondary)
+                        .foregroundStyle(Theme.inkSecondary)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
@@ -804,7 +812,7 @@ struct MenuLabel: View {
                     .lineLimit(1)
                 IconView(.chevronDown, size: 11)
             }
-            .foregroundStyle(hovering ? Theme.textPrimary : Theme.textSecondary)
+            .foregroundStyle(hovering ? Theme.inkPrimary : Theme.inkSecondary)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -821,11 +829,11 @@ struct ReadoutRow: View {
         HStack(spacing: Theme.space8) {
             Text(label)
                 .font(ThemeFont.label)
-                .foregroundStyle(Theme.textSecondary)
+                .foregroundStyle(Theme.inkSecondary)
             Spacer(minLength: 0)
             Text(value)
                 .font(ThemeFont.caption)
-                .foregroundStyle(Theme.textTertiary)
+                .foregroundStyle(Theme.inkTertiary)
         }
         .frame(height: 20)
     }
@@ -835,7 +843,7 @@ struct ReadoutRow: View {
 struct PanelDivider: View {
     var body: some View {
         Rectangle()
-            .fill(Theme.rule)
+            .fill(Theme.borderHairline)
             .frame(height: Theme.hairline)
     }
 }
@@ -860,11 +868,11 @@ struct SectionHeader: View {
         HStack(spacing: Theme.space6) {
             Text(title)
                 .font(ThemeFont.labelStrong)
-                .foregroundStyle(Theme.textPrimary)
+                .foregroundStyle(Theme.inkPrimary)
             Spacer(minLength: 0)
             if let isOpen {
-                IconView(.chevronDown, size: 14)
-                    .foregroundStyle(Theme.textTertiary)
+                IconView(.chevronDown, size: Theme.iconRow)
+                    .foregroundStyle(Theme.inkSecondary)
                     .rotationEffect(.degrees(isOpen ? 0 : -90))
             }
         }
@@ -886,7 +894,7 @@ struct StepRow: View {
         HStack(spacing: Theme.space8) {
             Text(label)
                 .font(ThemeFont.label)
-                .foregroundStyle(Theme.textSecondary)
+                .foregroundStyle(Theme.inkSecondary)
                 .frame(width: Theme.labelWidth, alignment: .leading)
                 .lineLimit(1)
             Spacer(minLength: 0)
@@ -895,11 +903,11 @@ struct StepRow: View {
                 Text("\(value)")
                     .font(ThemeFont.label)
                     .monospacedDigit()
-                    .foregroundStyle(Theme.textPrimary)
+                    .foregroundStyle(Theme.inkPrimary)
                     .frame(width: 28)
                 StepButton(icon: .plus, disabled: value >= range.upperBound) { commit(min(range.upperBound, value + 1)) }
             }
-            .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(Theme.panelRaised))
+            .fieldGround()
         }
         .frame(height: Theme.panelRow)
     }
@@ -915,11 +923,11 @@ private struct StepButton: View {
     var body: some View {
         Button(action: action) {
             IconView(icon, size: Theme.iconRow)
-                .foregroundStyle(disabled ? Theme.textTertiary.opacity(0.4)
-                                 : hovering ? Theme.textPrimary : Theme.textSecondary)
+                .foregroundStyle(disabled ? Theme.inkTertiary.opacity(0.4)
+                                 : hovering ? Theme.inkPrimary : Theme.inkSecondary)
                 .frame(width: Theme.rowIconButton, height: Theme.control)
                 .background(RoundedRectangle(cornerRadius: Theme.radiusControl)
-                    .fill(hovering && !disabled ? Theme.panelHover : .clear))
+                    .fill(hovering && !disabled ? Theme.fillHighlight : .clear))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -938,7 +946,7 @@ struct HeaderRow<Accessory: View>: View {
         HStack(spacing: Theme.space2) {
             Text(title)
                 .font(ThemeFont.labelStrong)
-                .foregroundStyle(Theme.textPrimary)
+                .foregroundStyle(Theme.inkPrimary)
             Spacer(minLength: 0)
             accessory()
         }
@@ -993,10 +1001,10 @@ extension View {
             // Holds the column's width even when the button is not showing,
             // so a row whose button comes and goes keeps its width.
             ZStack {
-                Color.clear.frame(width: Theme.control, height: 1)
+                Color.clear.frame(width: Theme.iconButton, height: 1)
                 button()
             }
-            .frame(width: Theme.control)
+            .frame(width: Theme.iconButton)
         }
         .padding(.trailing, Theme.buttonInset - Theme.panelPad)
     }
@@ -1009,17 +1017,23 @@ extension View {
     }
 }
 
-/// Several number fields joined into one box, split by thin rules, for
-/// values that belong together, as Figma shows an ellipse's arc. Give the
-/// fields `corner: 0`; the box rounds the whole.
+/// Several fields joined into one box, as Figma's fill row holds a colour's
+/// hex and its opacity in one field. The fields inside draw no box of their
+/// own (`fieldGround` reads `joinedField`), so give them `corner: 0`.
 struct JoinedFields<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        // The one-point gaps show the panel through, which draws the rules.
-        HStack(spacing: Theme.space1) { content() }
+        HStack(spacing: 0) { content() }
+            .environment(\.joinedField, true)
+            .fieldGround()
             .clipShape(RoundedRectangle(cornerRadius: Theme.radiusControl))
     }
+}
+
+extension EnvironmentValues {
+    /// Inside a `JoinedFields`, whose box the fields share.
+    @Entry var joinedField = false
 }
 
 /// A number field's unit, such as px or %, fixed at its end.
@@ -1030,19 +1044,55 @@ struct UnitSuffix: View {
 
     var body: some View {
         Text(text)
-            .font(ThemeFont.label)
-            .foregroundStyle(Theme.fieldLabel)
+            .font(ThemeFont.unit)
+            .foregroundStyle(Theme.inkTertiary)
             .lineLimit(1)
             .fixedSize()
     }
 }
 
 extension View {
-    /// A thin line in the accent round a field while it has the keyboard,
+    /// A field's box (the re-DS page's Twine / Field): the elevated surface
+    /// with a half-point line fainter than the panels' hairline. Nothing
+    /// inside a `JoinedFields`, which draws one box round them all.
+    func fieldGround(corner: CGFloat = Theme.radiusControl) -> some View {
+        modifier(FieldGround(corner: corner))
+    }
+
+    /// A line in the olive accent round a field while it has the keyboard,
     /// so it is plain which one is being typed in.
     func focusRing(_ isFocused: Bool, corner: CGFloat = Theme.radiusControl) -> some View {
         overlay(RoundedRectangle(cornerRadius: corner)
-            .strokeBorder(isFocused ? Theme.accent : .clear, lineWidth: Theme.hairline))
+            .strokeBorder(isFocused ? Theme.inkAccent : .clear, lineWidth: Theme.hairline * 2))
+    }
+}
+
+private struct FieldGround: ViewModifier {
+    let corner: CGFloat
+    @Environment(\.joinedField) private var joined
+
+    func body(content: Content) -> some View {
+        if joined {
+            content
+        } else {
+            content
+                .background(RoundedRectangle(cornerRadius: corner).fill(Theme.surfaceElevated))
+                .overlay(RoundedRectangle(cornerRadius: corner).strokeBorder(Theme.borderField, lineWidth: Theme.hairline))
+        }
+    }
+}
+
+/// A field's insets: 10 before its words and 8 after, as Figma's field
+/// has. Inside a `JoinedFields` the fields after the first sit closer, as
+/// the trailing part of one field (a fill's opacity after its hex).
+struct FieldInsets: ViewModifier {
+    var trailingPart = false
+    @Environment(\.joinedField) private var joined
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.leading, joined ? (trailingPart ? Theme.space6 : Theme.space10) : Theme.space10)
+            .padding(.trailing, joined && !trailingPart ? 0 : Theme.space8)
     }
 }
 

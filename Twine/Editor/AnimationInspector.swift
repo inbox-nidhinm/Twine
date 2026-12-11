@@ -156,22 +156,22 @@ private struct ActionRow: View {
         Button(action: select) {
             HStack(spacing: Theme.space6) {
                 IconView(action.spec.kind.icon, size: Theme.iconRow)
-                    .foregroundStyle(Theme.textTertiary)
+                    .foregroundStyle(Theme.inkTertiary)
                 Text(action.name)
                     .font(ThemeFont.label)
-                    .foregroundStyle(action.isEnabled ? Theme.textPrimary : Theme.textTertiary)
+                    .foregroundStyle(action.isEnabled ? Theme.inkPrimary : Theme.inkTertiary)
                     .lineLimit(1)
                 Spacer(minLength: Theme.space4)
                 Text(timing)
                     .font(ThemeFont.unit)
                     .monospacedDigit()
-                    .foregroundStyle(Theme.textTertiary)
+                    .foregroundStyle(Theme.inkTertiary)
                     .lineLimit(1)
                     .fixedSize()
             }
             .padding(.horizontal, Theme.space8)
             .frame(height: Theme.button)
-            .background(RoundedRectangle(cornerRadius: Theme.radiusRow).fill(hovering ? Theme.rowHover : .clear))
+            .background(RoundedRectangle(cornerRadius: Theme.radiusRow).fill(hovering ? Theme.fillHighlight : .clear))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

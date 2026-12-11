@@ -18,7 +18,7 @@ struct TemplateGalleryCard: View {
             ZStack {
                 // The app's own ground, as onboarding has: nothing behind
                 // shows through.
-                Theme.canvas
+                Theme.surfaceGround
                     .grained()
                     .contentShape(Rectangle())
                     .onTapGesture(perform: close)
@@ -41,11 +41,11 @@ struct TemplateGalleryCard: View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Templates")
                 .font(ThemeFont.label)
-                .foregroundStyle(Theme.textPrimary)
+                .foregroundStyle(Theme.inkPrimary)
                 .padding(.horizontal, Theme.panelPad)
                 .frame(maxWidth: .infinity, minHeight: Theme.templateGalleryHeader, maxHeight: Theme.templateGalleryHeader,
                        alignment: .leading)
-            Rectangle().fill(Theme.border).frame(height: Theme.hairline)
+            Rectangle().fill(Theme.borderHairline).frame(height: Theme.hairline)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(TemplateGroup.allCases, id: \.self) { row($0) }
@@ -64,11 +64,11 @@ struct TemplateGalleryCard: View {
             Text(g.title)
                 .font(ThemeFont.label)
                 .lineLimit(1)
-                .foregroundStyle(g == group ? Theme.textPrimary : Theme.textSecondary)
+                .foregroundStyle(g == group ? Theme.inkPrimary : Theme.inkSecondary)
                 .padding(.horizontal, Theme.panelPad)
                 .frame(maxWidth: .infinity, minHeight: Theme.listRow, maxHeight: Theme.listRow, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: Theme.radiusRow)
-                    .fill(g == group ? Theme.panelRaised : hoveredGroup == g ? Theme.rowHover : .clear)
+                    .fill(g == group || hoveredGroup == g ? Theme.fillHighlight : .clear)
                     .padding(.horizontal, Theme.rowGap))
                 .contentShape(Rectangle())
         }
@@ -91,14 +91,14 @@ struct TemplateGalleryCard: View {
             HStack {
                 Text(group.title)
                     .displayTitle(18)
-                    .foregroundStyle(Theme.textPrimary)
+                    .foregroundStyle(Theme.inkPrimary)
                 Spacer(minLength: 0)
                 IconButton(icon: .close, help: "Close (Esc)", action: close)
             }
             .padding(.leading, Theme.templateGalleryPad)
             .padding(.trailing, Theme.sheetCloseInset)
             .frame(height: Theme.templateGalleryHeader)
-            Rectangle().fill(Theme.border).frame(height: Theme.hairline)
+            Rectangle().fill(Theme.borderHairline).frame(height: Theme.hairline)
             ScrollView {
                 LazyVGrid(columns: columns, alignment: .leading, spacing: Theme.templateTileGap) {
                     ForEach(Templates.library.filter { $0.group == group }) { info in
@@ -149,13 +149,14 @@ private struct GalleryTile: View {
                 Spacer(minLength: 0)
                 Text(info.name)
                     .font(ThemeFont.tileName)
-                    .foregroundStyle(Theme.textPrimary)
+                    .foregroundStyle(Theme.inkPrimary)
                     .lineLimit(1)
                     .padding(.horizontal, Theme.templateTileInset)
                     .padding(.bottom, Theme.templateTileInset)
             }
             .frame(width: width, height: width * Theme.templateTileHeight / Theme.templateTileWidth, alignment: .topLeading)
-            .background(shape.fill(hovering ? Theme.templateTileHover : Theme.templateTile))
+            .background(shape.fill(Theme.surfaceElevated).overlay(shape.fill(hovering ? Theme.fillHighlight : .clear)))
+            .overlay(shape.strokeBorder(Theme.borderHairline, lineWidth: Theme.hairline))
             .clipShape(shape)
             .contentShape(shape)
         }

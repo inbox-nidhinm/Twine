@@ -3,126 +3,145 @@ import AppKit
 
 /// Every colour, size, radius and type style in Twine, in one place.
 ///
-/// Taken from the "Flip Design System" page of the JUI Figma file
-/// (2XErpBfGuIGNU0DkL58Ute, node 171:2055), whose values in turn come from
-/// Flip's `FlipTheme`. The one deliberate difference is the accent: Twine is
-/// blue where Flip is green, and the two tokens derived from the accent
-/// (`rowSelected`, `accentHover`) are re-derived to match.
-///
-/// The greys and the text colours are DialKit's (26 November 2026, v0.2.85):
-/// the user kept its darker colours from the DialKit restyle, which was
-/// otherwise archived (branch `archive/dialkit`). They come from DialKit's
-/// stylesheet (joshpuckett/dialkit, `src/styles/theme.css`); where a token
-/// must be one solid colour it is DialKit's white tint already laid over
-/// its glass (#212121), so it reads the same on a panel.
+/// Colours are the "Twine Colours" collection on the re-DS page of the Twine
+/// Figma file (RRnath7INm7WH7CGLOfLdH, node 516:1283; 11 December 2026),
+/// which has a Light and a Dark mode. Each token here is that collection's
+/// variable of the same name (`surface/ground` is `surfaceGround`) and
+/// carries both values: it resolves to one or the other by the appearance
+/// of whatever draws it, so a view, a layer or a `draw(_:)` never chooses.
+/// Sizes began as Flip's (Figma file 2XErpBfGuIGNU0DkL58Ute, node 171:2055)
+/// and follow the re-DS page's rules where it sets them.
 ///
 /// Views read these and never write a literal. If a view needs a value that is
 /// not here, it belongs here first.
 public enum Theme {
 
-    // MARK: Surfaces (surface/*, border/*)
+    /// A colour with a value for each appearance, as `#RRGGBB` or
+    /// `#RRGGBBAA`. AppKit asks for it again whenever the appearance
+    /// changes, so a SwiftUI view follows at once; a Core Animation layer
+    /// holds the value it was given and must be given it again
+    /// (`viewDidChangeEffectiveAppearance`).
+    static func pair(_ light: String, _ dark: String) -> Color {
+        let l = rgba(light), d = rgba(dark)
+        return Color(nsColor: NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? d : l
+        })
+    }
 
-    /// #1E1E1E. The canvas, and the track inside sliders and toggles.
-    public static let canvas = Color(red: 0x1E / 255, green: 0x1E / 255, blue: 0x1E / 255)
-    /// #212121 (DialKit's glass). Every floating card.
-    public static let panel = Color(red: 0x21 / 255, green: 0x21 / 255, blue: 0x21 / 255)
-    /// #282828. The tab bar: a little lighter than the canvas and the panels
-    /// under it, so it reads as the window's own bar (9 December 2026).
-    public static let tabBar = Color(red: 0x28 / 255, green: 0x28 / 255, blue: 0x28 / 255)
-    /// #2C2C2C (DialKit's surface, white at 5% over the glass). Fields,
-    /// trays, and hover over `panel`.
-    public static let panelRaised = Color(red: 0x2C / 255, green: 0x2C / 255, blue: 0x2C / 255)
-    /// #373737 (DialKit's surface under the pointer, white at 10%). Hover
-    /// over something already on `panelRaised`: the next rung of the same
-    /// ramp, so a hover on a tray still shows.
-    public static let panelHover = Color(red: 0x37 / 255, green: 0x37 / 255, blue: 0x37 / 255)
-    /// White at 10% (DialKit's border). The edge of every card.
-    public static let border = Color.white.opacity(0.10)
-    /// White at 6% (DialKit's subtle surface). The rule between a panel's
-    /// sections, and between a menu's groups.
-    public static let rule = Color.white.opacity(0.06)
-    /// #2A2A2A (DialKit's dropdown). An open menu's card.
-    public static let dropdown = Color(red: 0x2A / 255, green: 0x2A / 255, blue: 0x2A / 255)
+    private static func rgba(_ hex: String) -> NSColor {
+        let digits = hex.dropFirst()
+        let value = UInt64(digits, radix: 16) ?? 0
+        let hasAlpha = digits.count == 8
+        let rgb = hasAlpha ? value >> 8 : value
+        let alpha = hasAlpha ? CGFloat(value & 0xFF) / 255 : 1
+        return NSColor(srgbRed: CGFloat((rgb >> 16) & 0xFF) / 255, green: CGFloat((rgb >> 8) & 0xFF) / 255,
+                       blue: CGFloat(rgb & 0xFF) / 255, alpha: alpha)
+    }
+
+    // MARK: Surfaces (surface/*)
+
+    /// The window and the page: Home's body, the canvas's surround, the tab
+    /// that is showing.
+    public static let surfaceGround = pair("#f7f7f2", "#292929")
+    /// Panels, the tab bar, the timeline, the tracks of switches.
+    public static let surfaceSunken = pair("#f2f2ec", "#212121")
+    /// Cards raised on the ground.
+    public static let surfaceRaised = pair("#ffffff", "#313130")
+    /// Menus, pop-ups, dialogs, fields and project cards.
+    public static let surfaceElevated = pair("#ffffff", "#363635")
+    /// Tooltips, dark in both appearances.
+    public static let surfaceTooltip = pair("#363635", "#363635")
+
+    // MARK: Ink (ink/*)
+
+    /// Titles, names and values.
+    public static let inkPrimary = pair("#292929", "#fcfcf8")
+    /// Sidebar rows, the chosen tab's label.
+    public static let inkSecondaryStrong = pair("#4e4d4b", "#acada8")
+    /// Labels, metadata, icons at rest.
+    public static let inkSecondary = pair("#72726e", "#9e9e99")
+    /// Placeholders, units, faint labels, what cannot be used.
+    public static let inkTertiary = pair("#acada8", "#818179")
+    /// Words on the primary button.
+    public static let inkPrimaryInverse = pair("#fcfcf8", "#292929")
+    /// The accent as a line or a word: the playhead's line, the chosen
+    /// easing, the canvas's selection.
+    public static let inkAccent = pair("#788c15", "#b2c248")
+    /// Words on the accent and on tooltips.
+    public static let inkOnAccent = pair("#fcfcf8", "#fcfcf8")
+    /// Destructive items and errors.
+    public static let inkDanger = pair("#bd4a30", "#ec7558")
+
+    // MARK: Fills (fill/*)
+
+    /// Hover and selection: a row, a menu item, a sidebar row.
+    public static let fillHighlight = pair("#625a220f", "#ffffff0f")
+    /// Chips, the current page's button, timeline bars, hover over
+    /// something already highlighted.
+    public static let fillHighlightStrong = pair("#56512e1f", "#ffffff26")
+    /// The primary button: near-black, light in dark.
+    public static let fillPrimary = pair("#292929", "#eaebe5")
+    /// The divider inside the primary button.
+    public static let fillHighlightStrongInverse = pair("#ffffff26", "#56512e1f")
+    /// Olive: a switch that is on, the playhead, a checkbox, the accent
+    /// button.
+    public static let fillAccent = pair("#5b6f00", "#5b6f00")
+    /// Switch and slider knobs.
+    public static let fillKnob = pair("#ffffff", "#fcfcf8")
+    /// A switch that is off.
+    public static let fillNeutral = pair("#acada8", "#72726e")
+    /// A destructive menu item under the pointer.
+    public static let fillDangerHighlight = pair("#ffe7e2", "#bd4a3026")
+    /// The danger button.
+    public static let fillDanger = pair("#e95d3d", "#bd4a30")
+
+    // MARK: Lines (border/*)
+
+    /// Panels, menus, cards, the rules between sections.
+    public static let borderHairline = pair("#47432a33", "#ffffff26")
+    /// Pill outlines, switch tracks, the chosen tab of a switch.
+    public static let borderControl = pair("#d4d3ca", "#424242")
+    /// Input fields, fainter than the hairline.
+    public static let borderField = pair("#47432a1f", "#ffffff12")
+
+    // MARK: Twine's own (not in the collection)
+
+    /// The pressed or hovered step of a fill that has no state of its own
+    /// in the collection: a primary button under the pointer, and so on,
+    /// a little toward the ground.
+    public static let fillPrimaryHover = pair("#3f3f3e", "#d6d7d0")
+    public static let fillAccentHover = pair("#6c8205", "#6c8205")
+    public static let fillDangerHover = pair("#d8522f", "#a8412a")
     /// A hairline over colour the theme does not control: a swatch, a well, a
-    /// thumbnail, the inside of a track. Translucent so it reads on anything.
-    public static let edge = Color.white.opacity(0.12)
+    /// thumbnail. Translucent so it reads on anything.
+    public static let edge = pair("#0000001f", "#ffffff1f")
     /// `edge` under the pointer. On a control whose fill *is* a colour, the
     /// hairline is the only part that can answer a hover without lying.
-    public static let edgeHover = Color.white.opacity(0.32)
-
-    // MARK: Accent (accent/*, row/*)
-
-    /// #217FD8. The thing selected itself reads this: the canvas's outlines,
-    /// handles and marquee, and a selected bar on the timeline. Rows that
-    /// list it (layers panel, timeline labels) use `rowSelected`, and what
-    /// is chosen among controls (the tool in hand, the inspector's segments)
-    /// uses `chosen`, so the accent is only ever the selection.
-    public static let accent = Color(red: 0x21 / 255, green: 0x7F / 255, blue: 0xD8 / 255)
-    /// #4D99E0, the accent under the pointer: a fifth of the way to white.
-    /// Lighter rather than darker, because a step down would read as disabled.
-    public static let accentHover = Color(red: 0x4D / 255, green: 0x99 / 255, blue: 0xE0 / 255)
-    /// #33506C. A selected row. Mixed by eye rather than as the accent at some
-    /// opacity over `panel`, which comes out greyer than the accent reads.
-    public static let rowSelected = Color(red: 0x33 / 255, green: 0x50 / 255, blue: 0x6C / 255)
-    /// #434343 (DialKit's active surface over a field). What is chosen
-    /// inside the inspector: a segment, a switch that is on. Grey rather
-    /// than the accent, so settings never compete with the selection on the
-    /// canvas for attention.
-    public static let chosen = Color(red: 0x43 / 255, green: 0x43 / 255, blue: 0x43 / 255)
-    /// `chosen` under the pointer: a step lighter, as `accentHover` is.
-    public static let chosenHover = Color(red: 0x4C / 255, green: 0x4C / 255, blue: 0x4C / 255)
-    /// The row that is current without being selected.
-    public static let rowCurrent = accent.opacity(0.22)
-    /// A row under the pointer (DialKit's surface). Translucent so the grain
-    /// shows through.
-    public static let rowHover = Color.white.opacity(0.05)
-    /// A template's tile on Home's New from Template screen, and under the pointer.
-    public static let templateTile = Color(red: 0x41 / 255, green: 0x41 / 255, blue: 0x41 / 255)
-    public static let templateTileHover = Color(red: 0x4A / 255, green: 0x4A / 255, blue: 0x4A / 255)
-    /// The playhead: its line down the timeline and the pill in the ruler
-    /// that carries the time. Teal, so it never reads as a selection.
-    public static let playhead = Color(red: 0x2B / 255, green: 0x88 / 255, blue: 0x85 / 255)
-    /// The stand-in shape that plays each preset in the preset picker: light,
-    /// as a layer on the canvas would be, on the tile's raised grey.
-    public static let previewShape = Color(white: 0.86)
+    public static let edgeHover = pair("#00000052", "#ffffff52")
+    /// The stand-in shape that plays each preset in the preset picker, on
+    /// its tile.
+    public static let previewShape = pair("#acada8", "#dcdcd8")
+    /// The selection on the canvas: outlines, handles, the marquee, the
+    /// caret, a path's points (the user's choice, 11 December 2026: olive,
+    /// not blue). It sits over artwork, which does not change with the
+    /// appearance, so it is one colour in both: `inkAccent`'s light value,
+    /// which reads on white and on black (`inkAccent`'s dark value, a pale
+    /// olive, would vanish on white artwork).
+    public static let canvasAccent = Color(red: 0x78 / 255, green: 0x8C / 255, blue: 0x15 / 255)
     /// Smart guides and equal-spacing marks while something snaps.
     public static let guide = Color(red: 0xF2 / 255, green: 0x4E / 255, blue: 0x6B / 255)
-    /// A timeline bar that is not selected (DialKit's clip, white at 20%).
-    public static let clip = Color.white.opacity(0.20)
     /// A timeline scene's own colour: its span bar and the line down its
-    /// rows (#2E5575, the user's choice), a deep blue apart from the light
-    /// blue of a selection. Scenes have no row colour: the bar is enough.
-    public static let timelineScene = Color(red: 0x2E / 255, green: 0x55 / 255, blue: 0x75 / 255)
+    /// rows, apart from the action bars' highlight.
+    public static let timelineScene = pair("#acada8", "#5d5d58")
     /// Where each of a scene's actions runs, shown faintly inside its bar.
-    public static let timelineSceneRun = Color.white.opacity(0.18)
-
-    // MARK: Text (text/*)
-
-    /// White at 95% (DialKit's primary text).
-    public static let textPrimary = Color.white.opacity(0.95)
-    /// White at 70% (DialKit's label text).
-    public static let textSecondary = Color.white.opacity(0.70)
-    /// White at 40% (DialKit's tertiary text). Placeholders, units,
-    /// readouts, disabled.
-    public static let textTertiary = Color.white.opacity(0.40)
-    /// A field's name and unit inside its box (X, W, px, %), as DialKit's
-    /// labels inside a row: white at 70%.
-    public static let fieldLabel = Color.white.opacity(0.70)
+    public static let timelineSceneRun = pair("#ffffff73", "#ffffff2e")
     /// Text drawn on a white fill, such as a slider readout once the fill
     /// reaches it.
     public static let textOnFill = Color(white: 0.32)
-
-    // MARK: Controls (control/*, overlay/*)
-
-    /// The white pill in sliders and toggles.
-    public static let thumb = Color.white
     /// The small bar on a pill that says it can be dragged.
     public static let grip = Color(white: 0.72)
     /// Behind numbers laid over artwork.
     public static let badge = Color.black.opacity(0.55)
-    /// Words and glyphs on a coloured fill: the tool in hand, a segment
-    /// that is on, the Export button, the playhead's time, a guide's gap.
-    public static let textOnColor = Color.white
     /// The canvas's handles and points and a timeline bar's trim handles:
     /// white, so they read over artwork of any colour.
     public static let handle = Color.white
@@ -131,16 +150,19 @@ public enum Theme {
     public static let pickerRing = Color.white
     public static let pickerRingShadow = Color.black.opacity(0.3)
     /// Over the ruler and the tracks after the composition ends.
-    public static let pastTheEnd = Color.black.opacity(0.22)
+    public static let pastTheEnd = pair("#47432a0d", "#00000038")
     /// The checkerboard that stands for transparency: its two greys and
     /// the side of a square.
     public static let checkerDark = Color(white: 0.42)
     public static let checkerLight = Color(white: 0.52)
     public static let checkerCell: CGFloat = 8
-    /// A dividing line, and the cards' header rows under which one runs:
+
+    /// A dividing line, and the cards' header rows under which one runs.
+    /// Every line is half a point, never one (the re-DS page's first
+    /// rule): a single pixel on the Mac's screens.
     /// floating cards (the easing card, popups) and the larger sheets
     /// (Version History, Keyboard Shortcuts).
-    public static let hairline: CGFloat = 1
+    public static let hairline: CGFloat = 0.5
     public static let cardHeader: CGFloat = 34
     public static let sheetHeader: CGFloat = 38
     /// Extra space between the lines of running text in a sheet (Version
@@ -167,14 +189,21 @@ public enum Theme {
     public static let radiusGrip: CGFloat = 1
     /// Round a menu's items, and round the anchor picker's dots.
     public static let menuPad: CGFloat = 4
+    /// A menu's group label: its height, the words sitting at its foot.
+    public static let menuLabel: CGFloat = 26
     /// A row's small icon buttons (eye, lock, a field's clear button), and
     /// the layers panel's disclosure chevron.
-    public static let rowIconButton: CGFloat = 22
+    public static let rowIconButton: CGFloat = 24
+    /// A small square glyph button in a panel: a section's add, a row's eye
+    /// and remove. 24 square and 8 round, its 16-point icon 4 in.
+    public static let iconButton: CGFloat = 24
     public static let disclosure: CGFloat = 14
     /// How far above and below an edge it can be grabbed to resize.
     public static let resizeEdge: CGFloat = 6
+    /// The small shadow under a switch's or slider's knob.
+    public static let knobShadow = Color.black.opacity(0.12)
     /// The shadow under every floating card.
-    public static let shadow = Color.black.opacity(0.4)
+    public static let shadow = pair("#0000001f", "#00000066")
     public static let shadowRadius: CGFloat = 12
     public static let shadowY: CGFloat = 4
 
@@ -183,34 +212,39 @@ public enum Theme {
 
     // MARK: Sizes (size/*)
 
-    /// Every pressable thing in a panel is this tall.
-    public static let control: CGFloat = 24
+    /// Every pressable thing in a panel is this tall: fields and list rows
+    /// are 28 high and 8 round.
+    public static let control: CGFloat = 28
     /// How far typed text is lifted in its box, in screen pixels: AppKit's
     /// text field sets its line about half a point lower than a label, so
     /// a number looked low beside a menu's word (a whole pixel on a 1x
     /// screen).
     public static let fieldTextLift: CGFloat = 1
-    /// A button with a glyph and a word. One step up from `control`.
-    public static let button: CGFloat = control + 8
+    /// A button with a word on it: a pill this tall.
+    public static let button: CGFloat = 32
     /// Tools and other mode switches: the big square button.
     public static let modeButton: CGFloat = 36
-    /// The box an icon is drawn in.
-    public static let icon: CGFloat = 20
+    /// The box an icon is drawn in: 16 points with a 1.3 line.
+    public static let icon: CGFloat = 16
     /// The grid icon artwork is drawn on.
     public static let iconGrid: CGFloat = 24
-    /// An icon's line, on its grid: it scales with the icon, so a 20 pt icon
-    /// draws a 1.6 pt line and a 15 pt one a 1.2 pt line. The artwork is
-    /// drawn at 1.5; the app draws it heavier.
-    public static let iconStroke: CGFloat = 1.92
+    /// An icon's line, on its grid: it scales with the icon, so a 16 pt icon
+    /// draws a 1.3 pt line (the re-DS page's rule) and a 20 pt one 1.6. The
+    /// artwork is drawn at 1.5; the app draws it heavier.
+    public static let iconStroke: CGFloat = 1.95
     /// The tick in a checkbox, a little heavier than other icons.
     public static let checkStroke: CGFloat = 2.56
-    public static let panelRow: CGFloat = 24
-    public static let listRow: CGFloat = 32
+    public static let panelRow: CGFloat = 28
+    public static let listRow: CGFloat = 28
     public static let barRow: CGFloat = 40
     /// The box of a check mark.
     public static let checkbox: CGFloat = 14
-    /// Slider and toggle tracks.
+    /// Slider tracks.
     public static let track: CGFloat = 26
+    /// A switch: its pill and the knob inside it, 2 in from its ends.
+    public static let switchWidth: CGFloat = 32
+    public static let switchHeight: CGFloat = 20
+    public static let switchKnob: CGFloat = 16
     /// A picture's thumbnail in the inspector: as tall as two rows of
     /// controls with the gap between them.
     public static let pictureWell: CGFloat = panelRow + 4 + 6 + button
@@ -261,7 +295,7 @@ public enum Theme {
     public static let homeListThumb: CGFloat = 64
     public static let homeListDate: CGFloat = 88
     /// The opacity joined to a fill's or stroke's hex on its one row.
-    public static let paintOpacity: CGFloat = 56
+    public static let paintOpacity: CGFloat = 54
 
     /// The tab bar along the window's top (8 December 2026): its height, the
     /// traffic lights' place in it from the left, and the room left for them
@@ -286,12 +320,19 @@ public enum Theme {
 
     // MARK: Radii (radius/*)
 
-    public static let radiusPanel: CGFloat = 10
-    public static let radiusControl: CGFloat = 5
-    public static let radiusTrack: CGFloat = 7
-    public static let radiusRow: CGFloat = 4
-    public static let radiusTray: CGFloat = 4
-    public static let radiusMenu: CGFloat = 8
+    /// Pop-ups and dialogs: 16 round with 16 of padding.
+    public static let radiusPanel: CGFloat = 16
+    public static let dialogPad: CGFloat = 16
+    /// Fields, list rows, menu items and square icon buttons.
+    public static let radiusControl: CGFloat = 8
+    /// Tracks, trays, switches and buttons are pills: this is more than
+    /// half of any of them.
+    public static let radiusPill: CGFloat = 999
+    public static let radiusTrack: CGFloat = radiusPill
+    public static let radiusRow: CGFloat = 8
+    public static let radiusTray: CGFloat = radiusPill
+    /// Menus: 12 round with 4 of padding (`menuPad`).
+    public static let radiusMenu: CGFloat = 12
     public static let radiusWell: CGFloat = 8
     public static let radiusSwatchMark: CGFloat = 2
     /// A bar in the timeline: an action's, or a scene's span.
@@ -299,7 +340,7 @@ public enum Theme {
 
     /// A button's corner, scaled with its box so buttons of different sizes
     /// still look like one family.
-    public static func radius(forButton size: CGFloat) -> CGFloat { max(radiusControl, size * 0.2) }
+    public static func radius(forButton size: CGFloat) -> CGFloat { max(radiusControl, size * 0.25) }
 
     // MARK: Spacing (space/*)
 
@@ -334,7 +375,7 @@ public enum Theme {
 
     /// Icon boxes smaller than `icon`: in rows and lists, and the smallest,
     /// for ticks and chevrons.
-    public static let iconRow: CGFloat = 15
+    public static let iconRow: CGFloat = 16
     public static let iconSmall: CGFloat = 13
     /// The small swatches a closed Selection colours section shows in its
     /// header, as Figma's do.
@@ -347,8 +388,8 @@ public enum Theme {
     /// it. A button that acts on a row sits in it, level with the row, and
     /// that row's controls stop short of it (the user's grid, 28 September
     /// 2026); rows without a button take the whole width (30 November 2026).
-    public static let columnGap: CGFloat = 8
-    public static let rowGutter: CGFloat = control + columnGap
+    public static let columnGap: CGFloat = 6
+    public static let rowGutter: CGFloat = iconButton + columnGap
     /// How far a small button's box sits from the panel's right edge: closer
     /// than `panelPad`, because the box is wider than its glyph. Section
     /// headers' add and remove buttons and the button column share it, so
@@ -366,7 +407,7 @@ public enum Theme {
     /// Between the timeline's play controls.
     public static let transportGap: CGFloat = 8
     /// The timeline's play controls: smaller than other bar buttons.
-    public static let transportButton: CGFloat = 20
+    public static let transportButton: CGFloat = 28
     public static let transportIcon: CGFloat = 16
     public static let rowGap: CGFloat = 4
     /// The thickness of a progress bar.
@@ -414,7 +455,7 @@ public enum Theme {
     /// so its edge falls where the layers panel's does.
     public static let exportColumn: CGFloat = panelWidth
     /// The blue button that exports, in the panel and the inspector.
-    public static let primaryButton: CGFloat = 36
+    public static let primaryButton: CGFloat = button
     /// The preview's play button.
     public static let previewButton: CGFloat = 40
     /// The gap between the preview and its controls.
@@ -430,7 +471,7 @@ public enum Theme {
     public static let onboardingPanel: CGFloat = 290
     public static let onboardingPad: CGFloat = 24
     public static let onboardingTitle: CGFloat = 21
-    public static let onboardingButton: CGFloat = 28
+    public static let onboardingButton: CGFloat = button
     public static let onboardingFolderRow: CGFloat = 34
     /// The size the onboarding's artwork is drawn at, in its own pixels, and
     /// the folder's name in it: its type size and its baseline from the top,
@@ -491,28 +532,87 @@ public enum Theme {
 
 // MARK: - Type
 
-/// The type styles, by their names in Figma. SF Pro throughout, except the
-/// display face on the home screen.
+/// The type styles. Inter throughout the interface (the re-DS page's rule),
+/// in three weights bundled with this package, and AA Bridge Slab for the
+/// wordmark, page titles and the export panel.
 public enum ThemeFont {
-    /// Every label, value, menu row and tool name.
-    public static let label = Font.system(size: 11)
-    /// Section headings and popup card titles.
-    public static let labelStrong = Font.system(size: 11, weight: .semibold)
-    /// Readout values and secondary lines.
-    public static let caption = Font.system(size: 10)
-    /// The unit letter inside a unit field.
-    public static let unit = Font.system(size: 10, weight: .medium)
+    /// Every label, value, menu item, row and field.
+    public static let label = inter(13)
+    /// A row or tab that is current: a selected layer, the showing tab,
+    /// the chosen side of a switch.
+    public static let labelMedium = inter(13, .medium)
+    /// Section headings and pop-up titles.
+    public static let labelStrong = inter(13, .semibold)
+    /// Readouts, metadata and secondary lines.
+    public static let caption = inter(12)
+    /// A menu's group label.
+    public static let menuLabel = inter(12, .medium)
+    /// The unit after a field's value (px, %, s).
+    public static let unit = inter(12)
+    /// A pill button's word.
+    public static let button = inter(14, .medium)
     /// What is typed into the ⌘K search card, and its results.
-    public static let search = Font.system(size: 14)
-    public static let searchResult = Font.system(size: 12)
-    /// The document name.
-    public static let title = Font.system(size: 13, weight: .semibold)
-    /// A template's name on its tile on Home's New from Template screen.
-    public static let tileName = Font.system(size: 13)
-    /// The PROD tag beside a project's name on Home.
-    public static let tag = Font.system(size: 8.5, weight: .medium)
+    public static let search = inter(14)
+    public static let searchResult = inter(13)
+    /// The project's name at the head of the layers panel, and a dialog's
+    /// title.
+    public static let title = inter(15, .semibold)
+    /// A project's or template's name on its card.
+    public static let tileName = inter(14, .medium)
+    /// The Prod tag beside a project's name.
+    public static let tag = inter(11, .medium)
     /// Tiny numbers on tiles and markers.
-    public static let micro = Font.system(size: 8, weight: .medium)
+    public static let micro = inter(9, .medium)
+
+    /// Inter's three weights.
+    public enum Weight: String, CaseIterable, Sendable {
+        case regular = "Inter-Regular"
+        case medium = "Inter-Medium"
+        case semibold = "Inter-SemiBold"
+    }
+
+    /// Inter at `size` and `weight`, for SwiftUI.
+    public static func inter(_ size: CGFloat, _ weight: Weight = .regular) -> Font {
+        Font(nsInter(size, weight) as CTFont)
+    }
+
+    /// Inter at `size` and `weight`, for AppKit drawing (the timeline, the
+    /// canvas's labels). Made from the bundled file, never looked up by
+    /// name, so a different Inter installed on the Mac cannot stand in; if
+    /// the file cannot be read, the system font in the nearest weight shows.
+    public static func nsInter(_ size: CGFloat, _ weight: Weight = .regular) -> NSFont {
+        if let face = interFaces[weight] { return CTFontCreateCopyWithAttributes(face, size, nil, nil) as NSFont }
+        let fallback: NSFont.Weight = switch weight {
+        case .regular: .regular
+        case .medium: .medium
+        case .semibold: .semibold
+        }
+        return .systemFont(ofSize: size, weight: fallback)
+    }
+
+    /// Inter with its figures all one width, for numbers that change in
+    /// place (the ruler, the playhead's time).
+    public static func nsInterDigits(_ size: CGFloat, _ weight: Weight = .regular) -> NSFont {
+        let base = nsInter(size, weight)
+        let tabular = base.fontDescriptor.addingAttributes([.featureSettings: [[
+            NSFontDescriptor.FeatureKey.typeIdentifier: kNumberSpacingType,
+            NSFontDescriptor.FeatureKey.selectorIdentifier: kMonospacedNumbersSelector,
+        ]]])
+        return NSFont(descriptor: tabular, size: size) ?? base
+    }
+
+    /// Core Text fonts never change once made, so one is safe to share.
+    nonisolated(unsafe) private static let interFaces: [Weight: CTFont] = {
+        var faces: [Weight: CTFont] = [:]
+        for weight in Weight.allCases {
+            guard let url = Bundle.module.url(forResource: weight.rawValue, withExtension: "ttf", subdirectory: "Fonts"),
+                  let found = CTFontManagerCreateFontDescriptorsFromURL(url as CFURL) as? [CTFontDescriptor],
+                  let first = found.first
+            else { continue }
+            faces[weight] = CTFontCreateWithFontDescriptor(first, 13, nil)
+        }
+        return faces
+    }()
 
     /// AA Bridge Slab, for the home screen's titles and the export panel's name
     /// (Light) and its counter (Extra Light). The value is the weight on the

@@ -78,14 +78,13 @@ enum OpeningCard {
                 Ring().frame(width: Theme.loader, height: Theme.loader)
                 Text("Opening \(name)")
                     .font(ThemeFont.label)
-                    .foregroundStyle(Theme.textPrimary)
+                    .foregroundStyle(Theme.inkPrimary)
                     .lineLimit(1)
             }
             .fixedSize()
             .padding(.horizontal, Theme.panelPad)
             .padding(.vertical, Theme.panelPad)
             .floatingPanel()
-            .preferredColorScheme(.dark)
         }
     }
 
@@ -107,8 +106,7 @@ enum OpeningCard {
                 shape.lineWidth = Theme.loaderLine
                 layer?.addSublayer(shape)
             }
-            track.strokeColor = NSColor(Theme.panelRaised).cgColor
-            arc.strokeColor = NSColor(Theme.accent).cgColor
+            paint()
             arc.lineCap = .round
             arc.strokeEnd = 0.28
             let turn = CABasicAnimation(keyPath: "transform.rotation.z")
@@ -119,6 +117,20 @@ enum OpeningCard {
             turn.repeatCount = .infinity
             turn.isRemovedOnCompletion = false
             arc.add(turn, forKey: "turn")
+        }
+
+        /// Layers hold a colour as it was resolved, so each appearance's is
+        /// given to them again when the appearance changes.
+        private func paint() {
+            effectiveAppearance.performAsCurrentDrawingAppearance {
+                track.strokeColor = NSColor(Theme.fillHighlightStrong).cgColor
+                arc.strokeColor = NSColor(Theme.inkAccent).cgColor
+            }
+        }
+
+        override func viewDidChangeEffectiveAppearance() {
+            super.viewDidChangeEffectiveAppearance()
+            paint()
         }
 
         @available(*, unavailable)

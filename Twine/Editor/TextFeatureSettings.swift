@@ -37,7 +37,7 @@ struct TextFeatureSettings: View {
             if offered.isEmpty {
                 Text("No OpenType features")
                     .font(ThemeFont.label)
-                    .foregroundStyle(Theme.textTertiary)
+                    .foregroundStyle(Theme.inkTertiary)
                     .frame(maxWidth: .infinity)
                     .frame(height: Theme.panelRow * 2)
                     .help(texts.count == 1 ? "This font has no OpenType features to choose from"
@@ -77,7 +77,7 @@ struct TextFeatureSettings: View {
                 if !features.isEmpty {
                     Text(Self.title(group))
                         .font(ThemeFont.labelStrong)
-                        .foregroundStyle(Theme.textSecondary)
+                        .foregroundStyle(Theme.inkSecondary)
                         .frame(height: Theme.panelRow, alignment: .bottom)
                         .padding(.top, group == offered[0].group ? 0 : Theme.space8)
                     if group == .numbers {
@@ -187,8 +187,8 @@ private struct FeaturePreviewBox: View {
             let inset = Theme.panelPad
             let scale = min(1, (size.width - inset * 2) / max(set.size.width, 1),
                             (size.height - inset) / max(set.size.height, 1))
-            let bright = NSColor(Theme.textPrimary).cgColor
-            let dim = NSColor(Theme.textTertiary).cgColor
+            let bright = NSColor(Theme.inkPrimary).cgColor
+            let dim = NSColor(Theme.inkTertiary).cgColor
             context.withCGContext { cg in
                 cg.translateBy(x: (size.width - set.size.width * scale) / 2, y: (size.height - set.size.height * scale) / 2)
                 cg.scaleBy(x: scale, y: scale)
@@ -219,7 +219,7 @@ private struct FeaturePreviewBox: View {
         }
         .frame(height: Theme.featurePreviewHeight)
         .frame(maxWidth: .infinity)
-        .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(Theme.panelRaised))
+        .fieldGround()
         .clipShape(RoundedRectangle(cornerRadius: Theme.radiusControl))
         .accessibilityLabel(text)
     }

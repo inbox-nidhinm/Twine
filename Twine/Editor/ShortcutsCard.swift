@@ -20,14 +20,14 @@ struct ShortcutsCard: View {
                 HStack {
                     Text("Keyboard Shortcuts")
                         .font(ThemeFont.labelStrong)
-                        .foregroundStyle(Theme.textPrimary)
+                        .foregroundStyle(Theme.inkPrimary)
                     Spacer(minLength: 0)
                     IconButton(icon: .close, help: "Close (Esc or ⌘/)", action: dismiss)
                 }
                 .padding(.leading, pad)
                 .padding(.trailing, Theme.sheetCloseInset)
                 .frame(height: Theme.sheetHeader)
-                .overlay(alignment: .bottom) { Rectangle().fill(Theme.border).frame(height: Theme.hairline) }
+                .overlay(alignment: .bottom) { Rectangle().fill(Theme.borderHairline).frame(height: Theme.hairline) }
 
                 ScrollView {
                     // A grid of hairlines: one down between columns, the whole
@@ -35,10 +35,10 @@ struct ShortcutsCard: View {
                     // the whole width of its column, so the lines meet.
                     HStack(alignment: .top, spacing: 0) {
                         ForEach(Array(Self.columns.enumerated()), id: \.offset) { place, column in
-                            if place > 0 { Rectangle().fill(Theme.border).frame(width: Theme.hairline) }
+                            if place > 0 { Rectangle().fill(Theme.borderHairline).frame(width: Theme.hairline) }
                             VStack(alignment: .leading, spacing: 0) {
                                 ForEach(Array(column.enumerated()), id: \.element.title) { index, group in
-                                    if index > 0 { Rectangle().fill(Theme.border).frame(height: Theme.hairline) }
+                                    if index > 0 { Rectangle().fill(Theme.borderHairline).frame(height: Theme.hairline) }
                                     ShortcutGroupView(group: group)
                                         .padding(.horizontal, pad)
                                         .padding(.vertical, Theme.space16)
@@ -215,12 +215,12 @@ private struct ShortcutGroupView: View {
         VStack(alignment: .leading, spacing: Theme.space8) {
             Text(group.title)
                 .font(ThemeFont.caption)
-                .foregroundStyle(Theme.textTertiary)
+                .foregroundStyle(Theme.inkTertiary)
             ForEach(group.items, id: \.what) { item in
                 HStack(spacing: Theme.space6) {
                     Text(item.what)
                         .font(ThemeFont.label)
-                        .foregroundStyle(Theme.textSecondary)
+                        .foregroundStyle(Theme.inkSecondary)
                         .lineLimit(1)
                         .fixedSize()
                     Spacer(minLength: 4)
@@ -242,10 +242,10 @@ private struct KeyCap: View {
     var body: some View {
         Text(key)
             .font(isGesture ? ThemeFont.caption : ThemeFont.label)
-            .foregroundStyle(isGesture ? Theme.textTertiary : Theme.textPrimary)
+            .foregroundStyle(isGesture ? Theme.inkTertiary : Theme.inkPrimary)
             .padding(.horizontal, isGesture ? 0 : 5)
             .frame(minWidth: isGesture ? 0 : 20, minHeight: 20)
             .background(RoundedRectangle(cornerRadius: Theme.radiusControl)
-                .fill(isGesture ? .clear : Theme.panelRaised))
+                .fill(isGesture ? .clear : Theme.fillHighlightStrong))
     }
 }

@@ -138,7 +138,7 @@ final class CanvasNSView: NSView {
         }
         checker.backgroundColor = Self.checkerColor
         frameEdge.fillColor = nil
-        frameEdge.strokeColor = NSColor(Theme.edge).cgColor
+        paintFrameEdge()
         frameEdge.lineWidth = Theme.hairline
         // Glass draws what is behind it itself: a backdrop here would show
         // whatever the screen has, other windows and the Dock included.
@@ -212,6 +212,19 @@ final class CanvasNSView: NSView {
         renderer.render(scene)
         readsAhead = true
         controller?.readPicturesAhead()
+    }
+
+    /// The composition's edge holds its colour as it was resolved, so it is
+    /// given it again when the appearance changes.
+    private func paintFrameEdge() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            frameEdge.strokeColor = NSColor(Theme.edge).cgColor
+        }
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        paintFrameEdge()
     }
 
     override func viewDidChangeBackingProperties() {

@@ -37,8 +37,8 @@ extension Library {
     private func projectItem(_ item: Item, onlyWhenSearching: Bool) -> SearchItem {
         SearchItem(id: "project.\(item.url.path)", title: item.name, kind: "Project",
                    detail: item.folder?.lastPathComponent, thumbnail: item.thumbnail,
-                   swatch: item.composition.map { $0.background.isTransparent ? Theme.panelRaised : $0.background.color.opaque }
-                       ?? Theme.panelRaised,
+                   swatch: item.composition.map { $0.background.isTransparent ? Theme.fillHighlightStrong : $0.background.color.opaque }
+                       ?? Theme.fillHighlightStrong,
                    onlyWhenSearching: onlyWhenSearching, run: { [weak self] in self?.open(item) },
                    more: { [weak self] in self?.projectCommands(item) ?? [] })
     }

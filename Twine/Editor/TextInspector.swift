@@ -105,17 +105,18 @@ struct TextSection: View {
             HStack(spacing: Theme.space6) {
                 Text(family ?? UnitField.mixedText)
                     .font(ThemeFont.label)
-                    .foregroundStyle(installed ? Theme.textPrimary : Theme.textTertiary)
+                    .foregroundStyle(installed ? Theme.inkPrimary : Theme.inkTertiary)
                     .strikethrough(!installed)
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 IconView(.chevronDown, size: Theme.iconSmall)
-                    .foregroundStyle(Theme.textTertiary)
+                    .foregroundStyle(Theme.inkTertiary)
             }
-            .padding(.horizontal, Theme.space8)
+            .padding(.leading, Theme.space10)
+            .padding(.trailing, Theme.space8)
             .frame(height: Theme.control)
             .frame(maxWidth: .infinity)
-            .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(Theme.panelRaised))
+            .fieldGround()
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -185,7 +186,7 @@ private struct FontList: View {
                 .focused($searching)
                 .padding(.horizontal, Theme.space8)
                 .frame(height: Theme.control)
-                .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(Theme.panelRaised))
+                .fieldGround()
                 .focusRing(searching)
                 .onAppear { searching = true }
                 // Return takes the row the arrows are on, or the first match.
@@ -249,10 +250,10 @@ private struct FontRow: View {
                     .lineLimit(1)
                 Spacer(minLength: 0)
             }
-            .foregroundStyle(Theme.textPrimary)
+            .foregroundStyle(Theme.inkPrimary)
             .padding(.horizontal, Theme.space6)
             .frame(height: Theme.control)
-            .background(RoundedRectangle(cornerRadius: Theme.radiusRow).fill(hovering || isHighlighted ? Theme.accent : .clear))
+            .background(RoundedRectangle(cornerRadius: Theme.radiusRow).fill(hovering || isHighlighted ? Theme.fillHighlight : .clear))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -579,7 +580,7 @@ private struct TextStrokeSettings: View {
             VStack(alignment: .leading, spacing: Theme.space6) {
                 Text("Corners")
                     .font(ThemeFont.label)
-                    .foregroundStyle(Theme.textSecondary)
+                    .foregroundStyle(Theme.inkSecondary)
                 SegmentRow(selection: stroke.join, options: LineJoin.allCases, title: { $0.rawValue.capitalized }) { j in
                     controller.editTexts([layerID] + others) { $0.stroke?.join = j }
                 }

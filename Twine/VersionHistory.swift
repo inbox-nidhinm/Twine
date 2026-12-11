@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 361
+    static let pushes = 362
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -40,6 +40,16 @@ enum VersionHistory {
     }
 
     static let builds: [Build] = [
+        .init(date: "11 December 2026", title: "New design system", features: [
+            "A new look, from the re-DS page of the Twine Figma file: warm greys with an olive accent, Inter throughout the interface, every line half a point thick, and pill buttons. It comes in light and dark.",
+            "Settings > Appearance > Theme: Match the Mac, Light or Dark. Matching the Mac follows it as it changes, and a change shows in the window at once.",
+            "Selection and hover are a soft highlight, never blue: in the layers panel, menus, the tool bar, the tab bar and Home. The olive accent marks what is on (a switch, a checkbox), the playhead, the field being typed in, the chosen easing, a selected timeline bar and the selection on the canvas.",
+            "Controls are the design system's own: fields 28 high and 8 round on a faint line; switches 32 by 20; rows of words or icons as a pill track whose chosen side hugs its word; menus 12 round with 28-high items, shortcuts in grey and destructive items (Delete, Move to Trash, Delete for Good) in red; pop-ups and dialogs 16 round; buttons as Primary, Outline, Soft, Ghost, Accent and Danger pills.",
+            "A fill's hex and opacity share one field, as in Figma, and the eye and remove buttons beside a row are 24 square.",
+        ], misc: [
+            "Icons are drawn 16 points across with a 1.3 point line.",
+            "Grain is off unless switched on in Settings: the new design's surfaces are flat.",
+        ]),
         .init(date: "8 December 2026", title: "Project tabs", features: [
             "Several projects open at once, each in a tab. A bar along the top of the window holds the window's buttons, Home as the first tab, a tab for every open project and a plus button. Opening a project, from Home, the Finder, File > Open or an AI app, adds a tab and shows it; one already open shows its tab again. Hover a tab for its close button, and drag tabs sideways to put them in another order; Home stays first. The bar is a little lighter than the canvas, its tabs run its full height with a line between each, and each tab is as wide as its name.",
             "Choose the frame a project shows on Home: right-click the playhead (or anywhere on the ruler) and pick Use This Frame as Thumbnail. Many videos open on an empty frame, and their pictures could not be told apart; Use First Frame as Thumbnail puts it back.",
@@ -72,8 +82,8 @@ enum VersionHistory {
             "Home has a Trash of its own, under All Projects, with a short line parting it from the folders. Moving a project or a folder to the Trash puts its projects there, never in the Mac's Trash: right-click one for Put Back (into the folder it came from, made again if it has gone) or Delete for Good, drag it onto a folder to take it out, or Empty Trash at the top. Each card says how many days it has left; Settings > Projects > Keep in Trash sets how long (7 to 90 days, or Forever, 30 to begin with), and a project kept longer is deleted for good.",
             "Move to on a project's right-click menu on Home opens a submenu of every folder, the one it is in ticked, with Out of the Folder under them. Any of the app's menus can have one now: hover the row or click it, or use the right and left arrows.",
         ], fixes: [
-            "Many tabs fit the window.
-            "Moving an open project to the Trash closes its tab as it saves. Its tab used to stay open with nothing behind it.", With more tabs than the bar had room for, the bar grew wider than the window and pushed everything out past its edges, the tabs under the window's buttons. Tabs now give up width, the widest first, their names cut short, so the bar always fits.",
+            "Many tabs fit the window. With more tabs than the bar had room for, the bar grew wider than the window and pushed everything out past its edges, the tabs under the window's buttons. Tabs now give up width, the widest first, their names cut short, so the bar always fits.",
+            "Moving an open project to the Trash closes its tab as it saves. Its tab used to stay open with nothing behind it.",
             "Noise is drawn as Figma draws it: soft blobs, half the layer at full density, in place of square specks.",
             "A Texture keeps the layer's outline clean, as Figma's Clip to shape does, with Rough edges as the other choice.",
             "A coloured word in a text no longer tints the words after it.",
@@ -628,10 +638,10 @@ struct VersionHistoryCard: View {
                     HStack(alignment: .firstTextBaseline, spacing: Theme.space6) {
                         Text("Version History")
                             .font(ThemeFont.labelStrong)
-                            .foregroundStyle(Theme.textPrimary)
+                            .foregroundStyle(Theme.inkPrimary)
                         Text(VersionHistory.release)
                             .font(ThemeFont.caption)
-                            .foregroundStyle(Theme.textTertiary.opacity(0.6))
+                            .foregroundStyle(Theme.inkTertiary.opacity(0.6))
                     }
                     Spacer(minLength: 0)
                     IconButton(icon: .close, help: "Close (Esc)", action: dismiss)
@@ -639,7 +649,7 @@ struct VersionHistoryCard: View {
                 .padding(.leading, pad)
                 .padding(.trailing, Theme.sheetCloseInset)
                 .frame(height: Theme.sheetHeader)
-                .overlay(alignment: .bottom) { Rectangle().fill(Theme.border).frame(height: Theme.hairline) }
+                .overlay(alignment: .bottom) { Rectangle().fill(Theme.borderHairline).frame(height: Theme.hairline) }
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: Theme.readingBlockGap) {
@@ -648,26 +658,26 @@ struct VersionHistoryCard: View {
                                 HStack(alignment: .firstTextBaseline, spacing: Theme.space8) {
                                     Text(build.title)
                                         .displayTitle(20)
-                                        .foregroundStyle(Theme.textPrimary)
+                                        .foregroundStyle(Theme.inkPrimary)
                                     Spacer(minLength: 0)
                                     Text("Build \(VersionHistory.number(of: build)) · \(build.date)")
                                         .font(ThemeFont.caption)
-                                        .foregroundStyle(Theme.textTertiary)
+                                        .foregroundStyle(Theme.inkTertiary)
                                 }
                                 VStack(alignment: .leading, spacing: Theme.readingSectionGap) {
                                     ForEach(build.sections, id: \.heading) { section in
                                         VStack(alignment: .leading, spacing: Theme.readingItemGap) {
                                             Text(section.heading)
                                                 .font(ThemeFont.labelStrong)
-                                                .foregroundStyle(Theme.textPrimary)
+                                                .foregroundStyle(Theme.inkPrimary)
                                             ForEach(section.items, id: \.self) { change in
                                                 HStack(alignment: .firstTextBaseline, spacing: Theme.space8) {
-                                                    Circle().fill(Theme.textTertiary).frame(width: 3, height: 3)
+                                                    Circle().fill(Theme.inkTertiary).frame(width: 3, height: 3)
                                                         .alignmentGuide(.firstTextBaseline) { $0[.bottom] + 3 }
                                                     Text(change)
                                                         .font(ThemeFont.label)
                                                         .lineSpacing(Theme.readingLineSpacing)
-                                                        .foregroundStyle(Theme.textSecondary)
+                                                        .foregroundStyle(Theme.inkSecondary)
                                                         .fixedSize(horizontal: false, vertical: true)
                                                 }
                                             }

@@ -104,7 +104,7 @@ struct LayersPanel: View {
         if !soloed.isEmpty {
             Button { controller.perform(.setSoloed(soloed, false)) } label: {
                 IconView(.solo, size: Theme.iconRow)
-                    .foregroundStyle(Theme.textPrimary)
+                    .foregroundStyle(Theme.inkPrimary)
                     .frame(width: Theme.rowIconButton, height: Theme.listRow)
                     .contentShape(Rectangle())
             }
@@ -182,7 +182,7 @@ struct LayersPanel: View {
                 TextField("", text: $fileDraft)
                     .textFieldStyle(.plain)
                     .font(ThemeFont.title)
-                    .foregroundStyle(Theme.textPrimary)
+                    .foregroundStyle(Theme.inkPrimary)
                     .focused($fileFocused)
                     .onAppear { DispatchQueue.main.async { fileFocused = true } }
                     .onSubmit(commitFileName)
@@ -191,12 +191,12 @@ struct LayersPanel: View {
             } else {
                 Text(pendingName ?? document.name)
                     .font(ThemeFont.title)
-                    .foregroundStyle(Theme.textPrimary)
+                    .foregroundStyle(Theme.inkPrimary)
                     .lineLimit(1)
                     .padding(.horizontal, Theme.space4)
                     .padding(.vertical, Theme.space1)
                     .background(RoundedRectangle(cornerRadius: Theme.radiusRow)
-                        .fill(nameHover ? Theme.rowHover : .clear))
+                        .fill(nameHover ? Theme.fillHighlight : .clear))
                     .padding(.horizontal, -Theme.space4)
                     .contentShape(Rectangle())
                     .onHover { nameHover = $0 }
@@ -208,7 +208,7 @@ struct LayersPanel: View {
             }
             Text(summary)
                 .font(ThemeFont.caption)
-                .foregroundStyle(Theme.textTertiary)
+                .foregroundStyle(Theme.inkTertiary)
                 .lineLimit(1)
         }
         .padding(.horizontal, Theme.panelPad)
@@ -276,7 +276,7 @@ private struct LayerRow: View {
                 Button(action: toggleExpanded) {
                     IconView(.chevronRight, size: 12)
                         .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                        .foregroundStyle(Theme.textTertiary)
+                        .foregroundStyle(Theme.inkTertiary)
                         .frame(width: Theme.disclosure, height: Theme.listRow)
                         .contentShape(Rectangle())
                 }
@@ -287,13 +287,13 @@ private struct LayerRow: View {
             // An empty slot reads as a picture still to come.
             IconView(isMask ? .mask : row.isSlot && layer.slotMedia == nil ? .image : layer.icon, size: Theme.iconRow)
                 .opacity(row.isSlot && layer.slotMedia == nil ? 0.45 : 1)
-                .foregroundStyle(selected ? Theme.textPrimary : Theme.textTertiary)
+                .foregroundStyle(selected ? Theme.inkPrimary : Theme.inkTertiary)
                 .help(isMask ? "A mask: the layers in front of it in its group show only where it draws" : "")
             name
             Spacer(minLength: 0)
             if isAnimated {
                 Circle()
-                    .fill(selected ? Theme.textPrimary : Theme.textTertiary)
+                    .fill(selected ? Theme.inkPrimary : Theme.inkTertiary)
                     .frame(width: Theme.space5, height: Theme.space5)
                     .frame(width: Theme.space12, height: Theme.listRow)
                     .help(layer.isGroup ? "Has actions, or holds a layer that does" : "Has actions")
@@ -319,15 +319,15 @@ private struct LayerRow: View {
         .padding(.trailing, Theme.space2)
         .frame(height: Theme.listRow)
         .background(RoundedRectangle(cornerRadius: Theme.radiusRow)
-            .fill(selected ? Theme.rowSelected : lit ? Theme.rowHover : .clear))
+            .fill(selected ? Theme.fillHighlight : lit ? Theme.fillHighlight : .clear))
         // Where a dragged layer will land: a line along the top for in
         // front of this row, along the bottom for behind it, and the row
         // outlined for inside a group. One outline for all three left the
         // result to be guessed.
         .overlay(alignment: dropEdge == .below ? .bottom : .top) {
             switch dropEdge {
-            case .into: RoundedRectangle(cornerRadius: Theme.radiusRow).strokeBorder(Theme.accent, lineWidth: Theme.line)
-            case .above, .below: Capsule().fill(Theme.accent).frame(height: 2)
+            case .into: RoundedRectangle(cornerRadius: Theme.radiusRow).strokeBorder(Theme.inkAccent, lineWidth: Theme.line)
+            case .above, .below: Capsule().fill(Theme.inkAccent).frame(height: 2)
             case nil: EmptyView()
             }
         }
@@ -357,10 +357,10 @@ private struct LayerRow: View {
         .draggable(dragged.map(\.uuidString).joined(separator: ",")) {
             Text(dragged.count > 1 ? "\(dragged.count) layers" : layer.name)
                 .font(ThemeFont.label)
-                .foregroundStyle(Theme.textPrimary)
+                .foregroundStyle(Theme.inkPrimary)
                 .padding(.horizontal, Theme.space8)
                 .frame(height: Theme.control)
-                .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(Theme.panelRaised))
+                .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(Theme.surfaceElevated))
         }
         .onDrop(of: [.utf8PlainText], delegate: RowDrop(edge: { edge(at: $0) }, shown: $dropEdge) { ids, edge in
             _ = drop(ids, edge: edge)
@@ -378,7 +378,7 @@ private struct LayerRow: View {
             TextField("", text: $draft)
                 .textFieldStyle(.plain)
                 .font(ThemeFont.label)
-                .foregroundStyle(Theme.textPrimary)
+                .foregroundStyle(Theme.inkPrimary)
                 .focused($nameFocused)
                 .onAppear {
                     draft = layer.name
@@ -390,7 +390,7 @@ private struct LayerRow: View {
         } else {
             Text(layer.name)
                 .font(ThemeFont.label)
-                .foregroundStyle(selected ? Theme.textPrimary : Theme.textSecondary)
+                .foregroundStyle(selected ? Theme.inkPrimary : Theme.inkSecondary)
                 .lineLimit(1)
         }
     }
@@ -410,7 +410,7 @@ private struct LayerRow: View {
     private func toggle(_ icon: Icon, on: Bool, help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             IconView(icon, size: Theme.iconRow)
-                .foregroundStyle(on ? Theme.textPrimary : Theme.textTertiary)
+                .foregroundStyle(on ? Theme.inkPrimary : Theme.inkTertiary)
                 .frame(width: Theme.rowIconButton, height: Theme.listRow)
                 .contentShape(Rectangle())
         }
@@ -499,7 +499,7 @@ extension EditorController {
             .item(layer.isLocked ? "Unlock" : "Lock", shortcut: "⇧⌘L") { self.perform(.setLocked(ids, !layer.isLocked)) },
             .item(layer.isVisible ? "Hide" : "Show", shortcut: "⇧⌘H") { self.perform(.setVisible(ids, !layer.isVisible)) },
             .separator,
-            .item("Delete", shortcut: "⌫") { self.deleteSelectedLayers() },
+            .item("Delete", shortcut: "⌫", danger: true) { self.deleteSelectedLayers() },
         ]
         return entries
     }

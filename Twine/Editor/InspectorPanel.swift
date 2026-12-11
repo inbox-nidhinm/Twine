@@ -358,7 +358,7 @@ struct CompositionSection: View {
         VStack(alignment: .leading, spacing: Theme.space6) {
             Text("Background")
                 .font(ThemeFont.label)
-                .foregroundStyle(Theme.textSecondary)
+                .foregroundStyle(Theme.inkSecondary)
             HStack(spacing: Theme.space8) {
                 ColorWell(color: composition.background.color, title: "Background",
                           onChange: { color in
@@ -477,11 +477,11 @@ struct TrayButton: View {
     var body: some View {
         Button(action: action) {
             IconView(icon, size: Theme.iconRow)
-                .foregroundStyle(isOn || (hovering && isEnabled) ? Theme.textPrimary : Theme.textSecondary)
+                .foregroundStyle(isOn || (hovering && isEnabled) ? Theme.inkPrimary : Theme.inkSecondary)
                 .opacity(isEnabled ? 1 : 0.4)
                 .frame(maxWidth: .infinity)
                 .frame(height: Theme.control)
-                .background(isOn ? Theme.chosen : hovering && isEnabled ? Theme.panelHover : Theme.panelRaised)
+                .background(isOn ? Theme.fillHighlightStrong : hovering && isEnabled ? Theme.fillHighlight : .clear)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

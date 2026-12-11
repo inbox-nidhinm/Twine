@@ -59,15 +59,15 @@ struct TabBar: View {
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .clipped()
         .background(WindowDragArea())
-        .background(Theme.tabBar.grained())
+        .background(Theme.surfaceSunken.grained())
         .background(CursorArea())
         .overlay(alignment: .bottom) {
-            Rectangle().fill(Theme.border).frame(height: Theme.hairline)
+            Rectangle().fill(Theme.borderHairline).frame(height: Theme.hairline)
         }
     }
 
     private var divider: some View {
-        Rectangle().fill(Theme.border).frame(width: Theme.hairline)
+        Rectangle().fill(Theme.borderHairline).frame(width: Theme.hairline)
     }
 
     // MARK: Cells
@@ -97,12 +97,12 @@ struct TabBar: View {
                         // the others.
                         if dot {
                             Circle()
-                                .fill(on ? Theme.accent : Theme.textTertiary)
+                                .fill(on ? Theme.fillAccent : Theme.inkTertiary)
                                 .frame(width: Theme.tabDot, height: Theme.tabDot)
                         }
                         Text(name)
-                            .font(ThemeFont.label)
-                            .foregroundStyle(on ? Theme.textPrimary : Theme.textSecondary)
+                            .font(on ? ThemeFont.labelMedium : ThemeFont.label)
+                            .foregroundStyle(on ? Theme.inkPrimary : Theme.inkSecondary)
                             .lineLimit(1)
                             .truncationMode(.tail)
                             // As wide as its name up to the widest, and
@@ -115,7 +115,7 @@ struct TabBar: View {
                         // shows, so a tab never changes width under the pointer.
                         .padding(.trailing, Theme.tabClose + Theme.space10)
                         .frame(height: Theme.tabBarHeight)
-                        .background(on ? Theme.canvas : over ? Theme.rowHover : .clear)
+                        .background(on ? Theme.surfaceGround : over ? Theme.fillHighlight : .clear)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -258,9 +258,9 @@ private struct IconCell: View {
     var body: some View {
         Button(action: action) {
             IconView(icon, size: Theme.iconRow)
-                .foregroundStyle(on || hovering ? Theme.textPrimary : Theme.textSecondary)
+                .foregroundStyle(on || hovering ? Theme.inkPrimary : Theme.inkSecondary)
                 .frame(width: Theme.tabSquare, height: Theme.tabBarHeight)
-                .background(on ? Theme.canvas : hovering ? Theme.rowHover : .clear)
+                .background(on ? Theme.surfaceGround : hovering ? Theme.fillHighlight : .clear)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

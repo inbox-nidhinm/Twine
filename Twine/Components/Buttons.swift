@@ -10,12 +10,11 @@ struct BarGlyph: View {
     var disabled: Bool = false
     var size: CGFloat = Theme.control
     var iconBox: CGFloat = Theme.icon
-    /// What a hover lifts to. On a raised ground, such as the tools tray, pass
-    /// `panelHover`, the next rung up, or the hover would not show.
-    var hoverFill: Color = Theme.panelRaised.opacity(0.6)
-    /// What shows the button is on: the accent for tools, `chosen` for a
-    /// switch that is on, as in the inspector.
-    var onFill: Color = Theme.accent
+    /// What a hover lifts to: the soft highlight.
+    var hoverFill: Color = Theme.fillHighlight
+    /// What shows the button is on (the tool in hand, looping): the strong
+    /// highlight, never a colour.
+    var onFill: Color = Theme.fillHighlightStrong
     /// The icon in full white without being on, as the pause button is
     /// while playing.
     var lit: Bool = false
@@ -31,10 +30,10 @@ struct BarGlyph: View {
     var body: some View {
         IconView(icon, size: iconBox)
             .frame(width: size, height: size)
-            .foregroundStyle(isOn ? Theme.textOnColor
-                             : disabled ? Theme.textTertiary.opacity(0.4)
-                             : lit || (hoverLights && hovering) ? Theme.textPrimary
-                             : Theme.textSecondary)
+            .foregroundStyle(isOn ? Theme.inkPrimary
+                             : disabled ? Theme.inkTertiary.opacity(0.4)
+                             : lit || (hoverLights && hovering) ? Theme.inkPrimary
+                             : Theme.inkSecondary)
             .background(RoundedRectangle(cornerRadius: Theme.radius(forButton: size)).fill(fill))
             .contentShape(Rectangle())
     }
@@ -47,8 +46,8 @@ struct BarButton: View {
     var disabled: Bool = false
     var size: CGFloat = Theme.control
     var iconBox: CGFloat = Theme.icon
-    var hoverFill: Color = Theme.panelRaised.opacity(0.6)
-    var onFill: Color = Theme.accent
+    var hoverFill: Color = Theme.fillHighlight
+    var onFill: Color = Theme.fillHighlightStrong
     var lit: Bool = false
     var hoverLights: Bool = false
     let action: () -> Void
@@ -68,94 +67,125 @@ struct BarButton: View {
     }
 }
 
+/// The six kinds of pill button (the re-DS page's Twine / Button).
+enum PillKind {
+    /// Near-black, light in dark: the one thing a screen is for (Export,
+    /// Create new).
+    case primary
+    /// A half-point outline and no fill: most buttons in panels.
+    case outline
+    /// The highlight's fill.
+    case soft
+    /// Words alone, grey until the pointer comes.
+    case ghost
+    /// Olive, for what turns something on.
+    case accent
+    /// What cannot be undone (Delete for Good).
+    case danger
+
+    var fill: Color {
+        switch self {
+        case .primary: Theme.fillPrimary
+        case .outline, .ghost: .clear
+        case .soft: Theme.fillHighlight
+        case .accent: Theme.fillAccent
+        case .danger: Theme.fillDanger
+        }
+    }
+
+    var hoverFill: Color {
+        switch self {
+        case .primary: Theme.fillPrimaryHover
+        case .outline, .ghost: Theme.fillHighlight
+        case .soft: Theme.fillHighlightStrong
+        case .accent: Theme.fillAccentHover
+        case .danger: Theme.fillDangerHover
+        }
+    }
+
+    var ink: Color {
+        switch self {
+        case .primary: Theme.inkPrimaryInverse
+        case .outline, .soft: Theme.inkPrimary
+        case .ghost: Theme.inkSecondary
+        case .accent, .danger: Theme.inkOnAccent
+        }
+    }
+}
+
+/// A pill: 32 high, 14 in at each end, an icon and a word 6 apart.
+/// `wide` stretches it across its column with the words centred.
+struct PillButton: View {
+    let title: String
+    var icon: Icon?
+    var kind: PillKind = .outline
+    var wide: Bool = false
+    var disabled: Bool = false
+    var height: CGFloat = Theme.button
+    let action: () -> Void
+
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Theme.space6) {
+                if let icon { IconView(icon, size: Theme.icon) }
+                Text(title).font(ThemeFont.button).lineLimit(1).fixedSize()
+            }
+            .foregroundStyle(kind == .ghost && hovering && !disabled ? Theme.inkPrimary : kind.ink)
+            .padding(.horizontal, Theme.space14)
+            .frame(maxWidth: wide ? .infinity : nil)
+            .frame(height: height)
+            .background(Capsule().fill(hovering && !disabled ? kind.hoverFill : kind.fill))
+            .overlay {
+                if kind == .outline { Capsule().strokeBorder(Theme.borderControl, lineWidth: Theme.hairline) }
+            }
+            .opacity(disabled ? 0.4 : 1)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .onHover { hovering = $0 }
+        .accessibilityLabel(title)
+    }
+}
+
 /// A wide button with a word on it, for panels, where an icon alone would be
-/// a riddle.
+/// a riddle: an outline pill across its column.
 struct PanelButton: View {
     let title: String
     var icon: Icon?
     var disabled: Bool = false
     let action: () -> Void
 
-    @State private var hovering = false
-
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: Theme.space5) {
-                if let icon { IconView(icon, size: 16) }
-                Text(title).font(ThemeFont.label)
-                Spacer(minLength: 0)
-            }
-            .foregroundStyle(disabled ? Theme.textTertiary.opacity(0.45) : Theme.textSecondary)
-            .padding(.horizontal, Theme.space8)
-            .frame(height: Theme.button)
-            .background(RoundedRectangle(cornerRadius: Theme.radiusControl)
-                .fill(hovering && !disabled ? Theme.panelRaised : Theme.panelRaised.opacity(0.5)))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(disabled)
-        .onHover { hovering = $0 }
+        PillButton(title: title, icon: icon, kind: .outline, wide: true, disabled: disabled, action: action)
     }
 }
 
-/// mode switch beside it: Export, filled with the accent as Home's Create new
-/// is (10 December 2026, the user's request; it was as quiet as the switch).
-/// mode switch beside it and as quiet: Export.
+/// The button at the head of the inspector, beside the mode switch: Export,
+/// a primary pill.
 struct HeadButton: View {
     let title: String
     let action: () -> Void
 
-    @State private var hovering = false
-
     var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(ThemeFont.labelStrong)
-                .foregroundStyle(Theme.textOnColor)
-                .lineLimit(1)
-                .fixedSize()
-                .padding(.horizontal, Theme.space12)
-                .frame(height: Theme.panelRow + 4)
-                .background(RoundedRectangle(cornerRadius: Theme.radiusControl + 1)
-                    .fill(hovering ? Theme.accentHover : Theme.accent))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .accessibilityLabel(title)
+        PillButton(title: title, kind: .primary, action: action)
     }
 }
 
-/// The one button that does a panel's main thing, filled with the accent:
-/// Export. `quiet` gives it a plain button's colours in the same place, for
-/// what is not the main thing (Cancel while exporting).
+/// The one button that does a panel's main thing: Export, a primary pill
+/// across its column. `quiet` makes it an outline pill in the same place,
+/// for what is not the main thing (Cancel while exporting).
 struct PrimaryButton: View {
     let title: String
     var disabled: Bool = false
     var quiet: Bool = false
     let action: () -> Void
 
-    @State private var hovering = false
-
     var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(ThemeFont.labelStrong)
-                .foregroundStyle(quiet ? Theme.textPrimary : Theme.textOnColor.opacity(disabled ? 0.5 : 1))
-                .frame(maxWidth: .infinity)
-                .frame(height: Theme.primaryButton)
-                .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(fill))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(disabled)
-        .onHover { hovering = $0 }
-    }
-
-    /// The panel button's grounds when quiet, the accent's otherwise.
-    private var fill: Color {
-        if quiet { return hovering ? Theme.panelRaised : Theme.panelRaised.opacity(0.5) }
-        return disabled ? Theme.accent.opacity(0.4) : hovering ? Theme.accentHover : Theme.accent
+        PillButton(title: title, kind: quiet ? .outline : .primary, wide: true, disabled: disabled,
+                   height: Theme.primaryButton, action: action)
     }
 }
 
@@ -165,8 +195,8 @@ struct PrimaryButton: View {
 struct IconButton: View {
     let icon: Icon
     var help: String
-    var size: CGFloat = Theme.control
-    var iconBox: CGFloat = 15
+    var size: CGFloat = Theme.iconButton
+    var iconBox: CGFloat = Theme.iconRow
     let action: () -> Void
 
     @State private var hovering = false
@@ -175,11 +205,11 @@ struct IconButton: View {
     var body: some View {
         Button(action: action) {
             IconView(icon, size: iconBox)
-                .foregroundStyle(!isEnabled ? Theme.textTertiary : hovering ? Theme.textPrimary : Theme.textSecondary)
+                .foregroundStyle(!isEnabled ? Theme.inkTertiary : hovering ? Theme.inkPrimary : Theme.inkSecondary)
                 .opacity(isEnabled ? 1 : 0.4)
                 .frame(width: size, height: size)
                 .background(RoundedRectangle(cornerRadius: Theme.radiusControl)
-                    .fill(hovering && isEnabled ? Theme.panelRaised : .clear))
+                    .fill(hovering && isEnabled ? Theme.fillHighlight : .clear))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

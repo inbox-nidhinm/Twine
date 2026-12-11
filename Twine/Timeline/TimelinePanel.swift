@@ -17,7 +17,7 @@ struct TimelinePanel: View {
             HStack(spacing: 0) {
                 TransportBar(controller: controller, editor: editor)
                     .frame(width: TimelineRow.labelWidth - 1)
-                Rectangle().fill(Theme.border).frame(width: Theme.hairline)
+                Rectangle().fill(Theme.borderHairline).frame(width: Theme.hairline)
                 TimelineRuler(controller: controller, editor: editor)
             }
             .frame(height: Self.headerHeight)
@@ -66,7 +66,7 @@ struct SceneNameCard: View {
                 .focused($typing)
                 .padding(.horizontal, Theme.space8)
                 .frame(height: Theme.control)
-                .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(Theme.panelRaised))
+                .fieldGround()
                 .focusRing(typing)
                 .onSubmit {
                     controller.renameScene(scene.id, to: name)
@@ -98,15 +98,15 @@ private struct TransportBar: View {
             button(.stepForward, "Next frame (full stop; Shift for ten, Option for the next action edge)") { controller.step(1) }
             button(.jumpEnd, "Go to the end (End)") { controller.jumpToEnd() }
             BarButton(icon: .loop, help: editor.loops ? "Looping: playback starts over at the end" : "Stops at the end",
-                      isOn: editor.loops, size: Theme.transportButton, iconBox: Theme.transportIcon, hoverFill: .clear,
-                      onFill: Theme.chosen, hoverLights: true) { editor.loops.toggle() }
+                      isOn: editor.loops, size: Theme.transportButton, iconBox: Theme.transportIcon,
+                      onFill: Theme.fillHighlight) { editor.loops.toggle() }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    /// Small, and lit white under the pointer rather than filled.
+    /// 28 square, 8 round, the soft highlight under the pointer.
     private func button(_ icon: Icon, _ help: String, lit: Bool = false, _ action: @escaping () -> Void) -> some View {
-        BarButton(icon: icon, help: help, size: Theme.transportButton, iconBox: Theme.transportIcon, hoverFill: .clear,
-                  lit: lit, hoverLights: true, action: action)
+        BarButton(icon: icon, help: help, size: Theme.transportButton, iconBox: Theme.transportIcon,
+                  lit: lit, action: action)
     }
 }

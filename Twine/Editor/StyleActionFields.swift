@@ -291,7 +291,7 @@ struct StyleValueFields: View {
     // MARK: Glass
 
     @ViewBuilder private func glass(_ g: GlassAction) -> some View {
-        optionalStart(isSet: g.initial != nil, preview: IconView(.glass).foregroundStyle(Theme.textSecondary),
+        optionalStart(isSet: g.initial != nil, preview: IconView(.glass).foregroundStyle(Theme.inkSecondary),
                       set: { editing("Starting Glass", Self.glass { a, st in
                           // From no glass, it starts from the end at nothing,
                           // so only the strengths need raising.
@@ -456,7 +456,7 @@ struct StyleValueFields: View {
         }) {
             Text(count == 1 ? "1 point" : "\(count) points")
                 .font(ThemeFont.label)
-                .foregroundStyle(Theme.textTertiary)
+                .foregroundStyle(Theme.inkTertiary)
             Spacer(minLength: 0)
         }
     }
@@ -646,7 +646,7 @@ struct StyleValueFields: View {
         HStack(spacing: Theme.space8) {
             Text(title)
                 .font(ThemeFont.label)
-                .foregroundStyle(Theme.textSecondary)
+                .foregroundStyle(Theme.inkSecondary)
             Spacer(minLength: 0)
             if let swap, Accessory.self != EmptyView.self { SwapButton(action: swap) }
         }
@@ -679,7 +679,7 @@ struct StyleValueFields: View {
                     preview
                     Text("Current")
                         .font(ThemeFont.label)
-                        .foregroundStyle(Theme.textTertiary)
+                        .foregroundStyle(Theme.inkTertiary)
                     Spacer(minLength: 0)
                 }
             }
@@ -709,8 +709,8 @@ private struct WordsField: View {
             .lineLimit(1...4)
             .focused($focused)
             .padding(.horizontal, Theme.space8)
-            .padding(.vertical, Theme.space5)
-            .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(Theme.panelRaised))
+            .padding(.vertical, Theme.space6)
+            .fieldGround()
             .focusRing(focused)
             .onAppear { draft = text }
             .onChange(of: text) { _, now in if !focused { draft = now } }

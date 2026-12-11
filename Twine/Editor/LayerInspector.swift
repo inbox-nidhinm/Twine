@@ -453,15 +453,15 @@ private struct AnchorButton: View {
                     HStack(spacing: Theme.space3) {
                         ForEach(fractions, id: \.self) { fx in
                             Circle()
-                                .fill(chosen.map { $0.0 == fx && $0.1 == fy } ?? false ? Theme.textPrimary
-                                      : hovering ? Theme.textSecondary : Theme.textTertiary)
+                                .fill(chosen.map { $0.0 == fx && $0.1 == fy } ?? false ? Theme.inkPrimary
+                                      : hovering ? Theme.inkSecondary : Theme.inkTertiary)
                                 .frame(width: Theme.anchorDot, height: Theme.anchorDot)
                         }
                     }
                 }
             }
             .frame(width: Theme.control, height: Theme.control)
-            .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(hovering ? Theme.panelRaised : .clear))
+            .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(hovering ? Theme.fillHighlight : .clear))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -518,7 +518,7 @@ struct AnchorPicker: View {
         }
         .padding(Theme.menuPad)
         .frame(maxWidth: .infinity)
-        .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(Theme.panelRaised))
+        .fieldGround()
     }
 }
 
@@ -533,7 +533,7 @@ private struct AnchorDot: View {
     var body: some View {
         Button(action: pick) {
             Circle()
-                .fill(isChosen ? Theme.textPrimary : hovering ? Theme.textSecondary : Theme.textTertiary)
+                .fill(isChosen ? Theme.inkPrimary : hovering ? Theme.inkSecondary : Theme.inkTertiary)
                 .frame(width: isChosen ? 7 : 5, height: isChosen ? 7 : 5)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
@@ -716,7 +716,7 @@ struct MixedRow: View {
     var body: some View {
         Text(UnitField.mixedText)
             .font(ThemeFont.label)
-            .foregroundStyle(Theme.textTertiary)
+            .foregroundStyle(Theme.inkTertiary)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: Theme.control)
     }
@@ -1155,7 +1155,7 @@ private struct StrokeSettings: View {
         VStack(alignment: .leading, spacing: Theme.space6) {
             Text(title)
                 .font(ThemeFont.label)
-                .foregroundStyle(Theme.textSecondary)
+                .foregroundStyle(Theme.inkSecondary)
             content()
         }
     }
@@ -1311,10 +1311,10 @@ struct InspectorItemTitle: View {
     var body: some View {
         HStack(spacing: Theme.space6) {
             IconView(icon, size: Theme.iconRow)
-                .foregroundStyle(Theme.textTertiary)
+                .foregroundStyle(Theme.inkTertiary)
             Text(title)
                 .font(ThemeFont.label)
-                .foregroundStyle(Theme.textSecondary)
+                .foregroundStyle(Theme.inkSecondary)
             Spacer(minLength: 0)
         }
         .rowButton { IconButton(icon: .minus, help: "Remove", action: remove) }

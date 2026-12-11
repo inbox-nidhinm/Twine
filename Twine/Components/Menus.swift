@@ -21,11 +21,14 @@ struct MenuEntry: Identifiable {
     let kind: Kind
     /// An item's keys, shown at its end, as a system menu shows them.
     var shortcut: String? = nil
+    /// What cannot easily be undone (Delete, Move to Trash): drawn in the
+    /// danger ink, on the danger highlight under the pointer.
+    var danger = false
 
     static func item(_ title: String, icon: Icon? = nil, checked: Bool = false, disabled: Bool = false,
-                     shortcut: String? = nil, _ action: @escaping () -> Void) -> MenuEntry {
+                     shortcut: String? = nil, danger: Bool = false, _ action: @escaping () -> Void) -> MenuEntry {
         MenuEntry(kind: .item(title: title, icon: icon, checked: checked, disabled: disabled, action: action),
-                  shortcut: shortcut)
+                  shortcut: shortcut, danger: danger)
     }
 
     static let separator = MenuEntry(kind: .separator)
@@ -386,17 +389,19 @@ private struct MenuCard: View {
             ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
                 switch entry.kind {
                 case .separator:
-                    Rectangle().fill(Theme.rule).frame(height: Theme.hairline).padding(.vertical, Theme.space4)
+                    Rectangle().fill(Theme.borderHairline).frame(height: Theme.hairline)
+                        .padding(.vertical, Theme.space4).padding(.horizontal, Theme.space8)
                 case .header(let title):
                     Text(title)
-                        .font(ThemeFont.caption)
-                        .foregroundStyle(Theme.textTertiary)
-                        .padding(.horizontal, Theme.space6)
-                        .frame(height: Theme.control, alignment: .bottomLeading)
+                        .font(ThemeFont.menuLabel)
+                        .foregroundStyle(Theme.inkTertiary)
+                        .padding(.horizontal, Theme.space8)
+                        .padding(.bottom, Theme.space2)
+                        .frame(height: Theme.menuLabel, alignment: .bottomLeading)
                 case let .item(title, icon, checked, disabled, action):
                     // One highlight for the pointer and the arrow keys.
                     MenuItemRow(title: title, icon: icon, checked: checked, disabled: disabled, shortcut: entry.shortcut,
-                                lit: isLit(index), hover: { hover(index, $0) }) {
+                                danger: entry.danger, lit: isLit(index), hover: { hover(index, $0) }) {
                         close()
                         action()
                     }
@@ -415,7 +420,7 @@ private struct MenuCard: View {
         }
         .padding(Theme.menuPad)
         .frame(minWidth: Theme.menuMinWidth, alignment: .leading)
-        .floatingPanel(corner: Theme.radiusMenu, fill: Theme.dropdown)
+        .floatingPanel(corner: Theme.radiusMenu, fill: Theme.surfaceElevated)
     }
 }
 
@@ -425,6 +430,7 @@ private struct MenuItemRow: View {
     let checked: Bool
     let disabled: Bool
     var shortcut: String? = nil
+    var danger = false
     /// A submenu's row, with a chevron at its end.
     var opensMore = false
     /// Whether the pointer or the arrow keys are on this row.
@@ -434,11 +440,11 @@ private struct MenuItemRow: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: Theme.space6) {
+            HStack(spacing: Theme.space8) {
                 if let icon {
                     IconView(icon, size: Theme.iconRow)
                 } else {
-                    IconView(.check, size: Theme.iconSmall)
+                    IconView(.check, size: Theme.iconRow)
                         .opacity(checked ? 1 : 0)
                 }
                 Text(title)
@@ -448,20 +454,22 @@ private struct MenuItemRow: View {
                 if let shortcut {
                     Text(shortcut)
                         .font(ThemeFont.label)
-                        .foregroundStyle(lit && !disabled ? Theme.textPrimary.opacity(0.8) : Theme.textTertiary)
+                        .foregroundStyle(Theme.inkSecondary)
                         .lineLimit(1)
                         .fixedSize()
                 }
                 if opensMore {
                     Spacer(minLength: Theme.space20)
-                    IconView(.chevronRight, size: Theme.iconSmall)
+                    IconView(.chevronRight, size: Theme.iconRow)
+                        .foregroundStyle(Theme.inkSecondary)
                 }
             }
-            .foregroundStyle(disabled ? Theme.textTertiary.opacity(0.6) : Theme.textPrimary)
-            .padding(.horizontal, Theme.space6)
+            .foregroundStyle(danger ? Theme.inkDanger : Theme.inkPrimary)
+            .opacity(disabled ? 0.4 : 1)
+            .padding(.horizontal, Theme.space8)
             .frame(height: Theme.control)
             .background(RoundedRectangle(cornerRadius: Theme.radiusRow)
-                .fill(lit && !disabled ? Theme.accent : .clear))
+                .fill(!lit || disabled ? .clear : danger ? Theme.fillDangerHighlight : Theme.fillHighlight))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -484,7 +492,7 @@ struct MenuRow: View {
         VStack(alignment: .leading, spacing: Theme.space6) {
             Text(label)
                 .font(ThemeFont.label)
-                .foregroundStyle(Theme.textSecondary)
+                .foregroundStyle(Theme.inkSecondary)
                 .lineLimit(1)
             MenuField(value: value, entries: entries, isEnabled: isEnabled)
         }
@@ -499,10 +507,10 @@ struct MenuField: View {
     let value: String
     let entries: () -> [MenuEntry]
     var isEnabled = true
-    /// `Theme.control` to sit level with number fields in one row.
-    var height: CGFloat = Theme.panelRow + 4
-    /// A `PanelButton`'s grounds and words, to sit among them, as Home's
-    /// order menu does beside its New buttons.
+    /// A field's height, level with number fields in one row.
+    var height: CGFloat = Theme.control
+    /// An outline pill, to sit among buttons, as Home's order menu does
+    /// beside its Create button.
     var quiet = false
 
     @Environment(MenuHost.self) private var menus
@@ -520,18 +528,29 @@ struct MenuField: View {
             HStack(spacing: Theme.space6) {
                 Text(value)
                     .font(ThemeFont.label)
-                    .foregroundStyle(!isEnabled ? Theme.textTertiary : quiet ? Theme.textSecondary : Theme.textPrimary)
+                    .foregroundStyle(!isEnabled ? Theme.inkTertiary : quiet ? Theme.inkSecondary : Theme.inkPrimary)
                     .lineLimit(1)
                 Spacer(minLength: 0)
-                IconView(.chevronDown, size: Theme.iconSmall)
-                    .foregroundStyle(Theme.textTertiary)
+                IconView(.chevronDown, size: Theme.iconRow)
+                    .foregroundStyle(Theme.inkSecondary)
             }
-            .padding(.horizontal, Theme.space8)
+            .padding(.leading, Theme.space10)
+            .padding(.trailing, Theme.space8)
             .frame(height: height)
             .frame(maxWidth: .infinity)
-            .background(RoundedRectangle(cornerRadius: Theme.radiusControl)
-                .fill(quiet ? (hovering && isEnabled ? Theme.panelRaised : Theme.panelRaised.opacity(0.5))
-                            : hovering && isEnabled ? Theme.panelHover : Theme.panelRaised))
+            .background {
+                if quiet {
+                    Capsule().fill(hovering && isEnabled ? Theme.fillHighlight : .clear)
+                        .overlay(Capsule().strokeBorder(Theme.borderControl, lineWidth: Theme.hairline))
+                } else {
+                    RoundedRectangle(cornerRadius: Theme.radiusControl)
+                        .fill(Theme.surfaceElevated)
+                        .overlay(RoundedRectangle(cornerRadius: Theme.radiusControl)
+                            .fill(hovering && isEnabled ? Theme.fillHighlight : .clear))
+                        .overlay(RoundedRectangle(cornerRadius: Theme.radiusControl)
+                            .strokeBorder(Theme.borderField, lineWidth: Theme.hairline))
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

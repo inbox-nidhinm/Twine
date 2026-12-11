@@ -83,12 +83,12 @@ struct HexField: View {
             if showsHash {
                 Text("#")
                     .font(ThemeFont.unit)
-                    .foregroundStyle(Theme.fieldLabel)
+                    .foregroundStyle(Theme.inkTertiary)
             }
             TextField("", text: $text)
                 .textFieldStyle(.plain)
                 .font(ThemeFont.label)
-                .foregroundStyle(Theme.textPrimary)
+                .foregroundStyle(Theme.inkPrimary)
                 .autocorrectionDisabled()
                 .liftedFieldText()
                 .focused($focused)
@@ -101,10 +101,10 @@ struct HexField: View {
                 .onAppear { text = color.hex6 }
                 .onChange(of: color) { old, now in if !focused || text == old.hex6 { text = now.hex6 } }
         }
-        .padding(.horizontal, Theme.space8)
+        .modifier(FieldInsets())
         .frame(height: Theme.control)
         .frame(maxWidth: .infinity)
-        .background(RoundedRectangle(cornerRadius: corner).fill(Theme.panelRaised))
+        .fieldGround(corner: corner)
         .focusRing(focused, corner: corner)
         .overlay {
             if !focused { ClickToType { ScrubSurface.focus { focused = true } } }

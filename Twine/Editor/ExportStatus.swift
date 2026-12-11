@@ -19,7 +19,7 @@ struct ExportStatus: View {
                     Text("\(Int((progress * 100).rounded(.down)))%")
                         .font(ThemeFont.label)
                         .monospacedDigit()
-                        .foregroundStyle(Theme.textSecondary)
+                        .foregroundStyle(Theme.inkSecondary)
                         .frame(width: 30, alignment: .trailing)
                     IconButton(icon: .close, help: "Cancel the export") { session.cancel() }
                 }
@@ -27,10 +27,10 @@ struct ExportStatus: View {
             } else if let url = session.finished {
                 HStack(spacing: Theme.space8) {
                     IconView(.check, size: Theme.iconRow)
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(Theme.inkAccent)
                     Text(url.lastPathComponent)
                         .font(ThemeFont.label)
-                        .foregroundStyle(Theme.textPrimary)
+                        .foregroundStyle(Theme.inkPrimary)
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .frame(maxWidth: 200, alignment: .leading)
@@ -58,11 +58,11 @@ private struct ProgressTrack: View {
 
     var body: some View {
         Capsule()
-            .fill(Theme.panelRaised)
+            .fill(Theme.fillHighlightStrong)
             .overlay(alignment: .leading) {
                 GeometryReader { proxy in
                     Capsule()
-                        .fill(Theme.accent)
+                        .fill(Theme.fillAccent)
                         .frame(width: max(Theme.progressBar, proxy.size.width * min(max(value, 0), 1)))
                 }
             }
@@ -84,11 +84,11 @@ struct NoticeCard: View {
             case .note: EmptyView()
             case .working(let fraction): Loader(fraction: fraction)
             case .done: IconView(.check, size: Theme.loader, lineWidth: Theme.checkStroke)
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(Theme.inkAccent)
             }
             Text(notice.text)
                 .font(ThemeFont.label)
-                .foregroundStyle(Theme.textPrimary)
+                .foregroundStyle(Theme.inkPrimary)
                 .lineLimit(4)
                 .frame(maxWidth: 420, alignment: .leading)
             IconButton(icon: .close, help: "Dismiss", action: dismiss)
@@ -110,7 +110,7 @@ private struct Loader: View {
 
     var body: some View {
         ZStack {
-            Circle().stroke(Theme.panelRaised, lineWidth: Theme.loaderLine)
+            Circle().stroke(Theme.fillHighlightStrong, lineWidth: Theme.loaderLine)
             if let fraction {
                 arc(to: fraction)
                     .rotationEffect(.degrees(-90))
@@ -128,6 +128,6 @@ private struct Loader: View {
     private func arc(to end: Double) -> some View {
         Circle()
             .trim(from: 0, to: end)
-            .stroke(Theme.accent, style: StrokeStyle(lineWidth: Theme.loaderLine, lineCap: .round))
+            .stroke(Theme.inkAccent, style: StrokeStyle(lineWidth: Theme.loaderLine, lineCap: .round))
     }
 }

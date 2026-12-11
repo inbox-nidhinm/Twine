@@ -3,11 +3,12 @@ import AppKit
 import Theme
 
 extension View {
-    /// The card every panel, bar and popup is drawn on. Each one floats over the
+    /// The card every pop-up, menu and dialog is drawn on: elevated, with a
+    /// half-point hairline and a soft shadow. Each one floats over the
     /// canvas, so each needs its own edge: a border alone reads as a seam and a
     /// shadow alone as a smudge. A card lying flat on a page, as Settings'
     /// are, takes no shadow.
-    func floatingPanel(corner: CGFloat = Theme.radiusPanel, shadow: Bool = true, fill: Color = Theme.panel) -> some View {
+    func floatingPanel(corner: CGFloat = Theme.radiusPanel, shadow: Bool = true, fill: Color = Theme.surfaceElevated) -> some View {
         // The cursor area sits behind the fill, where it can never take a click.
         // It is there to claim the app's arrow back from a canvas underneath.
         background(CursorArea())
@@ -18,7 +19,7 @@ extension View {
                 .grained()
                 .clipShape(RoundedRectangle(cornerRadius: corner)))
             .overlay(RoundedRectangle(cornerRadius: corner)
-                .strokeBorder(Theme.border, lineWidth: Theme.hairline))
+                .strokeBorder(Theme.borderHairline, lineWidth: Theme.hairline))
             .clipShape(RoundedRectangle(cornerRadius: corner))
             .shadow(color: shadow ? Theme.shadow : .clear, radius: shadow ? Theme.shadowRadius : 0, y: shadow ? Theme.shadowY : 0)
     }
@@ -26,13 +27,13 @@ extension View {
 
 extension View {
     /// A panel that meets its neighbours edge to edge (8 December 2026):
-    /// the panel's ground with no corners, border or shadow of its own, and
+    /// the sunken ground with no corners, border or shadow of its own, and
     /// a hairline along the one `edge` where it meets the canvas.
     func flushPanel(edge: Edge) -> some View {
         background(CursorArea())
-            .background(Theme.panel.grained())
+            .background(Theme.surfaceSunken.grained())
             .overlay(alignment: Alignment(edge)) {
-                Rectangle().fill(Theme.border)
+                Rectangle().fill(Theme.borderHairline)
                     .frame(width: edge == .leading || edge == .trailing ? Theme.hairline : nil,
                            height: edge == .top || edge == .bottom ? Theme.hairline : nil)
                     .allowsHitTesting(false)
@@ -99,7 +100,7 @@ struct PopupCard<Accessory: View, Content: View>: View {
         CardChrome(width: width, header: {
             Text(title)
                 .font(ThemeFont.labelStrong)
-                .foregroundStyle(Theme.textPrimary)
+                .foregroundStyle(Theme.inkPrimary)
             Spacer(minLength: 0)
             accessory()
         }, content: content)
@@ -123,7 +124,7 @@ struct CardChrome<Header: View, Content: View>: View {
                 .padding(.leading, headerInset)
                 .padding(.trailing, Theme.panelPad)
                 .frame(height: Theme.cardHeader)
-                .overlay(alignment: .bottom) { Rectangle().fill(Theme.border).frame(height: Theme.hairline) }
+                .overlay(alignment: .bottom) { Rectangle().fill(Theme.borderHairline).frame(height: Theme.hairline) }
 
             VStack(alignment: .leading, spacing: Theme.space8) { content() }
                 .padding(Theme.panelPad)
@@ -133,9 +134,8 @@ struct CardChrome<Header: View, Content: View>: View {
     }
 }
 
-/// One page's name in a card's header: grey, and white on a raised ground
-/// while its page shows. Not a segmented switch: just the words, as
-/// Figma's type settings name their pages.
+/// One page's name in a card's header: a small button, the current one on
+/// the strong highlight (the re-DS page's rule). Not a segmented switch.
 struct CardTab: View {
     let title: String
     let isOn: Bool
@@ -150,11 +150,11 @@ struct CardTab: View {
         Button(action: action) {
             Text(title)
                 .font(isOn ? ThemeFont.labelStrong : ThemeFont.label)
-                .foregroundStyle(isOn || hovering ? Theme.textPrimary : Theme.textSecondary)
+                .foregroundStyle(isOn || hovering ? Theme.inkPrimary : Theme.inkSecondary)
                 .padding(.horizontal, Self.pad)
                 .frame(height: Theme.control)
                 .background(RoundedRectangle(cornerRadius: Theme.radiusControl)
-                    .fill(isOn ? Theme.panelRaised : hovering ? Theme.rowHover : .clear))
+                    .fill(isOn ? Theme.fillHighlightStrong : hovering ? Theme.fillHighlight : .clear))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -369,8 +369,7 @@ func makeChromelessWindow(size: NSSize, minSize: NSSize) -> ChromelessWindow {
                                   backing: .buffered, defer: false)
     window.titlebarAppearsTransparent = true
     window.titleVisibility = .hidden
-    window.appearance = NSAppearance(named: .darkAqua)
-    window.backgroundColor = NSColor(Theme.canvas)
+    window.backgroundColor = NSColor(Theme.surfaceGround)
     window.sizeFloor = minSize
     window.isRestorable = false
     window.center()

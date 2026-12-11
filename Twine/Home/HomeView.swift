@@ -58,7 +58,7 @@ struct HomeView: View {
                     shelf
                 }
             }
-            .background(Theme.canvas.grained())
+            .background(Theme.surfaceGround.grained())
             // The app's arrow everywhere, never the system's.
             .background(CursorArea())
             .overlay(alignment: .top) {
@@ -113,8 +113,7 @@ struct HomeView: View {
         .animation(.easeOut(duration: 0.12), value: library.search != nil)
         .animation(.easeOut(duration: 0.2), value: OnboardingState.shared.isShowing)
         .ignoresSafeArea()
-        .preferredColorScheme(.dark)
-        .tint(Theme.accent)
+        .tint(Theme.fillAccent)
     }
 
     // MARK: Sidebar
@@ -141,12 +140,12 @@ struct HomeView: View {
                 Text("Twine")
                     .displayTitle(21)
             }
-            .foregroundStyle(Theme.textPrimary)
+            .foregroundStyle(Theme.inkPrimary)
             .padding(.horizontal, Theme.panelPad + Theme.homeSidebarInset)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: titleBlock)
 
-            Rectangle().fill(Theme.border)
+            Rectangle().fill(Theme.borderHairline)
                 .frame(height: Theme.hairline)
                 .padding(.bottom, Theme.rowGap)
 
@@ -169,7 +168,7 @@ struct HomeView: View {
                         }
                     // Parts the two from the folders. Inset as far as the
                     // rows' words, not across the whole sidebar.
-                    Rectangle().fill(Theme.border)
+                    Rectangle().fill(Theme.borderHairline)
                         .frame(height: Theme.hairline)
                         .padding(.horizontal, Theme.panelPad + Theme.homeSidebarInset)
                         .padding(.vertical, Theme.rowGap)
@@ -193,7 +192,7 @@ struct HomeView: View {
             .frame(maxHeight: .infinity)
 
             // Parts the list from Settings, as the title is parted from it.
-            Rectangle().fill(Theme.border)
+            Rectangle().fill(Theme.borderHairline)
                 .frame(height: Theme.hairline)
                 .padding(.top, Theme.rowGap)
                 .padding(.bottom, Theme.homeFootPad)
@@ -231,12 +230,12 @@ struct HomeView: View {
                     .lineLimit(1)
                 Spacer(minLength: 0)
             }
-            .foregroundStyle(on ? Theme.textPrimary : dim ? Theme.textTertiary : Theme.textSecondary)
+            .foregroundStyle(on ? Theme.inkPrimary : dim ? Theme.inkTertiary : Theme.inkSecondary)
             // As far in on the right as on the left.
             .padding(.horizontal, Theme.panelPad + Theme.homeSidebarInset)
             .frame(height: Theme.listRow)
             .background(RoundedRectangle(cornerRadius: Theme.radiusRow)
-                .fill(on ? Theme.rowSelected : hoveredRow == title ? Theme.rowHover : .clear)
+                .fill(on ? Theme.fillHighlight : hoveredRow == title ? Theme.fillHighlight : .clear)
                 .padding(.horizontal, Theme.rowGap))
             .padding(.vertical, gap / 2)
             .contentShape(Rectangle())
@@ -258,12 +257,13 @@ struct HomeView: View {
                 .font(ThemeFont.label)
                 .focused($folderFocused)
         }
-        .foregroundStyle(Theme.textPrimary)
+        .foregroundStyle(Theme.inkPrimary)
         // As far in on the right as on the left.
         .padding(.horizontal, Theme.panelPad + Theme.homeSidebarInset)
         .frame(height: Theme.listRow)
         .background(RoundedRectangle(cornerRadius: Theme.radiusRow)
-            .fill(Theme.panelRaised)
+            .fill(Theme.surfaceElevated)
+            .overlay(RoundedRectangle(cornerRadius: Theme.radiusRow).strokeBorder(Theme.borderField, lineWidth: Theme.hairline))
             .padding(.horizontal, Theme.rowGap))
         .padding(.vertical, Theme.homeSidebarGap / 2)
         .onAppear { DispatchQueue.main.async { folderFocused = true } }
@@ -308,7 +308,7 @@ struct HomeView: View {
                     .item("Show in Finder") { library.reveal(folder) },
                     .separator,
                     // The count says what goes with it, before the click.
-                    .item(n > 0 ? "Move Folder to Trash  (\(n) project\(n == 1 ? "" : "s"))" : "Move Folder to Trash") {
+                    .item(n > 0 ? "Move Folder to Trash  (\(n) project\(n == 1 ? "" : "s"))" : "Move Folder to Trash", danger: true) {
                         library.moveToTrash(folder)
                     },
                 ]
@@ -325,8 +325,8 @@ struct HomeView: View {
     /// A row lights up while a card is held over it.
     private func dropHighlight(_ url: URL) -> some View {
         RoundedRectangle(cornerRadius: Theme.radiusRow)
-            .strokeBorder(Theme.accent, lineWidth: Theme.line)
-            .background(RoundedRectangle(cornerRadius: Theme.radiusRow).fill(Theme.rowCurrent))
+            .strokeBorder(Theme.inkAccent, lineWidth: Theme.line)
+            .background(RoundedRectangle(cornerRadius: Theme.radiusRow).fill(Theme.fillHighlight))
             .padding(.horizontal, Theme.rowGap)
             .padding(.vertical, Theme.homeSidebarGap / 2)
             .opacity(dropTarget == url ? 1 : 0)
@@ -361,7 +361,7 @@ struct HomeView: View {
             HStack(alignment: .center) {
                 Text(library.showsTrash ? "Trash" : library.folders.first { $0.url == library.selectedFolder }?.name ?? "All Projects")
                     .displayTitle(21)
-                    .foregroundStyle(Theme.textPrimary)
+                    .foregroundStyle(Theme.inkPrimary)
                 Spacer(minLength: 0)
                 // Search is the tab bar's, at its right end (9 December
                 // 2026): the field that narrowed the shelf went with it.
@@ -374,12 +374,12 @@ struct HomeView: View {
                     }
                 }
                 // Cards or a list, beside the order.
-                HStack(spacing: Theme.trayPad) {
+                HStack(spacing: 0) {
                     ViewModeButton(icon: .group, help: "Show as cards", on: !library.showsList) { library.showsList = false }
                     ViewModeButton(icon: .textAlignLeft, help: "Show as a list", on: library.showsList) { library.showsList = true }
                 }
-                .padding(Theme.trayPad)
-                .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(Theme.panelRaised.opacity(0.5)))
+                .background(Capsule().fill(Theme.surfaceSunken))
+                .overlay(Capsule().strokeBorder(Theme.borderControl, lineWidth: Theme.hairline))
                 if library.showsTrash {
                     // Asks before deleting anything.
                     PanelButton(title: "Empty Trash", icon: .trash, disabled: library.trashed.isEmpty) { library.emptyTrash() }
@@ -402,12 +402,12 @@ struct HomeView: View {
             .contentShape(Rectangle())
             .gesture(WindowDragGesture())
 
-            Rectangle().fill(Theme.border).frame(height: Theme.hairline)
+            Rectangle().fill(Theme.borderHairline).frame(height: Theme.hairline)
 
             if library.showsTrash && library.shownItems.isEmpty {
                 Text(library.filter.isEmpty ? "Trash is empty" : "Nothing in the Trash by that name")
                     .font(ThemeFont.label)
-                    .foregroundStyle(Theme.textTertiary)
+                    .foregroundStyle(Theme.inkTertiary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
             ScrollView {
@@ -442,7 +442,7 @@ struct HomeView: View {
                 IconView(.plus, size: Theme.icon)
                 Text("New Project").font(ThemeFont.label)
             }
-            .foregroundStyle(Theme.textSecondary)
+            .foregroundStyle(Theme.inkSecondary)
             .frame(width: side, height: side)
             .background(RoundedRectangle(cornerRadius: thumbRadius)
                 .strokeBorder(Theme.edge, style: StrokeStyle(lineWidth: Theme.hairline, dash: [5, 4])))
@@ -471,7 +471,7 @@ struct HomeView: View {
                     HStack(spacing: Theme.space6) {
                         Text(item.name)
                             .font(ThemeFont.label)
-                            .foregroundStyle(Theme.textPrimary)
+                            .foregroundStyle(Theme.inkPrimary)
                             .lineLimit(1)
                         if library.isLatest(item) { LatestTag() }
                     }
@@ -483,7 +483,7 @@ struct HomeView: View {
                     Text([library.selectedFolder == nil ? item.folder?.lastPathComponent : nil,
                           when(item)].compactMap { $0 }.joined(separator: " · "))
                         .font(ThemeFont.caption)
-                        .foregroundStyle(Theme.textTertiary)
+                        .foregroundStyle(Theme.inkTertiary)
                         .lineLimit(1)
                         .padding(.top, Theme.space3)
                 }
@@ -494,8 +494,8 @@ struct HomeView: View {
         .padding(.top, cardPad)
         .padding(.bottom, cardFoot)
         .frame(maxWidth: .infinity, alignment: .leading)
-        // The sidebar's own colour under the pointer, and nothing otherwise.
-        .background(RoundedRectangle(cornerRadius: Theme.radiusPanel).fill(lit ? Theme.panel : .clear))
+        // The soft highlight under the pointer, and nothing otherwise.
+        .background(RoundedRectangle(cornerRadius: Theme.radiusPanel).fill(lit ? Theme.fillHighlight : .clear))
         .projectActions(item, in: self)
     }
 
@@ -512,24 +512,24 @@ struct HomeView: View {
             } else {
                 Text(item.name)
                     .font(ThemeFont.label)
-                    .foregroundStyle(Theme.textPrimary)
+                    .foregroundStyle(Theme.inkPrimary)
                     .lineLimit(1)
                 if library.isLatest(item) { LatestTag() }
             }
             Spacer(minLength: Theme.space12)
             Text(library.selectedFolder == nil ? item.folder?.lastPathComponent ?? "" : "")
                 .font(ThemeFont.caption)
-                .foregroundStyle(Theme.textTertiary)
+                .foregroundStyle(Theme.inkTertiary)
                 .lineLimit(1)
             Text(when(item))
                 .font(ThemeFont.caption)
-                .foregroundStyle(Theme.textTertiary)
+                .foregroundStyle(Theme.inkTertiary)
                 .lineLimit(1)
                 .frame(width: Theme.homeListDate, alignment: .trailing)
         }
         .padding(.horizontal, Theme.space8)
         .padding(.vertical, Theme.space6)
-        .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(lit ? Theme.panel : .clear))
+        .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(lit ? Theme.fillHighlight : .clear))
         .projectActions(item, in: self)
     }
 
@@ -546,11 +546,11 @@ struct HomeView: View {
         TextField("", text: $draft)
             .textFieldStyle(.plain)
             .font(ThemeFont.label)
-            .foregroundStyle(Theme.textPrimary)
+            .foregroundStyle(Theme.inkPrimary)
             .focused($renameFocused)
             .padding(.horizontal, Theme.space6)
             .frame(height: Theme.panelRow - 2)
-            .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(Theme.panelRaised))
+            .fieldGround()
             .onAppear { DispatchQueue.main.async { renameFocused = true } }
             .onSubmit { commitRename(item) }
             .onExitCommand { renaming = nil }
@@ -578,7 +578,7 @@ struct HomeView: View {
                 .item("Show in Finder") { library.reveal(item) },
                 .item("Info") { library.info = item },
                 .separator,
-                .item("Delete for Good…") { library.deleteForever(item) },
+                .item("Delete for Good…", danger: true) { library.deleteForever(item) },
             ] : [
                 .item("Open") { library.open(item) },
                 .item("Rename") {
@@ -593,7 +593,7 @@ struct HomeView: View {
                 .item("Show in Finder") { library.reveal(item) },
                 .item("Info") { library.info = item },
                 .separator,
-                .item("Move to Trash") { library.moveToTrash(item) },
+                .item("Move to Trash", danger: true) { library.moveToTrash(item) },
             ]
         }
     }
@@ -679,7 +679,7 @@ struct ProjectThumbnail: View {
         } else if let composition = item.composition {
             Rectangle().fill(composition.background.color.opaque)
         } else {
-            Rectangle().fill(Theme.panelRaised)
+            Rectangle().fill(Theme.fillHighlight)
         }
     }
 }
@@ -705,17 +705,18 @@ private struct HeaderMenuButton: View {
             HStack(spacing: Theme.space6) {
                 IconView(icon, size: Theme.iconRow)
                 if let title {
-                    Text(title).font(primary ? ThemeFont.labelStrong : ThemeFont.label)
+                    Text(title).font(ThemeFont.button)
                     // It opens a menu, and says so.
-                    if primary { IconView(.chevronDown, size: Theme.iconSmall) }
+                    if primary { IconView(.chevronDown, size: Theme.iconRow) }
                 }
             }
-            .foregroundStyle(primary ? Theme.textOnColor : hovering ? Theme.textPrimary : Theme.textSecondary)
-            .padding(.horizontal, title == nil ? 0 : Theme.space12)
+            .foregroundStyle(primary ? Theme.inkPrimaryInverse : hovering ? Theme.inkPrimary : Theme.inkSecondary)
+            .padding(.horizontal, title == nil ? 0 : Theme.space14)
             .frame(minWidth: Theme.button)
             .frame(height: Theme.button)
-            .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(fill))
-            .contentShape(Rectangle())
+            .background(Capsule().fill(fill))
+            .overlay { if !primary { Capsule().strokeBorder(Theme.borderControl, lineWidth: Theme.hairline) } }
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .fixedSize()
@@ -726,8 +727,8 @@ private struct HeaderMenuButton: View {
     }
 
     private var fill: Color {
-        if primary { return hovering ? Theme.accentHover : Theme.accent }
-        return hovering ? Theme.panelRaised : Theme.panelRaised.opacity(0.5)
+        if primary { return hovering ? Theme.fillPrimaryHover : Theme.fillPrimary }
+        return hovering ? Theme.fillHighlight : .clear
     }
 }
 
@@ -750,9 +751,10 @@ private struct ViewModeButton: View {
     var body: some View {
         Button(action: action) {
             IconView(icon, size: Theme.iconRow)
-                .foregroundStyle(on || hovering ? Theme.textPrimary : Theme.textTertiary)
-                .frame(width: Theme.button - Theme.trayPad * 2, height: Theme.button - Theme.trayPad * 2)
-                .background(RoundedRectangle(cornerRadius: Theme.radiusRow).fill(on ? Theme.chosen : .clear))
+                .foregroundStyle(on ? Theme.inkSecondaryStrong : hovering ? Theme.inkPrimary : Theme.inkSecondary)
+                .frame(width: Theme.button + Theme.space8, height: Theme.button)
+                .background(Capsule().fill(on ? Theme.borderControl : .clear))
+                .overlay(Capsule().strokeBorder(on ? Theme.borderControl : .clear, lineWidth: Theme.hairline))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -773,11 +775,11 @@ struct LatestTag: View {
         Text("PROD")
             .font(ThemeFont.tag)
             .kerning(Theme.hairline / 2)
-            .foregroundStyle(Theme.textTertiary)
+            .foregroundStyle(Theme.inkTertiary)
             .padding(.horizontal, Theme.space4)
             .frame(height: Theme.latestTag)
             .overlay(RoundedRectangle(cornerRadius: Theme.radiusRow)
-                .strokeBorder(Theme.textTertiary, lineWidth: Theme.hairline))
+                .strokeBorder(Theme.inkTertiary, lineWidth: Theme.hairline))
             .fixedSize()
             .accessibilityLabel("Production")
     }

@@ -67,7 +67,7 @@ struct NewTabView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("New project")
                         .displayTitle(24)
-                        .foregroundStyle(Theme.textPrimary)
+                        .foregroundStyle(Theme.inkPrimary)
                         .padding(.bottom, Theme.space20)
 
                     HStack(spacing: Theme.space12) {
@@ -85,7 +85,7 @@ struct NewTabView: View {
 
                     Text(searching ? "Projects" : "Recent")
                         .font(ThemeFont.label)
-                        .foregroundStyle(Theme.textTertiary)
+                        .foregroundStyle(Theme.inkTertiary)
                         .padding(.horizontal, Theme.space8)
                         .padding(.bottom, Theme.space4)
 
@@ -93,7 +93,7 @@ struct NewTabView: View {
                     if found.isEmpty {
                         Text(searching ? "No project has that name" : "No projects yet")
                             .font(ThemeFont.label)
-                            .foregroundStyle(Theme.textTertiary)
+                            .foregroundStyle(Theme.inkTertiary)
                             .padding(.horizontal, Theme.space8)
                             .frame(height: Theme.listRow)
                     }
@@ -104,7 +104,7 @@ struct NewTabView: View {
                 .padding(.bottom, Theme.space20)
                 .frame(maxWidth: .infinity)
             }
-            .background(Theme.canvas.grained())
+            .background(Theme.surfaceGround.grained())
             .background(CursorArea())
             .overlay(alignment: .top) {
                 if let text = library.notice {
@@ -133,8 +133,7 @@ struct NewTabView: View {
         .animation(.easeOut(duration: 0.14), value: library.pickingTemplate)
         .animation(.easeOut(duration: 0.12), value: library.search != nil)
         .ignoresSafeArea()
-        .preferredColorScheme(.dark)
-        .tint(Theme.accent)
+        .tint(Theme.fillAccent)
     }
 
     private var searching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -164,11 +163,11 @@ struct NewTabView: View {
     private var searchField: some View {
         HStack(spacing: Theme.space10) {
             IconView(.search, size: Theme.searchIcon)
-                .foregroundStyle(Theme.textTertiary)
+                .foregroundStyle(Theme.inkTertiary)
             TextField("Search projects", text: $query)
                 .textFieldStyle(.plain)
                 .font(ThemeFont.search)
-                .foregroundStyle(Theme.textPrimary)
+                .foregroundStyle(Theme.inkPrimary)
                 .autocorrectionDisabled()
                 // Return opens the first project found.
                 .onSubmit { if searching, let first = projects.first { library.open(first) } }
@@ -179,7 +178,7 @@ struct NewTabView: View {
         }
         .padding(.horizontal, Theme.panelPad + 2)
         .frame(height: Theme.searchField)
-        .background(RoundedRectangle(cornerRadius: Theme.radiusPanel).fill(Theme.panelRaised))
+        .fieldGround(corner: Theme.radiusPanel)
     }
 
     private func row(_ item: Library.Item) -> some View {
@@ -189,20 +188,20 @@ struct NewTabView: View {
                     .frame(width: Theme.newTabThumb, height: Theme.newTabThumb * 9 / 16)
                 Text(item.name)
                     .font(ThemeFont.label)
-                    .foregroundStyle(Theme.textPrimary)
+                    .foregroundStyle(Theme.inkPrimary)
                     .lineLimit(1)
                 if library.isLatest(item) { LatestTag() }
                 Spacer(minLength: Theme.space12)
                 Text([item.folder?.lastPathComponent,
                       item.modified.formatted(date: .abbreviated, time: .omitted)].compactMap { $0 }.joined(separator: " · "))
                     .font(ThemeFont.caption)
-                    .foregroundStyle(Theme.textTertiary)
+                    .foregroundStyle(Theme.inkTertiary)
                     .lineLimit(1)
             }
             .padding(.horizontal, Theme.space8)
             .padding(.vertical, Theme.space6)
             .background(RoundedRectangle(cornerRadius: Theme.radiusControl)
-                .fill(hovered == item.url ? Theme.rowHover : .clear))
+                .fill(hovered == item.url ? Theme.fillHighlight : .clear))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -228,11 +227,13 @@ private struct OptionTile: View {
                 Text(title)
                     .font(ThemeFont.label)
             }
-            .foregroundStyle(hovering ? Theme.textPrimary : Theme.textSecondary)
+            .foregroundStyle(hovering ? Theme.inkPrimary : Theme.inkSecondary)
             .frame(maxWidth: .infinity)
             .frame(height: Theme.newTabTile)
             .background(RoundedRectangle(cornerRadius: Theme.radiusPanel)
-                .fill(hovering ? Theme.panelHover : Theme.panelRaised))
+                .fill(Theme.surfaceElevated)
+                .overlay(RoundedRectangle(cornerRadius: Theme.radiusPanel).fill(hovering ? Theme.fillHighlight : .clear)))
+            .overlay(RoundedRectangle(cornerRadius: Theme.radiusPanel).strokeBorder(Theme.borderHairline, lineWidth: Theme.hairline))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

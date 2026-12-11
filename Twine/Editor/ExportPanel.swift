@@ -51,7 +51,7 @@ struct ExportPanel: View {
             settingsColumn
                 .frame(width: Theme.exportColumn)
             Rectangle()
-                .fill(Theme.border)
+                .fill(Theme.borderHairline)
                 .frame(width: Theme.hairline)
             stage
         }
@@ -63,7 +63,7 @@ struct ExportPanel: View {
         }
         .floatingPanel()
         .padding(Theme.floatInset)
-        .background(Theme.canvas.grained().ignoresSafeArea())
+        .background(Theme.surfaceGround.grained().ignoresSafeArea())
         // Clicks never reach the canvas underneath.
         .contentShape(Rectangle())
         .onAppear(perform: setUp)
@@ -104,7 +104,7 @@ struct ExportPanel: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(title)
                 .font(ThemeFont.display(Theme.exportTitle))
-                .foregroundStyle(Theme.textPrimary)
+                .foregroundStyle(Theme.inkPrimary)
                 .lineLimit(2)
                 .padding(.horizontal, Theme.panelPad)
                 // Under the tab bar, which has the window's buttons.
@@ -139,7 +139,7 @@ struct ExportPanel: View {
         VStack(alignment: .leading, spacing: Theme.space8) {
             Text("Export format")
                 .font(ThemeFont.label)
-                .foregroundStyle(Theme.textSecondary)
+                .foregroundStyle(Theme.inkSecondary)
             if !settings.format.isLottie {
                 MenuField(value: sizeTitle, entries: sizeEntries)
             }
@@ -211,7 +211,7 @@ struct ExportPanel: View {
                 } label: {
                     Text("Show \(url.lastPathComponent) in Finder")
                         .font(ThemeFont.label)
-                        .foregroundStyle(Theme.textSecondary)
+                        .foregroundStyle(Theme.inkSecondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .frame(maxWidth: .infinity)
@@ -531,10 +531,9 @@ private struct PreviewControls: View {
         HStack(spacing: Theme.panelPad * 2) {
             Button { player.toggle() } label: {
                 IconView(player.isPlaying ? .pause : .play, size: Theme.icon)
-                    .foregroundStyle(Theme.textPrimary)
+                    .foregroundStyle(Theme.inkPrimary)
                     .frame(width: Theme.previewButton, height: Theme.previewButton)
-                    .background(RoundedRectangle(cornerRadius: Theme.radiusControl)
-                        .fill(hovering ? Theme.panelHover : Theme.panelRaised))
+                    .background(Circle().fill(hovering ? Theme.fillHighlightStrong : Theme.fillHighlight))
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -543,8 +542,8 @@ private struct PreviewControls: View {
 
             GeometryReader { proxy in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Theme.panelRaised)
-                    Capsule().fill(Theme.accent)
+                    Capsule().fill(Theme.fillHighlightStrong)
+                    Capsule().fill(Theme.fillAccent)
                         .frame(width: max(Theme.progressBar, proxy.size.width * player.fraction))
                 }
                 .frame(height: Theme.progressBar)
@@ -560,7 +559,7 @@ private struct PreviewControls: View {
             Text(clock(player.time))
                 .font(ThemeFont.title)
                 .monospacedDigit()
-                .foregroundStyle(Theme.textPrimary)
+                .foregroundStyle(Theme.inkPrimary)
         }
     }
 
@@ -755,7 +754,7 @@ private struct Figures: View {
             ForEach(Array(text.enumerated()), id: \.offset) { _, character in
                 Text(String(character))
                     .font(ThemeFont.display(size, .extraLight))
-                    .foregroundStyle(Theme.textPrimary)
+                    .foregroundStyle(Theme.inkPrimary)
                     .fixedSize()
                     .frame(width: character.isNumber ? ThemeFont.displayDigitWidth(size, .extraLight) : nil)
             }

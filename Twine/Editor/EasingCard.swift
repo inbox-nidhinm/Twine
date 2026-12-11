@@ -126,7 +126,7 @@ struct EasingCard: View {
         ZStack {
             title()
                 .font(ThemeFont.labelStrong)
-                .foregroundStyle(Theme.textPrimary)
+                .foregroundStyle(Theme.inkPrimary)
                 .frame(maxWidth: .infinity, alignment: back == nil ? .leading : .center)
             if let back {
                 IconButton(icon: .chevronLeft, help: "Back to the easings", action: back)
@@ -135,7 +135,7 @@ struct EasingCard: View {
         }
         .padding(.horizontal, back == nil ? Theme.panelPad : Theme.panelPad - 6)
         .frame(height: Theme.cardHeader)
-        .overlay(alignment: .bottom) { Rectangle().fill(Theme.border).frame(height: Theme.hairline) }
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.borderHairline).frame(height: Theme.hairline) }
     }
 }
 
@@ -171,11 +171,11 @@ private struct EasingTile: View {
                                     // Half the square for 0 to 1, room above and
                                     // below for curves that pass the ends.
                                     EasingPath(easing: easing, low: -0.5, high: 1.5)
-                                        .stroke(Theme.textPrimary, style: StrokeStyle(lineWidth: Theme.lineHeavy, lineCap: .round, lineJoin: .round))
+                                        .stroke(chosen ? Theme.inkAccent : Theme.inkPrimary, style: StrokeStyle(lineWidth: Theme.lineHeavy, lineCap: .round, lineJoin: .round))
                                         .frame(width: side * 0.4, height: side * 0.8)
                                 } else {
                                     IconView(.plus, size: Theme.icon + 4)
-                                        .foregroundStyle(Theme.textPrimary)
+                                        .foregroundStyle(Theme.inkPrimary)
                                 }
                             }
                             .frame(width: geo.size.width, height: geo.size.height)
@@ -184,15 +184,17 @@ private struct EasingTile: View {
                     .overlay(alignment: .bottom) {
                         if chosen && hovering && hasSettings {
                             IconView(.settings, size: Theme.iconRow)
-                                .foregroundStyle(Theme.textPrimary)
+                                .foregroundStyle(Theme.inkPrimary)
                                 .padding(.bottom, Theme.space8)
                         }
                     }
                     .background(RoundedRectangle(cornerRadius: Theme.radiusWell)
-                        .fill(chosen ? (hovering ? Theme.chosenHover : Theme.chosen) : hovering ? Theme.panelHover : Theme.panelRaised))
+                        .fill(hovering ? Theme.fillHighlightStrong : Theme.fillHighlight))
+                    .overlay(RoundedRectangle(cornerRadius: Theme.radiusWell)
+                        .strokeBorder(chosen ? Theme.inkAccent : .clear, lineWidth: Theme.hairline * 2))
                 Text(title)
                     .font(ThemeFont.label)
-                    .foregroundStyle(chosen ? Theme.textPrimary : Theme.textSecondary)
+                    .foregroundStyle(chosen ? Theme.inkPrimary : Theme.inkSecondary)
                     .lineLimit(1)
             }
             .contentShape(Rectangle())
@@ -223,7 +225,7 @@ private struct EasingPreview: View {
             // Across the middle three fifths, so an overshoot has room.
             let from = side * 0.2, span = side * 0.6
             RoundedRectangle(cornerRadius: box * 0.25)
-                .fill(Theme.thumb)
+                .fill(Theme.fillKnob)
                 .frame(width: box, height: box)
                 .position(x: from + span * p, y: side / 2)
         }
@@ -262,11 +264,11 @@ private struct EasingGraph: View {
             ZStack {
                 box.frame
                 EasingPath(easing: easing, low: CurveBox.lowest, high: CurveBox.highest)
-                    .stroke(Theme.textPrimary, style: StrokeStyle(lineWidth: Theme.lineHeavy, lineCap: .round, lineJoin: .round))
+                    .stroke(Theme.inkPrimary, style: StrokeStyle(lineWidth: Theme.lineHeavy, lineCap: .round, lineJoin: .round))
                     .padding(CurveBox.pad)
             }
         }
-        .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(Theme.canvas))
+        .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(Theme.surfaceSunken))
     }
 }
 
@@ -295,11 +297,11 @@ private struct CurveBox {
         Canvas { context, _ in
             let a = point(0, 1), b = point(1, 0)
             context.stroke(Path(CGRect(x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y)),
-                           with: .color(Theme.border), lineWidth: Theme.hairline)
+                           with: .color(Theme.borderHairline), lineWidth: Theme.hairline)
             var diagonal = Path()
             diagonal.move(to: point(0, 0))
             diagonal.addLine(to: point(1, 1))
-            context.stroke(diagonal, with: .color(Theme.border), style: StrokeStyle(lineWidth: Theme.hairline, dash: [3, 3]))
+            context.stroke(diagonal, with: .color(Theme.borderHairline), style: StrokeStyle(lineWidth: Theme.hairline, dash: [3, 3]))
         }
     }
 }
@@ -323,21 +325,21 @@ private struct CurveEditor: View {
                         let x = Double(i) / 80
                         shape.addLine(to: box.point(x, curve.value(at: x)))
                     }
-                    context.stroke(shape, with: .color(Theme.textPrimary), lineWidth: Theme.lineHeavy)
+                    context.stroke(shape, with: .color(Theme.inkPrimary), lineWidth: Theme.lineHeavy)
 
                     let p1 = box.point(curve.x1, curve.y1), p2 = box.point(curve.x2, curve.y2)
                     var arms = Path()
                     arms.move(to: box.point(0, 0)); arms.addLine(to: p1)
                     arms.move(to: box.point(1, 1)); arms.addLine(to: p2)
-                    context.stroke(arms, with: .color(Theme.textTertiary), lineWidth: Theme.hairline)
+                    context.stroke(arms, with: .color(Theme.inkTertiary), lineWidth: Theme.hairline)
                     for p in [p1, p2] {
                         let dot = Path(ellipseIn: CGRect(x: p.x - 5, y: p.y - 5, width: 10, height: 10))
-                        context.fill(dot, with: .color(Theme.thumb))
-                        context.stroke(dot, with: .color(Theme.canvas), lineWidth: Theme.line)
+                        context.fill(dot, with: .color(Theme.fillKnob))
+                        context.stroke(dot, with: .color(Theme.surfaceSunken), lineWidth: Theme.line)
                     }
                 }
             }
-            .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(Theme.canvas))
+            .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(Theme.surfaceSunken))
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0)
                 .onChanged { g in

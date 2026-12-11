@@ -30,14 +30,14 @@ struct SettingsPage: View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Settings")
                 .displayTitle(21)
-                .foregroundStyle(Theme.textPrimary)
+                .foregroundStyle(Theme.inkPrimary)
                 .padding(.leading, margin)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .frame(height: titleBlock)
                 .contentShape(Rectangle())
                 .gesture(WindowDragGesture())
 
-            Rectangle().fill(Theme.border).frame(height: Theme.hairline)
+            Rectangle().fill(Theme.borderHairline).frame(height: Theme.hairline)
 
             GeometryReader { room in
                 let columns = Self.columns(in: room.size.width, margin: margin)
@@ -46,7 +46,7 @@ struct SettingsPage: View {
                         ForEach(Array(columns.enumerated()), id: \.offset) { _, column in
                             VStack(alignment: .leading, spacing: 0) {
                                 ForEach(Array(column.enumerated()), id: \.element) { index, section in
-                                    if index > 0 { Rectangle().fill(Theme.border).frame(height: Theme.hairline) }
+                                    if index > 0 { Rectangle().fill(Theme.borderHairline).frame(height: Theme.hairline) }
                                     view(for: section)
                                         .padding(.horizontal, margin)
                                         .padding(.top, Theme.settingsSectionPad)
@@ -62,7 +62,7 @@ struct SettingsPage: View {
                 .background {
                     HStack(spacing: 0) {
                         ForEach(columns.indices, id: \.self) { place in
-                            if place > 0 { Rectangle().fill(Theme.border).frame(width: Theme.hairline) }
+                            if place > 0 { Rectangle().fill(Theme.borderHairline).frame(width: Theme.hairline) }
                             Color.clear.frame(maxWidth: .infinity)
                         }
                     }
@@ -72,13 +72,13 @@ struct SettingsPage: View {
             // Not a setting: nothing here changes what the app does, so it
             // sits apart, at the foot, in a strip as tall as the sidebar's
             // Settings row with its gaps, so the two lines over them meet.
-            Rectangle().fill(Theme.border).frame(height: Theme.hairline)
+            Rectangle().fill(Theme.borderHairline).frame(height: Theme.hairline)
             HStack(spacing: Theme.columnGap) {
                 PanelButton(title: "Version History") { library.showVersionHistory = true }
                     .frame(width: Theme.settingsButton)
                 Text("Build \(VersionHistory.version) · \(VersionHistory.release)")
                     .font(ThemeFont.caption)
-                    .foregroundStyle(Theme.textTertiary)
+                    .foregroundStyle(Theme.inkTertiary)
             }
             .frame(height: Theme.listRow)
             .padding(.horizontal, margin)
@@ -257,6 +257,15 @@ struct SettingsPage: View {
 
     private var appearance: some View {
         section("Appearance") {
+            row(.opacity, "Theme", help: "Light or dark, or whichever the Mac is set to") {
+                MenuField(value: settings.appearance.title, entries: {
+                    AppSettings.Appearance.allCases.map { choice in
+                        .item(choice.title, checked: settings.appearance == choice) { settings.appearance = choice }
+                    }
+                })
+                .frame(width: Theme.settingsControl)
+            }
+            dashes
             toggle(.layerBlur, "Grain", isOn: settings.showsGrain,
                    help: "A fine speckle over the panels and round the canvas, as on paper. Off, every surface is flat.") {
                 settings.showsGrain.toggle()
@@ -368,7 +377,7 @@ struct SettingsPage: View {
         VStack(alignment: .leading, spacing: Theme.space4) {
             Text(title)
                 .font(ThemeFont.labelStrong)
-                .foregroundStyle(Theme.textSecondary)
+                .foregroundStyle(Theme.inkSecondary)
             VStack(alignment: .leading, spacing: 0) { rows() }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -377,7 +386,7 @@ struct SettingsPage: View {
     /// The dashed line between two rows of a section.
     private var dashes: some View {
         Line()
-            .stroke(Theme.border, style: StrokeStyle(lineWidth: Theme.hairline, dash: Theme.settingsDash))
+            .stroke(Theme.borderHairline, style: StrokeStyle(lineWidth: Theme.hairline, dash: Theme.settingsDash))
             .frame(height: Theme.hairline)
     }
 
@@ -394,7 +403,7 @@ struct SettingsPage: View {
             Self.tile(tile)
             Text(label)
                 .font(ThemeFont.label)
-                .foregroundStyle(Theme.textPrimary)
+                .foregroundStyle(Theme.inkPrimary)
                 .lineLimit(1)
             Spacer(minLength: Theme.columnGap)
             control()
@@ -417,12 +426,12 @@ struct SettingsPage: View {
             row(icon, label, help: help) { EmptyView() }
             Text(Self.short(folder))
                 .font(ThemeFont.label)
-                .foregroundStyle(Theme.textPrimary)
+                .foregroundStyle(Theme.inkPrimary)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .padding(.horizontal, Theme.space8)
-                .frame(maxWidth: .infinity, minHeight: Theme.panelRow + 4, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(Theme.panelRaised))
+                .frame(maxWidth: .infinity, minHeight: Theme.control, alignment: .leading)
+                .fieldGround()
                 .help(folder.standardizedFileURL.path)
             HStack(spacing: Theme.columnGap) {
                 PanelButton(title: "Change…", action: change)
@@ -438,9 +447,9 @@ struct SettingsPage: View {
     /// The rounded square an icon sits on at a row's left.
     private static func tile(_ content: AnyView) -> some View {
         content
-            .foregroundStyle(Theme.textSecondary)
+            .foregroundStyle(Theme.inkSecondary)
             .frame(width: Theme.settingsTile, height: Theme.settingsTile)
-            .background(RoundedRectangle(cornerRadius: Theme.radiusWell).fill(Theme.panelRaised))
+            .background(RoundedRectangle(cornerRadius: Theme.radiusWell).fill(Theme.fillHighlight))
     }
 
     private func chooseExportFolder() {
