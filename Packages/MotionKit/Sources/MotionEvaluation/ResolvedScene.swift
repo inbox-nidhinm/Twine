@@ -461,11 +461,18 @@ public enum MotionSpread: Sendable, Equatable {
 
 /// How motion blur is worked out: quickly for the canvas, as eight copies a
 /// steady step apart, or exactly for exports, as sixteen moments each drawn
-/// whole and averaged.
+/// whole and averaged. `off` draws every layer once, sharp: the canvas's,
+/// when Settings has its motion blur switched off (11 December 2026).
 public enum MotionBlurQuality: Sendable {
-    case preview, export
+    case off, preview, export
 
-    public var samples: Int { self == .preview ? 8 : 16 }
+    public var samples: Int {
+        switch self {
+        case .off: 1
+        case .preview: 8
+        case .export: 16
+        }
+    }
 }
 
 extension ResolvedScene {

@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 356
+    static let pushes = 357
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -68,6 +68,7 @@ enum VersionHistory {
             "Twine can tell you when an export is done: switch on Notify when done in Settings, under Export, and macOS shows a notification when an export finishes or fails, so a long one can run while you work elsewhere. Click it to see the file in the Finder. The first time, macOS asks whether Twine may send notifications; if they are turned off for Twine, a pop-up offers to open System Settings at Twine's notifications, and the switch goes on by itself once you allow them there.",
             "Settings has no cards: its sections sit straight on the page with hairlines between them, across between sections and down between columns, as the keyboard shortcuts card has. The lines run from the one under the title to the one over Version History. Sections have more room above and below, and their rows sit further apart.",
             "Home's sidebar has more room at its sides: the wordmark and the rows' words sit 10 pixels further in, while a row's highlight and the lines across the sidebar keep its width. Each row has an icon, with room between it and the name: a dashboard for All Projects and a folder for each folder. The rows are 2 pixels apart, and the pointer moving down them is always over one: the space between two belongs to the rows themselves.",
+            "Settings > Canvas > Motion blur: switch it off and the canvas draws every layer sharp as you edit and play, which is lighter in heavy projects. Exports and the export preview keep their motion blur either way.",
         ], fixes: [
             "Noise is drawn as Figma draws it: soft blobs, half the layer at full density, in place of square specks.",
             "A Texture keeps the layer's outline clean, as Figma's Clip to shape does, with Rough edges as the other choice.",

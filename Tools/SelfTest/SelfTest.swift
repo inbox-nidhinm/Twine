@@ -1038,6 +1038,15 @@ enum SelfTest {
             case "home":
                 // Home, as its tab does.
                 HomeWindowController.shared.showWindow(nil)
+            case "settings":
+                // Home's Settings page, as its sidebar row shows it.
+                HomeWindowController.shared.showWindow(nil)
+                HomeWindowController.shared.library.showsSettings = true
+            case "canvasblur":
+                // Settings > Canvas > Motion blur, as its switch sets it
+                // (the test copy's own settings, never the user's).
+                if parts.count > 1 { AppSettings.shared.showsMotionBlur = parts[1] == "on" }
+                log("CANVASBLUR \(AppSettings.shared.showsMotionBlur ? "on" : "off")")
             case "target":
                 // Who would answer a menu command (`target saveDocument:`),
                 // found as AppKit finds it: up the window's responder chain

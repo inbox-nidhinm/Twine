@@ -32,6 +32,8 @@ struct CanvasView: NSViewRepresentable {
         // And so the gradient being edited shows its line and handles.
         _ = editor.gradient
         _ = editor.hidesGradient
+        // Read here so the canvas is drawn again when the switch in Settings changes.
+        view.motionBlur = AppSettings.shared.showsMotionBlur ? .preview : .off
         view.show(controller.project, time: editor.time, selection: controller.selection, tool: editor.tool,
                   playing: editor.isPlaying, animating: editor.mode == .animate)
     }

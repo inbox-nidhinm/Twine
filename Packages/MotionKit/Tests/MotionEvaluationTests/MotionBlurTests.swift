@@ -49,6 +49,20 @@ private func project(_ layers: [Layer], _ actions: [Action]) -> Project {
         }
     }
 
+    /// The canvas with its motion blur switched off in Settings: every
+    /// layer is drawn once, sharp, where it is at that moment, while an
+    /// export of the same project still blurs.
+    @Test func blurSwitchedOffDrawsEveryLayerSharp() throws {
+        let layer = square()
+        let moving = project([layer], [move(layer, blur: 1)])
+        let off = evaluate(moving, at: 0.5, motionBlur: .off)
+        #expect(off.layer(layer.id)?.motion == MotionSpread.none)
+        #expect(off.shutterScenes == nil)
+        #expect(near(try #require(off.layer(layer.id)).position.x, 50))
+        #expect(evaluate(moving, at: 0.5, motionBlur: .preview).layer(layer.id)?.motion != MotionSpread.none)
+        #expect(evaluate(moving, at: 0.5, motionBlur: .export).shutterScenes != nil)
+    }
+
     @Test func aBlurredMoveSpreadsAcrossItsShutter() throws {
         let layer = square()
         let scene = evaluate(project([layer], [move(layer, blur: 0.5)]), at: 0.5)

@@ -48,6 +48,12 @@ final class CanvasNSView: NSView {
     private var seenCache: Set<UUID>?
     /// Keeps the layers no action moves from one scene to the next.
     private let evaluation = EvaluationCache()
+    /// How the canvas draws motion blur: as eight copies, or not at all
+    /// when Settings has it off (`AppSettings.showsMotionBlur`). Set before
+    /// each `show`.
+    var motionBlur: MotionBlurQuality = .preview {
+        didSet { if motionBlur != oldValue { otherMoment = nil } }
+    }
     /// The scene at a moment other than the playhead's, as last worked out.
     private var otherMoment: (project: Project, time: Double, scene: ResolvedScene)?
 
@@ -59,7 +65,7 @@ final class CanvasNSView: NSView {
     func moment(at time: Double) -> ResolvedScene? {
         guard let controller else { return nil }
         if let kept = otherMoment, kept.time == time, kept.project == controller.project { return kept.scene }
-        let made = evaluate(controller.project, at: time, cache: evaluation)
+        let made = evaluate(controller.project, at: time, motionBlur: motionBlur, cache: evaluation)
         otherMoment = (controller.project, time, made)
         return made
     }
@@ -226,7 +232,8 @@ final class CanvasNSView: NSView {
             self.tool = tool
             window?.invalidateCursorRects(for: self)
         }
-        let scene = animating ? evaluate(project, at: time, cache: evaluation) : evaluateDesign(project, cache: evaluation)
+        let scene = animating ? evaluate(project, at: time, motionBlur: motionBlur, cache: evaluation)
+            : evaluateDesign(project, cache: evaluation)
         self.scene = scene
         if compositionSize != scene.size {
             // A new size means the old zoom no longer frames anything useful.

@@ -202,6 +202,11 @@ struct SettingsPage: View {
                 UnitField(value: settings.shiftNudge, suffix: "px", accepts: Self.validNudge) { settings.shiftNudge = $0 }
                     .frame(width: Theme.settingsControl)
             }
+            dashes
+            toggle(.layerBlur, "Motion blur", isOn: settings.showsMotionBlur,
+                   help: "Whether layers smear as they move on the canvas. Off, they are drawn sharp, which is lighter in heavy projects. Exports always keep their motion blur.") {
+                settings.showsMotionBlur.toggle()
+            }
         }
     }
 

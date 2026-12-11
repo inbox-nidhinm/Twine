@@ -38,6 +38,10 @@ final class AppSettings {
         get { GrainSetting.shared.isOn }
         set { GrainSetting.shared.isOn = newValue }
     }
+    /// Whether the canvas draws motion blur. Off, layers are sharp as you
+    /// edit and play, which is lighter in heavy projects; exports, the
+    /// export preview and thumbnails keep their blur either way.
+    var showsMotionBlur: Bool { didSet { defaults.set(showsMotionBlur, forKey: Keys.showsMotionBlur) } }
     /// Whether a finished export is shown in the Finder.
     var revealsExports: Bool { didSet { defaults.set(revealsExports, forKey: Keys.revealsExports) } }
     /// Whether an export that finishes or fails sends a macOS notification
@@ -71,6 +75,7 @@ final class AppSettings {
         static let revealsExports = "revealsExports"
         static let notifiesExports = "notifiesExports"
         static let allowsAgents = "allowsAgents"
+        static let showsMotionBlur = "showsMotionBlur"
     }
 
     private init() {
@@ -87,6 +92,7 @@ final class AppSettings {
         revealsExports = d.bool(forKey: Keys.revealsExports)
         notifiesExports = d.bool(forKey: Keys.notifiesExports)
         allowsAgents = d.object(forKey: Keys.allowsAgents) as? Bool ?? true
+        showsMotionBlur = d.object(forKey: Keys.showsMotionBlur) as? Bool ?? true
     }
 
     /// The easing a new action takes, at the strength every preset is used at.
