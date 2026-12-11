@@ -95,6 +95,9 @@ Above 100%, each zoom step in Live Translation 2 took 22 ms on average and up to
 Where: Twine/Canvas/CanvasNSView.swift:341-367; CoreAnimationRenderer.swift:88-93 and 796-804.
 Idea: hold shapes during a live zoom as texts are held, or step the scale in halves of powers of two.
 
+**A8. Motion blur too slight to see was drawn in full, all the time.** Found and fixed on 11 December 2026 (v0.3.56), from the user's ADAP v3, which stuttered wherever the playhead was between 11 and 13 seconds.
+A layer with blur on was blurred however little it moved, and a blurred layer costs the same at any speed. ADAP v3 has a slow push in on each of its sequences with blur on, so the whole scene was made into a picture and laid down eight times on every frame, and layers sliding inside a sequence were blurred inside that blur. A layer that travels under half a pixel while the shutter is open is now drawn sharp. On screen: the hotspot from 38 to 50 frames a second (waits up to 328 ms, graphics chip at 98%) to 59 (chip at 57 to 76%); the rest of the video from 60% of the chip to 25%. The same rule spares an export sixteen drawings of the scene for each such frame (part of A1; not timed). This audit missed it because the test copy's window was behind other windows, where the window server draws nothing: none of the timings above include what the screen costs. The kit now has `front` and `back` for that.
+
 **A7. The first press of Play in a project waits for its sound.** Measured (found while fixing A3).
 The player for the project's sound is made on the first press of Play, on the main thread: 75 to 100 ms in Revamp 08 (25 sound files) before the first frame moves, once for each project opened. Twine/Editor/EditorController.swift (`audio`, `togglePlay`); AudioPreview.init and rebuild. Idea: make it when the project opens, or aside.
 

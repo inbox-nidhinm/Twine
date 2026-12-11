@@ -27,6 +27,28 @@ private func project(_ layers: [Layer], _ actions: [Action]) -> Project {
         return action
     }
 
+    /// A layer that moves under half a pixel while the shutter is open is
+    /// drawn sharp, on the canvas and in an export: the smear could not be
+    /// seen, and drawing it costs as much as any other (a slow push in on
+    /// a whole sequence blurred everything in it on every frame).
+    @Test func aSmearTooShortToSeeIsNotDrawn() throws {
+        let layer = square()
+        func drift(_ pixelsASecond: Double) -> Action {
+            var action = Action(target: layer.id, start: 0, duration: 1, easing: .linear,
+                                spec: .move(MoveAction(mode: .to, end: Vec2(pixelsASecond, 0))))
+            action.motionBlur = 1
+            return action
+        }
+        // 4 px a second at 10 fps is 0.4 px a frame; 6 px a second is 0.6.
+        for quality in [MotionBlurQuality.preview, .export] {
+            let slow = evaluate(project([layer], [drift(4)]), at: 0.5, motionBlur: quality)
+            #expect(slow.layer(layer.id)?.motion == MotionSpread.none)
+            #expect(slow.shutterScenes == nil)
+            let quicker = evaluate(project([layer], [drift(6)]), at: 0.5, motionBlur: quality)
+            #expect(quicker.layer(layer.id)?.motion != MotionSpread.none)
+        }
+    }
+
     @Test func aBlurredMoveSpreadsAcrossItsShutter() throws {
         let layer = square()
         let scene = evaluate(project([layer], [move(layer, blur: 0.5)]), at: 0.5)

@@ -620,6 +620,17 @@ enum SelfTest {
                     DispatchQueue.main.async { step() }
                 }
                 step(); return
+            case "front":
+                // Shows the window on screen, in front, without making the
+                // test copy the active app. A window hidden behind others is
+                // not drawn by the window server at all, so its timings leave
+                // out everything the screen costs (motion blur's copies,
+                // blurs, glass): steps that time those come between `front`
+                // and `back`. It covers what the user is looking at, so keep
+                // the stretch short.
+                window.orderFrontRegardless()
+            case "back":
+                window.orderBack(nil)
             case "occl":
                 log("OCCL visible=\(window.occlusionState.contains(.visible)) scale=\(window.backingScaleFactor) frame=\(window.frame) memory=\(footprint())MB")
             case "pics":

@@ -376,12 +376,22 @@ public enum MotionSpread: Sendable, Equatable {
         }
     }
 
+    /// The least a layer's farthest corner must travel across the shutter,
+    /// in pixels of the space it moves in, for it to be drawn blurred
+    /// (11 December 2026). Under half a pixel the smear cannot be seen, and
+    /// it costs as much as any other: the layer drawn into a picture and
+    /// laid down eight times on the canvas, the whole scene drawn sixteen
+    /// times in an export. A slow push in on a whole sequence with blur on
+    /// (a seventh of a pixel a frame in ADAP v3) did that on every frame of
+    /// its length, with every blurring layer inside it blurred twice over.
+    public static let leastTravel = 0.5
+
     /// From the first copy's place, the next one's and the last one's, for
-    /// something `size` big: `.none` when they are all one place, when the
-    /// first cannot be undone, or when repeating the first step does not
-    /// land the last copy where it belongs. Motion that is not steady across
-    /// the shutter (a jump, a turn from edge-on) would otherwise throw
-    /// copies far from the layer; it is drawn sharp instead.
+    /// something `size` big: `.none` when they are all within `leastTravel`
+    /// of one place, when the first cannot be undone, or when repeating the
+    /// first step does not land the last copy where it belongs. Motion that
+    /// is not steady across the shutter (a jump, a turn from edge-on) would
+    /// otherwise throw copies far from the layer; it is drawn sharp instead.
     public init(first: Projective, next: Projective, last: Projective, count: Int, size: Size2) {
         guard count > 1, let back = first.inverted else {
             self = .none
@@ -400,8 +410,9 @@ public enum MotionSpread: Sendable, Equatable {
             travel = max(travel, hypot(to.x - from.x, to.y - from.y))
             miss = max(miss, hypot(got.x - to.x, got.y - to.y))
         }
-        // Still, or off by more than a pixel and a fifth of the way.
-        guard travel > 1e-6, miss <= max(1, travel * 0.2) else {
+        // Still as far as the eye can tell, or off by more than a pixel and
+        // a fifth of the way.
+        guard travel >= Self.leastTravel, miss <= max(1, travel * 0.2) else {
             self = .none
             return
         }
@@ -444,7 +455,7 @@ public enum MotionSpread: Sendable, Equatable {
             guard let from = first.apply(corner), let to = last.apply(corner) else { return 0 }
             return hypot(to.x - from.x, to.y - from.y)
         }.max() ?? 0
-        return travel > 1e-6 ? .spread(start: first, step: step, count: count) : .none
+        return travel >= leastTravel ? .spread(start: first, step: step, count: count) : .none
     }
 }
 
