@@ -36,23 +36,27 @@ struct TabBar: View {
             divider
             homeTab
             divider
-            ForEach(Array(open.tabs.enumerated()), id: \.element.id) { index, document in
-                projectTab(document, at: index)
+            // The tabs, the plus and the empty stretch after it: when the
+            // names do not all fit, the widest tabs give way first.
+            TabStrip {
+                ForEach(Array(open.tabs.enumerated()), id: \.element.id) { index, document in
+                    projectTab(document, at: index)
+                }
+                if open.hasNewTab {
+                    newProjectTab
+                }
+                cell(icon: .plus, help: "New Tab (⌘T)") { open.showNewTab() }
+                divider
             }
-            if open.hasNewTab {
-                newProjectTab
-            }
-            cell(icon: .plus, help: "New Tab (⌘T)") { open.showNewTab() }
-            divider
-            Spacer(minLength: 0)
             divider
             cell(icon: .search, help: "Search (⌘K)") { Self.showSearch() }
         }
         .padding(.leading, Theme.tabBarLead)
         .frame(height: Theme.tabBarHeight)
-        // Kept to the left when there are more tabs than fit, so Home and
-        // the first tabs never slide under the window's buttons.
-        .frame(maxWidth: .infinity, alignment: .leading)
+        // Kept to the left, and never wider than the window, however many
+        // tabs there are: without the least width the bar pushed the whole
+        // window's content out past its edges.
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .clipped()
         .background(WindowDragArea())
         .background(Theme.tabBar.grained())
@@ -101,8 +105,10 @@ struct TabBar: View {
                             .foregroundStyle(on ? Theme.textPrimary : Theme.textSecondary)
                             .lineLimit(1)
                             .truncationMode(.tail)
-                            .frame(maxWidth: Theme.tabWidestName, alignment: .leading)
-                            .fixedSize(horizontal: true, vertical: false)
+                            // As wide as its name up to the widest, and
+                            // narrower, its end cut, when `TabStrip` has
+                            // less to give.
+                            .frame(minWidth: Theme.tabNarrowestName, maxWidth: Theme.tabWidestName, alignment: .leading)
                     }
                         .padding(.leading, Theme.tabPad)
                         // The close button's room, kept whether or not it
@@ -197,6 +203,46 @@ struct TabBar: View {
         } else {
             HomeWindowController.shared.showSearch(nil)
         }
+    }
+}
+
+/// Lays the tabs and the plus button out from the left and takes the rest
+/// of the bar (11 December 2026). Each is as wide as it asks while all fit;
+/// when they do not, the widest are narrowed to one shared width, down to
+/// each one's least, so short names stay whole as long as they can. Past
+/// that the last ones run off the end, cut by the bar.
+private struct TabStrip: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let height = proposal.height ?? Theme.tabBarHeight
+        let asked = subviews.reduce(0) { $0 + $1.sizeThatFits(ProposedViewSize(width: nil, height: height)).width }
+        return CGSize(width: proposal.width ?? asked, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let widths = Self.widths(for: subviews, in: bounds.width, height: bounds.height)
+        var x = bounds.minX
+        for (subview, width) in zip(subviews, widths) {
+            subview.place(at: CGPoint(x: x, y: bounds.minY), anchor: .topLeading,
+                          proposal: ProposedViewSize(width: width, height: bounds.height))
+            x += width
+        }
+    }
+
+    private static func widths(for subviews: Subviews, in room: CGFloat, height: CGFloat) -> [CGFloat] {
+        let asked = subviews.map { $0.sizeThatFits(ProposedViewSize(width: nil, height: height)).width }
+        guard asked.reduce(0, +) > room else { return asked }
+        let least = zip(subviews, asked).map { min($1, $0.sizeThatFits(ProposedViewSize(width: 0, height: height)).width) }
+        func fitted(_ limit: CGFloat) -> [CGFloat] {
+            zip(asked, least).map { min($0, max($1, limit)) }
+        }
+        // The shared width at which they just fit, found by halving.
+        var low: CGFloat = 0
+        var high = asked.max() ?? 0
+        for _ in 0..<24 {
+            let middle = (low + high) / 2
+            if fitted(middle).reduce(0, +) > room { high = middle } else { low = middle }
+        }
+        return fitted(low)
     }
 }
 

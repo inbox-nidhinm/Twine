@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 358
+    static let pushes = 359
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -70,6 +70,7 @@ enum VersionHistory {
             "Home's sidebar has more room at its sides: the wordmark and the rows' words sit 10 pixels further in, while a row's highlight and the lines across the sidebar keep its width. Each row has an icon, with room between it and the name: a dashboard for All Projects and a folder for each folder. The rows are 2 pixels apart, and the pointer moving down them is always over one: the space between two belongs to the rows themselves.",
             "Settings > Canvas > Motion blur: switch it off and the canvas draws every layer sharp as you edit and play, which is lighter in heavy projects. Exports and the export preview keep their motion blur either way.",
         ], fixes: [
+            "Many tabs fit the window. With more tabs than the bar had room for, the bar grew wider than the window and pushed everything out past its edges, the tabs under the window's buttons. Tabs now give up width, the widest first, their names cut short, so the bar always fits.",
             "Noise is drawn as Figma draws it: soft blobs, half the layer at full density, in place of square specks.",
             "A Texture keeps the layer's outline clean, as Figma's Clip to shape does, with Rough edges as the other choice.",
             "A coloured word in a text no longer tints the words after it.",

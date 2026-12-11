@@ -277,6 +277,8 @@ public enum Theme {
     /// Home's tab, the plus and search are `tabSquare` wide.
     public static let tabSquare: CGFloat = barRow
     public static let tabWidestName: CGFloat = 180
+    /// The least of a name a tab keeps when there are more tabs than fit.
+    public static let tabNarrowestName: CGFloat = 24
     public static let tabPad: CGFloat = 14
     public static let tabClose: CGFloat = 18
     /// The dot before the name of a project tagged Production.
