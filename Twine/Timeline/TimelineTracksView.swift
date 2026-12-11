@@ -527,7 +527,7 @@ final class TimelineTracksView: NSView {
         ctx.clip(to: CGRect(x: gutter, y: row.y, width: bounds.width - gutter, height: TimelineRow.height))
         let path = CGPath(roundedRect: rect, cornerWidth: Theme.radiusBar, cornerHeight: Theme.radiusBar, transform: nil)
         ctx.addPath(path)
-        ctx.setFillColor(NSColor(selected ? Theme.fillAccent : Theme.timelineScene).cgColor)
+        ctx.setFillColor(NSColor(selected ? Theme.timelineBarSelected : Theme.timelineScene).cgColor)
         ctx.fillPath()
         // Where each of its actions runs, faintly, inside the span.
         ctx.setFillColor(NSColor(Theme.timelineSceneRun).cgColor)
@@ -556,7 +556,7 @@ final class TimelineTracksView: NSView {
         let radius = shows ? rect.width / 2 : action.isInstant ? Theme.radiusBar / 2 : Theme.radiusBar
         let path = CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
         ctx.addPath(path)
-        ctx.setFillColor(NSColor(selected ? Theme.fillAccent : Theme.timelineBar).cgColor)
+        ctx.setFillColor(NSColor(selected ? Theme.timelineBarSelected : Theme.timelineBar).cgColor)
         ctx.fillPath()
         // Bars folded together overlap: an edge keeps each one's ends in sight.
         if row.folded != nil {

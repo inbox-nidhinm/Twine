@@ -134,6 +134,11 @@ public enum Theme {
     /// strong highlight it was (the user's request, 11 December 2026),
     /// paler in light and brighter in dark.
     public static let timelineBar = pair("#56512e14", "#ffffff33")
+    /// A selected timeline bar: the accent, lighter (the user's request,
+    /// 11 December 2026): about halfway to the ground in light, where the
+    /// deep olive was heavy, and a fifth of the way to the light olive in
+    /// dark.
+    public static let timelineBarSelected = pair("#a3ae6e", "#6c800e")
     /// A timeline row whose action is selected, as main's blue was in olive
     /// (the user's request, 11 December 2026): the dark shade under its
     /// label, the faint one across its track. The accent mixed into the

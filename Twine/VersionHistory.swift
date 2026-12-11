@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 367
+    static let pushes = 368
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -52,7 +52,7 @@ enum VersionHistory {
             "Pop-ups, menus and the tool bar cast the new design's softer shadow.",
             "Pop-ups as the new design draws them: 12 round, with a close button at the end of each header and more room inside. The search, the shortcuts, the export screen and Version History are 16 round.",
             "Twine asks its questions in a dialog of its own in place of the Mac's alert: emptying the Trash, deleting a project for good, a folder that holds other files, stopping an export, a project that couldn't be saved, and notifications. Return picks the main answer and Escape cancels.",
-            "The timeline in the new colours: a selected action's row is olive, deeper under its name and faint across its track, as it was blue before; bars are a little lighter; the playhead's pill is the deep olive, its line the lighter one.",
+            "The timeline in the new colours: a selected action's row is olive, deeper under its name and faint across its track, as it was blue before; a selected bar is a light olive, and the others a little lighter grey; the playhead's pill is the deep olive, its line the lighter one.",
             "A tick in a menu or the font list sits at the row's end, and rows no longer keep an empty space at their start for one.",
             "New Action, Select Preset, Swap Preset and Group into Scene are quiet rows with an icon, in place of outlined buttons.",
             "Home's header: the order is a round button, Cards or List a switch that names the one chosen, and Create new a split pill. Its words make a blank project; its chevron opens Blank file and Start from template.",
