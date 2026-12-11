@@ -409,12 +409,11 @@ final class TimelineTracksView: NSView {
         // track, where the bar itself takes the accent; a tint when only
         // its layer is.
         if selected {
-            // The soft highlight across the row, stronger on its label.
-            // (Not `withAlphaComponent`, which would replace the token's
-            // own transparency rather than scale it.)
-            ctx.setFillColor(NSColor(Theme.fillHighlight).cgColor)
+            // The faint olive across the row, the dark one under its label,
+            // as main's blue was.
+            ctx.setFillColor(NSColor(Theme.timelineRowSelectedFaint).cgColor)
             ctx.fill(full)
-            ctx.setFillColor(NSColor(Theme.fillHighlight).cgColor)
+            ctx.setFillColor(NSColor(Theme.timelineRowSelected).cgColor)
             ctx.fill(label)
         } else if layerSelected {
             ctx.setFillColor(NSColor(Theme.fillHighlight).cgColor)
@@ -557,7 +556,7 @@ final class TimelineTracksView: NSView {
         let radius = shows ? rect.width / 2 : action.isInstant ? Theme.radiusBar / 2 : Theme.radiusBar
         let path = CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
         ctx.addPath(path)
-        ctx.setFillColor(NSColor(selected ? Theme.fillAccent : Theme.fillHighlightStrong).cgColor)
+        ctx.setFillColor(NSColor(selected ? Theme.fillAccent : Theme.timelineBar).cgColor)
         ctx.fillPath()
         // Bars folded together overlap: an edge keeps each one's ends in sight.
         if row.folded != nil {

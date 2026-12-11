@@ -96,6 +96,9 @@ final class TimelineRulerView: NSView {
             pill.origin.x = min(max(pill.minX, 0), bounds.width - pill.width)
         }
         pillRect = pill
+        // The pill in the accent's fill, darker than its line (the re-DS
+        // timeline's Playhead and Playhead line).
+        ctx.setFillColor(NSColor(Theme.fillAccent).cgColor)
         ctx.addPath(CGPath(roundedRect: pill, cornerWidth: 11, cornerHeight: 11, transform: nil))
         ctx.fillPath()
         time.draw(at: CGPoint(x: pill.midX - size.width / 2, y: pill.midY - size.height / 2), withAttributes: pillText)

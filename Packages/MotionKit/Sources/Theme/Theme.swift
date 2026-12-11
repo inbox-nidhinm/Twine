@@ -130,6 +130,17 @@ public enum Theme {
     public static let canvasAccent = Color(red: 0x78 / 255, green: 0x8C / 255, blue: 0x15 / 255)
     /// Smart guides and equal-spacing marks while something snaps.
     public static let guide = Color(red: 0xF2 / 255, green: 0x4E / 255, blue: 0x6B / 255)
+    /// A timeline bar that is not selected: a little lighter than the
+    /// strong highlight it was (the user's request, 11 December 2026),
+    /// paler in light and brighter in dark.
+    public static let timelineBar = pair("#56512e14", "#ffffff33")
+    /// A timeline row whose action is selected, as main's blue was in olive
+    /// (the user's request, 11 December 2026): the dark shade under its
+    /// label, the faint one across its track. The accent mixed into the
+    /// sunken ground, at about a fifth in light and a third in dark for the
+    /// dark shade, and two fifths of that for the faint one.
+    public static let timelineRowSelected = pair("#d4d8bd", "#353c15")
+    public static let timelineRowSelectedFaint = pair("#e6e7d9", "#292c1c")
     /// A timeline scene's own colour: its span bar and the line down its
     /// rows, apart from the action bars' highlight.
     public static let timelineScene = pair("#acada8", "#5d5d58")
