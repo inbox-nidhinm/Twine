@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 370
+    static let pushes = 371
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -55,7 +55,6 @@ enum VersionHistory {
             "The timeline in the new colours: a selected action's row is olive, deeper under its name and faint across its track, as it was blue before; a selected bar is a light olive, and the others a little lighter grey; the playhead's pill is the deep olive, its line the lighter one.",
             "Text settings: the Case row's As typed is shown as a dash.",
             "A tick in a menu or the font list sits at the row's end, and rows no longer keep an empty space at their start for one.",
-            "New Action, Select Preset, Swap Preset and Group into Scene are quiet rows with an icon, in place of outlined buttons.",
             "Home's header: the order is a round button, Cards or List a switch of two equal halves, and Create new a split pill. Its words make a blank project; its chevron opens Blank file and Start from template.",
         ], misc: [
             "A new app icon: Twine's mark in deep olive on a grained olive tile.",

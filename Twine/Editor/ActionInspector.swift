@@ -75,7 +75,7 @@ struct ActionInspector: View {
             // A preset bar can become another where it stands.
             if let swapPreset {
                 PanelDivider()
-                RowButton(title: "Swap Preset", icon: .swap, disabled: controller.swappablePresets.isEmpty, action: swapPreset)
+                PanelButton(title: "Swap Preset", icon: .swap, disabled: controller.swappablePresets.isEmpty, action: swapPreset)
                     .help("Picks another preset to put in this one's place, keeping when it starts.")
                     .gridBody()
                     .padding(.vertical, Theme.panelPad)
@@ -84,7 +84,7 @@ struct ActionInspector: View {
             // Several actions picked: gather them into a timeline scene.
             if actions.count > 1, controller.selectedScene?.actionIDs.count != actions.count {
                 PanelDivider()
-                RowButton(title: "Group into Scene", icon: .plus) { controller.groupSelectedActionsIntoScene() }
+                PanelButton(title: "Group into Scene", icon: .plus) { controller.groupSelectedActionsIntoScene() }
                     .help("Gathers these actions under one row on the timeline that shows how long they run, "
                           + "folds, and moves or stretches them together.")
                     .gridBody()
@@ -104,9 +104,9 @@ struct ActionInspector: View {
     }
 }
 
-/// New Action and Select Preset as two rows, one over the other, at the
-/// foot of an action's settings (the re-DS inspector): quiet, since adding
-/// is not what this inspector is for.
+/// New Action and Select Preset as two outline pills, one over the other, at
+/// the foot of an action's settings (the user's choice, 11 December 2026,
+/// over the re-DS page's plain rows).
 struct AddAnother: View {
     let newActions: [MenuEntry]
     let hasPresets: Bool
@@ -116,13 +116,13 @@ struct AddAnother: View {
     @State private var newFrame: CGRect = .zero
 
     var body: some View {
-        VStack(spacing: Theme.space2) {
-            RowButton(title: "New Action", icon: .plus, disabled: newActions.isEmpty) {
+        VStack(spacing: Theme.space6) {
+            PanelButton(title: "New Action", icon: .plus, disabled: newActions.isEmpty) {
                 menus.show(newActions, at: CGPoint(x: newFrame.minX, y: newFrame.maxY + 4))
             }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { newFrame = $0 }
             .help("Adds another action to the layer at the playhead, half a second long.")
-            RowButton(title: "Select Preset", icon: .presets, disabled: !hasPresets, action: pickPreset)
+            PanelButton(title: "Select Preset", icon: .presets, disabled: !hasPresets, action: pickPreset)
                 .help("Picks a ready-made animation to add to the layer at the playhead.")
         }
     }
