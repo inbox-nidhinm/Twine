@@ -72,8 +72,8 @@ enum VersionHistory {
             "Home has a Trash of its own, under All Projects, with a short line parting it from the folders. Moving a project or a folder to the Trash puts its projects there, never in the Mac's Trash: right-click one for Put Back (into the folder it came from, made again if it has gone) or Delete for Good, drag it onto a folder to take it out, or Empty Trash at the top. Each card says how many days it has left; Settings > Projects > Keep in Trash sets how long (7 to 90 days, or Forever, 30 to begin with), and a project kept longer is deleted for good.",
             "Move to on a project's right-click menu on Home opens a submenu of every folder, the one it is in ticked, with Out of the Folder under them. Any of the app's menus can have one now: hover the row or click it, or use the right and left arrows.",
         ], fixes: [
-            "Many tabs fit the window.
-            "Moving an open project to the Trash closes its tab as it saves. Its tab used to stay open with nothing behind it.", With more tabs than the bar had room for, the bar grew wider than the window and pushed everything out past its edges, the tabs under the window's buttons. Tabs now give up width, the widest first, their names cut short, so the bar always fits.",
+            "Many tabs fit the window. With more tabs than the bar had room for, the bar grew wider than the window and pushed everything out past its edges, the tabs under the window's buttons. Tabs now give up width, the widest first, their names cut short, so the bar always fits.",
+            "Moving an open project to the Trash closes its tab as it saves. Its tab used to stay open with nothing behind it.",
             "Noise is drawn as Figma draws it: soft blobs, half the layer at full density, in place of square specks.",
             "A Texture keeps the layer's outline clean, as Figma's Clip to shape does, with Rough edges as the other choice.",
             "A coloured word in a text no longer tints the words after it.",
