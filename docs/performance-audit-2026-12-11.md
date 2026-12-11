@@ -63,6 +63,7 @@ All four open in tabs at once: 723 MB after opening, 1.46 GB after playing and e
 ## A. Stalls you can feel
 
 **A1. An export with motion blur draws the whole scene sixteen times for each blurred frame.** Measured.
+Partly fixed on 11 December 2026 (v0.3.58): only the first of a frame's sixteen moments is drawn whole, and each after it only where the scene changed. Drawing every frame at 1080p, Revamp 08 went from 291 s to 154 and ADAP v3 from 150 s to 61 (v0.3.56 had already spared frames where nothing moves half a pixel: Revamp 08 has 969 blurred frames of 2,098 since). The pictures are the same to within a few levels in a handful of pixels. What is left: where a whole app screen slides with blur on, everything in its box is still drawn sixteen times (13 ms a moment), and a scene with glass, a background blur, hatching or a progressive blur is drawn whole each time as before. Fewer moments when little moves was tried and taken out: it showed in the hard edges of layers. See `docs/decisions/actions.md`, Motion blur. What follows is the finding as it was.
 Revamp 08 (35 seconds, 2,098 frames) took 498 seconds to export. The same project with the motion blur switched off on its 70 actions took 46 seconds. The profile shows the export thread inside Core Animation's renderer almost all the time. For exact colours an export does not use the canvas's cheap blur; it draws the full scene at 16 moments across the shutter and averages them. That is by design (docs/decisions/actions.md, Motion blur), but it draws all 2,559 layers 16 times even when one small layer is blurring, and even when that layer moves less than a pixel.
 Where: Packages/MotionKit/Sources/MotionRendering/OffscreenRenderer.swift:106-130.
 Ideas: fewer moments when the blurred layers move only a little in that frame (a layer moving 3 pixels needs 3 moments, not 16); one moment when nothing blurred moves more than a pixel; draw everything behind and in front of the blurred layers once and only the blurred layers at each moment, where the stacking allows it.
@@ -115,7 +116,7 @@ None of these is felt alone. Together they are a few milliseconds of every frame
 
 **C1. The playhead moving repaints the timeline and the ruler.** Measured: 1.9 ms of each frame while Revamp 08 plays (rows 1.05, ruler 0.8), most of it measuring and drawing text that has not changed. Twine/Timeline/TimelineTracksView.swift:158 and 352-490; Twine/Timeline/TimelineRulerView.swift:40-103. Idea: draw the playhead as a layer of its own and repaint rows only when rows, zoom, selection or hover change.
 
-**C2. Every layer with a picture fill is done again each frame, moving or not.** Confirmed in code (132 layers in Revamp 08, 75 in Feature Video). The reason given in the code is that a picture may arrive later, but pictures are now handed over at once. CoreAnimationRenderer.swift:827-841. Idea: skip when the layer and its picture are the ones last drawn.
+**C2. Every layer with a picture fill is done again each frame, moving or not.** Fixed on 11 December 2026 (v0.3.58): a layer whose picture has come is left alone like any other, and one still being read is looked at again until it arrives. Confirmed in code (132 layers in Revamp 08, 75 in Feature Video). The reason given in the code is that a picture may arrive later, but pictures are now handed over at once. CoreAnimationRenderer.swift:827-841. Idea: skip when the layer and its picture are the ones last drawn.
 
 **C3. Every clipping frame, picture fill, gradient and faded group is an extra drawing pass.** Confirmed in code and seen in the export's profile (passes nested eight deep); on screen the graphics card had room to spare (about 30% while playing, against 15% at rest), so this is not what you feel today. It would matter on a larger screen or a 4K export. CoreAnimationRenderer.swift:1431-1442 and 1713-1745. Idea: a frame whose outline is a plain or evenly rounded box can clip the cheap way (its corner radius), keeping the mask for real outlines.
 
@@ -165,7 +166,7 @@ Each is a reviewer's reading. They are listed because the code allows them, in r
 
 1. **A2, saving off the main thread** and compact files (done, v0.3.54). Removes a stall after every edit in every heavy project, and shrinks the files tenfold.
 2. **A3 with B1, pictures** (done, v0.3.55, memory only in part): read in the background, shown without a second copy, and given back by tabs out of sight. Removes the stalls of a first playback; the project in front is not much lighter, and C5 is why.
-3. **A1, motion blur in export**: fewer moments when little moves. The largest single saving in time, for projects that use blur.
+3. **A1, motion blur in export** (done in part, v0.3.58): each moment after the first drawn only where the scene changed, about twice as fast in the two projects timed. Fewer moments when little moves was tried and showed in the picture.
 4. **A4, keep hidden layers' drawing**: removes the stalls at each Show and Hide.
 5. **A5 and A6**, selection and zoom, then **C1 and C2**.
 6. D as they come up, each timed first.

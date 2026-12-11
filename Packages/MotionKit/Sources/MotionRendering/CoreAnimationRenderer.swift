@@ -130,6 +130,16 @@ public final class CoreAnimationRenderer: SceneRenderer {
         CATransaction.commit()
     }
 
+    /// Whether anything in the scene last rendered is drawn from what is
+    /// behind it: glass, a background blur, hatching or a progressive
+    /// blur. Core Animation cannot be trusted to know such a layer has
+    /// changed when something under it has, so a drawing of only what
+    /// changed (`OffscreenRenderer`, for motion blur's moments) is not
+    /// made of such a scene.
+    var seesBehind: Bool {
+        !glassIndices.isEmpty || !hatchIndices.isEmpty || !rampIndices.isEmpty || nodes.values.contains { $0.backdropShown }
+    }
+
     public func render(_ scene: ResolvedScene) {
         renderTree(scene)
         if drawsGlassBehind, !glassIndices.isEmpty { drawGlassBehind(scene) } else if !behinds.isEmpty { behinds = [:] }
@@ -712,7 +722,7 @@ final class Node {
     private var backdropRamp: BlurRamp?
     /// A progressive background blur's stronger steps, over `backdrop`.
     private var backdropBands: [(layer: CALayer, fade: CAGradientLayer, outline: CAShapeLayer)] = []
-    private var backdropShown = false
+    fileprivate private(set) var backdropShown = false
     /// Figma's Glass: what is behind bent under the fills, the rim lit over
     /// them (see `GlassLayers`). Made when a layer first needs it.
     private var glass: GlassLayers?
@@ -841,19 +851,20 @@ final class Node {
         last = nil
     }
 
-    private static func refreshes(_ layer: ResolvedLayer) -> Bool {
-        switch layer.content {
-        case .video: true
-        case .shape(let shape): shape.fills.contains { $0.isImage }
-        case .group: layer.frame?.fills.contains { $0.isImage } == true
-        default: false
-        }
+    /// Whether the layer must be looked at again though it has not
+    /// changed: a video, whose frame may have, and a picture fill still
+    /// being read, which shows when it arrives. A picture that has come is
+    /// left alone (11 December 2026): done again on every frame, each
+    /// layer with one had its outline and picture set afresh, which Core
+    /// Animation takes as a change and draws again, so nothing on a page
+    /// with a picture on it could be told to be still.
+    private func looksAgain(_ layer: ResolvedLayer) -> Bool {
+        if case .video = layer.content { return true }
+        return paintLayers.contains { $0.awaitsPicture }
     }
 
     func update(_ layer: ResolvedLayer, media: MediaProvider?) {
-        // Pictures and video may arrive from the media library after the
-        // layer first asks, so they are always looked at again.
-        if Self.refreshes(layer) {
+        if looksAgain(layer) {
             last = nil
         } else {
             // Unwrapped first: comparing with the optional wrapped a copy
@@ -1675,6 +1686,10 @@ private final class PaintLayers {
     private var holder: CALayer?
     private var picture: CALayer?
 
+    /// Whether its picture was still being read when it was last asked
+    /// for, so the layer is to ask again.
+    private(set) var awaitsPicture = false
+
     func letGoOfPicture() { picture?.contents = nil }
 
     /// An open line's heads, inside `shape` so they take its paint: the
@@ -1783,6 +1798,7 @@ private final class PaintLayers {
         shape.frame = bounds
         shape.path = path
         shape.fillRule = rule
+        awaitsPicture = false
 
         if case .image(let image) = paint {
             updatePicture(image, bounds: bounds, media: media)
@@ -1982,6 +1998,7 @@ extension PaintLayers {
         if (picture.contents as AnyObject?) !== shown { picture.contents = shown }
         // One still being read shows nothing until it comes.
         let missing = shown == nil && media?.isBeingRead(image.mediaID) != true
+        awaitsPicture = shown == nil && !missing
         holder.backgroundColor = missing ? CGColor(gray: 0.5, alpha: 1) : nil
 
         let frame = image.frame

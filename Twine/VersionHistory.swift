@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 357
+    static let pushes = 358
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -82,6 +82,7 @@ enum VersionHistory {
             "Playing a project with many pictures for the first time no longer stutters. Each picture was read from its file the moment it first showed, which stopped playback for up to four tenths of a second at a time. A project's pictures are now read in the background as it opens, and a picture not yet read shows a moment late where it used to hold everything up.",
             "A project left in a tab you are not looking at gives back the memory of its pictures and videos after half a minute, and at once when the Mac is short of memory. They are read again, in the background, when you come back to the tab.",
             "The first text in a font of its own no longer pauses playback while Twine asks the Mac which fonts are installed: the list is read in the background at launch.",
+            "Exports with motion blur are about twice as fast. For exact colours a blurred frame is drawn at sixteen moments and averaged, and every one of them was the whole scene drawn again, so one small layer blurring cost sixteen heavy frames. Only the first moment is drawn whole now, and each after it only where something moved. The picture is the same.",
             "Motion blur no longer slows the app down where it cannot be seen. A layer with blur on was drawn eight times over however little it moved, so a slow push in on a whole scene did that to everything on every frame, and layers sliding inside it were blurred twice over: the canvas stuttered wherever the playhead sat in such a stretch. A layer that moves less than half a pixel in a frame is now drawn sharp, on the canvas and in exports, which look the same and export faster.",
         ], misc: [
             "The version history card is 88% of the window's height, so more of it reads at once.",
