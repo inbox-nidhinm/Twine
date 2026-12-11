@@ -1,8 +1,40 @@
 import Foundation
 import CoreGraphics
 import CoreText
+import IOSurface
 import MotionModel
 import MotionEvaluation
+
+/// A surface a text's picture is drawn into, counted: a program may hold
+/// 16,384 surfaces and no more (measured, 11 December 2026), and past that
+/// none can be made for anything, a picture or the window itself among
+/// them. So texts take at most `most` between them, in every canvas open,
+/// and one asked for beyond that is an image, as all were.
+final class TextSurface {
+    static let most = 4096
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var count = 0
+    /// How many are held now.
+    static var held: Int { lock.withLock { count } }
+
+    let surface: IOSurface
+
+    /// Nil when texts hold their share already, or none could be made.
+    init?(width: Int, height: Int) {
+        guard Self.lock.withLock({ () -> Bool in
+            guard Self.count < Self.most else { return false }
+            Self.count += 1
+            return true
+        }) else { return nil }
+        guard let made = MediaLibrary.makeSurface(width: width, height: height) else {
+            Self.lock.withLock { Self.count -= 1 }
+            return nil
+        }
+        surface = made
+    }
+
+    deinit { Self.lock.withLock { Self.count -= 1 } }
+}
 
 /// A text set by `TextLayout` and drawn into an image, with a margin all
 /// round so letters that reach past their box (a descender, an italic's
@@ -25,6 +57,16 @@ struct TextImage {
     static let maxSide: Double = 8192
 
     let image: CGImage?
+    /// What a layer shows: the image, or for a picture made `asSurface` a
+    /// surface tagged sRGB, which the screen shows as it is. An image is
+    /// copied by Core Animation as it is sent to the screen, its colours
+    /// worked out again on the way, on the main thread: at a Show of an app
+    /// screen, or where a Scale passes a step of `textZoom` and every text
+    /// under it is drawn finer, that was most of a wait of 40 to 75 ms in
+    /// the user's Revamp 08 (11 December 2026).
+    let contents: AnyObject?
+    /// The surface, counted while this picture lives.
+    private let surface: TextSurface?
     /// Pixels per point.
     let scale: CGFloat
     /// The text's own box, without the margin; for one letter, word or
@@ -40,7 +82,7 @@ struct TextImage {
     /// its own glyphs are drawn: letters of the lines above and below, or
     /// beside it, that reach into its box stay with their own unit, so none
     /// moves off with it.
-    init(_ key: Key, unit: (box: Box, characters: NSRange)? = nil) {
+    init(_ key: Key, unit: (box: Box, characters: NSRange)? = nil, asSurface: Bool = false) {
         scale = key.scale
         let set = TextLayout.layout(key.text, style: key.style, width: key.width)
         // Room for letters that reach past their box, and for a stroke round them.
@@ -61,12 +103,30 @@ struct TextImage {
         }
         origin = CGPoint(x: left, y: top)
         let w = max(Int(saturating: (total.width * key.scale).rounded(.up)), 1), h = max(Int(saturating: (total.height * key.scale).rounded(.up)), 1)
-        guard let context = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+        // A surface is drawn into where it lies (new, it is clear); it is
+        // locked until the drawing is done.
+        let held = asSurface ? TextSurface(width: w, height: h) : nil
+        let surface = held?.surface
+        self.surface = held
+        surface?.lock(options: [], seed: nil)
+        guard let context = CGContext(data: surface?.baseAddress, width: w, height: h, bitsPerComponent: 8,
+                                      bytesPerRow: surface?.bytesPerRow ?? 0,
                                       space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                       bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
                                           | CGBitmapInfo.byteOrder32Little.rawValue) else {
+            surface?.unlock(options: [], seed: nil)
             image = nil
+            contents = nil
             return
+        }
+        /// The drawing, done: the surface itself, or the context's image.
+        func drawn() -> (image: CGImage?, contents: AnyObject?) {
+            if let surface {
+                surface.unlock(options: [], seed: nil)
+                return (nil, surface)
+            }
+            let made = context.makeImage()
+            return (made, made)
         }
         context.scaleBy(x: key.scale, y: key.scale)
         context.setFillColor(key.color.cgColor)
@@ -148,7 +208,7 @@ struct TextImage {
         }
         guard let stroke = key.stroke else {
             fill()
-            image = context.makeImage()
+            (image, contents) = drawn()
             return
         }
         // The stroke follows the letters' outlines, centred on them, inside
@@ -190,7 +250,7 @@ struct TextImage {
             context.restoreGState()
             fill()
         }
-        image = context.makeImage()
+        (image, contents) = drawn()
     }
 
     /// A gradient across `box` (the text's own, in the picture's space, y

@@ -94,6 +94,7 @@ Separate steps with `;`. Prefix a mouse or key step with held keys: `shift+`, `c
 | `occl`, `mem` | Logs whether the window is on screen, its size and scale; the app's memory |
 | `settings`, `canvasblur [on\|off]` | Shows Home's Settings page; sets Settings > Canvas > Motion blur in the test copy's own settings and logs it (bare, only logs). Put it back `on` after a run: the test copy keeps it |
 | `front`, `back` | Shows the test copy's window in front without making it the active app, and sends it behind again. `run.sh` opens the window behind everything, and a window nothing shows of is not drawn by the window server at all, so every timing then leaves out what the screen costs: motion blur's copies, blurs, glass, large pictures. A project that stuttered badly on screen played at 59 frames a second hidden. Put steps that time such things between `front` and `back`, check `occl` says `visible=true` (it stays false while the user is in a full-screen app on another Space), watch the graphics chip from outside (`ioreg -r -d 1 -w 0 -c IOAccelerator`, "Device Utilization %"), and keep it short: it covers what the user is looking at |
+| `kept` | Logs how many layers' drawing the canvas keeps aside for when they show again, and how many surfaces texts hold (`KEPT`) |
 | `pics`, `ppics [letgo]`, `letgo [aside]` | Pictures, which the canvas reads on a background thread: logs how many the showing project holds and how many are being read, with the app's memory; waits until none is being read and logs how long that took and the longest the main thread was held meanwhile (`ppics letgo` first has the showing tab let go of all of them, so every one is read again, as for a tab coming back after a while out of sight); has the showing tab let go of its pictures (it reads them again at once), or with `aside` every tab not showing, as when the system says memory is short |
 
 ## Profiling
@@ -102,6 +103,7 @@ Separate steps with `;`. Prefix a mouse or key step with held keys: `shift+`, `c
 
 ## What fools a test
 
+- **A `shot` late in a long run is not taken.** `run.sh` takes the screenshots, and stops looking after about 90 seconds; the step is logged all the same. Keep a run with screenshots short (one play of a long project, not three), and check the files are there. `mode M` is a picture's mode, not the editor's: `key m` or `pmode 1` switches Design and Animate (11 December 2026: a "Design" screenshot was of Animate).
 - Every step logs and drives the project whose tab is showing. On the Home tab that is the project first opened, so `tree`, `text` and the state line still describe it there, even once its tab is closed. To check what was saved, read the copy's `document.json`.
 - Screenshots are of the app's largest window, whatever its title, which is now the showing tab's name.
 - Posted `mouseMoved` events never reach tracking areas: use `hover`, `rhover`, `chover`, which call the view directly.

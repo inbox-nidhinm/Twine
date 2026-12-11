@@ -143,6 +143,8 @@ final class CanvasNSView: NSView {
         // Glass draws what is behind it itself: a backdrop here would show
         // whatever the screen has, other windows and the Dock included.
         renderer.drawsGlassBehind = true
+        renderer.keepsHiddenLayers = true
+        renderer.showsTextAsSurfaces = true
         world.addSublayer(renderer.rootLayer)
         layer?.addSublayer(checker)
         layer?.addSublayer(world)
@@ -217,6 +219,26 @@ final class CanvasNSView: NSView {
         updateContentsScale()
     }
 
+    /// For the test kit: how many layers' drawing is kept aside, and how
+    /// many surfaces texts hold in every canvas together.
+    var layersKeptAside: Int { renderer.layersKeptAside }
+    var textSurfacesHeld: Int { renderer.textSurfacesHeld }
+
+    /// The project the renderer's kept layers were last checked against.
+    private var keptFor: Project?
+
+    /// Has the renderer let go of the drawing it keeps aside for layers no
+    /// longer in the project (it keeps a hidden layer's for when it shows
+    /// again, and cannot tell one hidden from one deleted). Only when the
+    /// project has changed, and not in the middle of a drag, which deletes
+    /// nothing.
+    private func forgetDeletedLayers(of project: Project) {
+        guard renderer.layersKeptAside > 0, controller?.store.isChanging != true, keptFor != project else { return }
+        keptFor = project
+        let ids = project.layerIDs
+        renderer.forgetLayers(ids.contains)
+    }
+
     // MARK: Showing a scene
 
     /// Draws the project: as designed, or at `time` with its actions when
@@ -248,6 +270,7 @@ final class CanvasNSView: NSView {
         }
         draftHatching()
         renderer.render(scene)
+        forgetDeletedLayers(of: project)
         if !readsAhead {
             // After the first drawing, which asks for what shows now: the
             // pictures of layers yet to appear are read behind those.

@@ -28,6 +28,28 @@ public final class CoreAnimationRenderer: SceneRenderer {
     /// drawn in its own superlayer.
     private let contentLayer = CALayer()
     private var nodes: [UUID: Node] = [:]
+    /// Whether the drawing of a layer that leaves the scene is kept aside
+    /// (`aside`) for when it comes back. The canvas asks for it: a layer
+    /// hidden by a Hide action leaves the scene with everything inside it,
+    /// and at its Show all of it was made again in one frame, every text
+    /// drawn afresh and sent to the screen (42 to 52 ms at each Show of an
+    /// app screen in the user's Revamp 08, 11 December 2026). Whoever turns
+    /// it on says which layers are gone for good (`forgetLayers`). Off for
+    /// an export, which seldom sees a layer twice and would only hold on to
+    /// every layer it had drawn.
+    public var keepsHiddenLayers = false {
+        didSet { if !keepsHiddenLayers { aside = [:] } }
+    }
+    /// The nodes of layers that have left the scene, off the tree, as they
+    /// were when they left.
+    private var aside: [UUID: Node] = [:]
+    /// How many layers' drawing is kept aside.
+    public var layersKeptAside: Int { aside.count }
+    /// Lets go of the drawing kept aside for layers `stillThere` says no
+    /// to: those deleted from the project.
+    public func forgetLayers(_ stillThere: (UUID) -> Bool) {
+        for id in aside.keys where !stillThere(id) { aside[id] = nil }
+    }
     /// Each masked layer's mask, by the masked layer's id. Kept per masked
     /// layer rather than per mask, since a Core Animation layer can be the
     /// mask of only one other.
@@ -40,6 +62,7 @@ public final class CoreAnimationRenderer: SceneRenderer {
     public var flipsContents = false {
         didSet {
             for node in nodes.values { node.flipsContents = flipsContents }
+            for node in aside.values { node.flipsContents = flipsContents }
             for mask in masks.values { mask.node.flipsContents = flipsContents }
         }
     }
@@ -70,9 +93,26 @@ public final class CoreAnimationRenderer: SceneRenderer {
         didSet {
             guard drawsGlassBehind != oldValue else { return }
             for node in nodes.values { node.drawsGlassBehind = drawsGlassBehind }
+            for node in aside.values { node.drawsGlassBehind = drawsGlassBehind }
             if !drawsGlassBehind { behinds = [:] }
         }
     }
+    /// Whether a text's picture is made as a surface, which the screen
+    /// shows as it is, where an image is copied on its way there (see
+    /// `TextImage.contents`). The canvas turns it on; an export draws
+    /// images, as it always has.
+    public var showsTextAsSurfaces = false {
+        didSet {
+            for node in nodes.values { node.textAsSurfaces = showsTextAsSurfaces }
+            for node in aside.values { node.textAsSurfaces = showsTextAsSurfaces }
+            for mask in masks.values { mask.node.textAsSurfaces = showsTextAsSurfaces }
+        }
+    }
+
+    /// How many surfaces texts hold, in every renderer together (see
+    /// `TextSurface`).
+    public var textSurfacesHeld: Int { TextSurface.held }
+
     private var behinds: [UUID: GlassBehind] = [:]
     /// Where each hatched layer is in the scene's `layers`, in order.
     private var hatchIndices: [Int] = []
@@ -87,6 +127,9 @@ public final class CoreAnimationRenderer: SceneRenderer {
     /// screens and high-resolution exports.
     public var contentsScale: CGFloat = 2 {
         didSet {
+            // What is aside would all be drawn again at the new scale for
+            // layers out of sight: made afresh if they come back instead.
+            if contentsScale != oldValue { aside = [:] }
             for node in nodes.values { node.setContentsScale(contentsScale, holdingText: holdsTextScale) }
             for mask in masks.values { mask.node.setContentsScale(contentsScale, holdingText: holdsTextScale) }
         }
@@ -125,6 +168,7 @@ public final class CoreAnimationRenderer: SceneRenderer {
     public func letGoOfPictures() {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        aside = [:]
         for node in nodes.values { node.letGoOfPictures() }
         for mask in masks.values { mask.node.letGoOfPictures() }
         CATransaction.commit()
@@ -508,8 +552,14 @@ public final class CoreAnimationRenderer: SceneRenderer {
             } else {
                 sameTree = false
                 node = nodes[id] ?? {
+                    // Back from aside as it left, or new.
+                    if let kept = aside.removeValue(forKey: id) {
+                        nodes[id] = kept
+                        return kept
+                    }
                     let made = Node(scale: contentsScale)
                     made.flipsContents = flipsContents
+                    made.textAsSurfaces = showsTextAsSurfaces
                     made.drawsGlassBehind = drawsGlassBehind
                     nodes[id] = made
                     return made
@@ -542,6 +592,11 @@ public final class CoreAnimationRenderer: SceneRenderer {
             for (id, node) in nodes where !seen.contains(id) {
                 node.container.removeFromSuperlayer()
                 nodes[id] = nil
+                guard keepsHiddenLayers else { continue }
+                // Its mask goes with the scene it left: back unmasked, it
+                // would still wear it.
+                if node.container.mask != nil { node.container.mask = nil }
+                aside[id] = node
             }
             Self.setSublayers(contentLayer, children[nil] ?? [])
             for i in layers.indices {
@@ -577,6 +632,7 @@ public final class CoreAnimationRenderer: SceneRenderer {
             let made = masks[resolved.id] ?? {
                 let m = MaskNode(scale: contentsScale)
                 m.node.flipsContents = flipsContents
+                m.node.textAsSurfaces = showsTextAsSurfaces
                 masks[resolved.id] = m
                 return m
             }()
@@ -681,6 +737,9 @@ final class Node {
     /// frame clips to its own rounded outline.
     let children = CALayer()
     private let clipMask = CAShapeLayer()
+    /// Whether texts' pictures are surfaces (`TextImage.contents`). Takes
+    /// hold with the next picture drawn.
+    var textAsSurfaces = false
     var flipsContents = false {
         didSet {
             last = nil
@@ -1304,7 +1363,7 @@ final class Node {
         for (layer, unit) in zip(unitLayers, text.units) {
             let imageKey = UnitImageKey(text: key, location: unit.range.location, length: unit.range.length)
             let image = unitImages[imageKey] ?? {
-                let made = TextImage(key, unit: (unit.box, unit.range))
+                let made = TextImage(key, unit: (unit.box, unit.range), asSurface: textAsSurfaces)
                 unitImages[imageKey] = made
                 return made
             }()
@@ -1409,8 +1468,8 @@ final class Node {
                                     showsFill: text.showsFill, stroke: text.stroke)
             if textKeys[i] != key {
                 textKeys[i] = key
-                textImages[i] = TextImage(key)
-                layer.contents = textImages[i]?.image
+                textImages[i] = TextImage(key, asSurface: textAsSurfaces)
+                layer.contents = textImages[i]?.contents
                 layer.contentsScale = textScale
             }
             guard let image = textImages[i] else { continue }
@@ -1654,8 +1713,8 @@ private final class TextUnitLayer {
             holder.filters = unit.blur > 0 ? [Blur.filter(amount: unit.blur)] : nil
         }
         RevealLayers.apply(unit.reveal, size: size, clip: clip, content: content)
-        if (picture.contents as AnyObject?) !== image.image {
-            picture.contents = image.image
+        if (picture.contents as AnyObject?) !== image.contents {
+            picture.contents = image.contents
             picture.contentsScale = image.scale
         }
         // The picture covers the box and a margin all round it.

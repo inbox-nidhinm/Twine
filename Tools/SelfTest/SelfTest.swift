@@ -668,6 +668,11 @@ enum SelfTest {
                 else { OpenProjects.shared.activeEditor?.letGoOfPictures() }
             case "mem":
                 log("MEM \(footprint())MB")
+            case "kept":
+                // How many layers' drawing the canvas keeps aside (those a
+                // Hide has taken out of the scene) and how many surfaces
+                // texts hold.
+                log("KEPT aside=\(controller.canvas?.layersKeptAside ?? -1) textSurfaces=\(controller.canvas?.textSurfacesHeld ?? -1)")
             case "pselect":
                 // pselect KIND N: selects N layers of a kind (top, text, shape, group) in turn.
                 var ids: [UUID] = []
