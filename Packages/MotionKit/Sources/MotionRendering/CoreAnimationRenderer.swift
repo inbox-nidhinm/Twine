@@ -119,6 +119,17 @@ public final class CoreAnimationRenderer: SceneRenderer {
         rootLayer.addSublayer(contentLayer)
     }
 
+    /// Takes every picture and video frame out of the layers, which keep
+    /// them in memory whatever the media library lets go of. The next
+    /// `render` asks for them again.
+    public func letGoOfPictures() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for node in nodes.values { node.letGoOfPictures() }
+        for mask in masks.values { mask.node.letGoOfPictures() }
+        CATransaction.commit()
+    }
+
     public func render(_ scene: ResolvedScene) {
         renderTree(scene)
         if drawsGlassBehind, !glassIndices.isEmpty { drawGlassBehind(scene) } else if !behinds.isEmpty { behinds = [:] }
@@ -756,6 +767,12 @@ final class Node {
     private var motionZoom: CGFloat = 1
     /// A video layer's frame.
     private var mediaLayer: CALayer?
+
+    func letGoOfPictures() {
+        for paint in paintLayers { paint.letGoOfPicture() }
+        mediaLayer?.contents = nil
+        last = nil
+    }
     /// While a text preset moves a text's letters, words or lines one by
     /// one, each of them, and the pictures they are drawn from.
     private var unitLayers: [TextUnitLayer] = []
@@ -1657,6 +1674,9 @@ private final class PaintLayers {
     /// a tiled one, the replicators that repeat it across and down.
     private var holder: CALayer?
     private var picture: CALayer?
+
+    func letGoOfPicture() { picture?.contents = nil }
+
     /// An open line's heads, inside `shape` so they take its paint: the
     /// first stroked, the second filled. Made when a stroke first has one.
     private var heads: (lines: CAShapeLayer, fills: CAShapeLayer)?
@@ -1951,10 +1971,18 @@ extension PaintLayers {
         shape.fillColor = CGColor(gray: 0, alpha: 1)
         shape.strokeColor = nil
         holder.opacity = Float(image.opacity)
-        var cg = media?.image(image.mediaID)
-        if let whole = cg, let adjust = image.adjust { cg = PictureAdjust.image(whole, adjust) }
-        if (picture.contents as AnyObject?) !== cg { picture.contents = cg }
-        holder.backgroundColor = cg == nil ? CGColor(gray: 0.5, alpha: 1) : nil
+        // An adjusted picture is worked out from the pixels; any other is
+        // shown as the media hands it over, which may be a surface.
+        let shown: AnyObject?
+        if let adjust = image.adjust {
+            shown = media?.image(image.mediaID).map { PictureAdjust.image($0, adjust) }
+        } else {
+            shown = media?.contents(image.mediaID)
+        }
+        if (picture.contents as AnyObject?) !== shown { picture.contents = shown }
+        // One still being read shows nothing until it comes.
+        let missing = shown == nil && media?.isBeingRead(image.mediaID) != true
+        holder.backgroundColor = missing ? CGColor(gray: 0.5, alpha: 1) : nil
 
         let frame = image.frame
         let upright = image.turns % 2 == 1 ? CGSize(width: frame.height, height: frame.width)

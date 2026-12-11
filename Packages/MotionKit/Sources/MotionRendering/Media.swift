@@ -3,6 +3,7 @@ import AVFoundation
 import CoreImage
 import CoreGraphics
 import ImageIO
+import IOSurface
 import MotionModel
 import VideoToolbox
 
@@ -12,14 +13,63 @@ public protocol MediaProvider: AnyObject {
     /// The frame showing at `time` seconds into the file: the last one to
     /// start at or before it.
     func videoFrame(_ mediaID: UUID, at time: Double) -> CGImage?
+    /// Whether a picture `image` had nothing for is being read and will
+    /// come: the layer then shows nothing, where a missing file shows grey.
+    func isBeingRead(_ mediaID: UUID) -> Bool
+    /// What a layer showing the picture is given to show: the picture, or,
+    /// where the provider holds it as one, a surface, which the screen
+    /// takes as it is (see `MediaLibrary.whenRead`).
+    func contents(_ mediaID: UUID) -> AnyObject?
+}
+
+public extension MediaProvider {
+    func isBeingRead(_ mediaID: UUID) -> Bool { false }
+    func contents(_ mediaID: UUID) -> AnyObject? { image(mediaID) }
 }
 
 /// Pictures and video frames read straight from the files, each file opened
 /// once and kept. Used from one thread at a time: the canvas has one on the
 /// main thread, and each export makes its own.
+///
+/// Asked directly, it reads a picture there and then, which is what an
+/// export, a thumbnail and a still need. The canvas asks through `whenRead`
+/// (11 December 2026), which never waits: a picture not yet read is read on
+/// a background queue and shows when it arrives. Read on the main thread as
+/// they first showed, the pictures of a heavy project stopped playback for
+/// a third of a second at a time.
+///
+/// A library the canvas uses holds each picture as a surface, not a
+/// `CGImage`. Given a `CGImage`, Core Animation draws a copy of it in the
+/// screen's colours before showing it, on the main thread, in the frame
+/// that first shows it: that drawing was half the stall, and the copy
+/// doubled every picture's memory. A surface tagged sRGB goes to the
+/// screen as it is.
 public final class MediaLibrary: MediaProvider {
     private let locate: (UUID) -> URL?
     private var images: [UUID: CGImage?] = [:]
+    /// The pictures as surfaces, once `whenRead` has been asked for.
+    private var surfaces: [UUID: IOSurface?] = [:]
+    /// The pictures being read aside, each with the mark of its own read:
+    /// one forgotten or let go while it is read is not kept when it comes.
+    private var reads: [UUID: Read] = [:]
+    private var aside: WhenRead?
+
+    private struct Read {
+        let operation: Operation
+        let ticket: Ticket
+    }
+
+    private final class Ticket: Sendable {}
+
+    /// Three at a time for the whole app: each takes a core and, while it
+    /// is read, the picture's size in memory twice over.
+    private static let readers: OperationQueue = {
+        let queue = OperationQueue()
+        queue.name = "Twine pictures"
+        queue.maxConcurrentOperationCount = 3
+        queue.qualityOfService = .userInitiated
+        return queue
+    }()
     /// Each video file's readers: one for each moment of it being shown at
     /// once, up to `mostReaders`. Empty for a file that could not be opened.
     private var videos: [UUID: [Reader]] = [:]
@@ -45,9 +95,123 @@ public final class MediaLibrary: MediaProvider {
 
     public func image(_ mediaID: UUID) -> CGImage? {
         if let cached = images[mediaID] { return cached }
-        let loaded = locate(mediaID).flatMap(Self.loadImage)
+        // One held as a surface is copied out of it: for the few things
+        // that need the pixels themselves (an adjusted picture, the crop
+        // marks, the inspector's preview).
+        let loaded: CGImage?
+        if let surface = surfaces[mediaID] ?? nil {
+            loaded = Self.image(of: surface)
+        } else {
+            loaded = locate(mediaID).flatMap(Self.loadImage)
+        }
         images[mediaID] = loaded
         return loaded
+    }
+
+    /// The picture for a layer to show, read now if it has not been: a
+    /// surface in a library the canvas uses, else the picture itself.
+    public func contents(_ mediaID: UUID) -> AnyObject? {
+        guard aside != nil else { return image(mediaID) }
+        if let held = surfaces[mediaID] { return held }
+        // Wanted now: a read of it under way aside is left to end unused.
+        reads[mediaID]?.operation.cancel()
+        reads[mediaID] = nil
+        let loaded = locate(mediaID).flatMap(Self.loadSurface)
+        surfaces[mediaID] = .some(loaded)
+        return loaded
+    }
+
+    // MARK: Reading aside
+
+    /// What the canvas draws from: the same pictures and video, but a
+    /// picture not read yet comes back as nothing and is read aside. For a
+    /// library used on the main thread, where `arrived` is then called.
+    public var whenRead: MediaProvider {
+        if let aside { return aside }
+        let made = WhenRead(self)
+        aside = made
+        return made
+    }
+
+    /// Called each time a picture read aside has arrived, so whoever shows
+    /// it can draw again.
+    public var arrived: (() -> Void)?
+
+    public func isBeingRead(_ mediaID: UUID) -> Bool { reads[mediaID] != nil }
+
+    /// How many pictures are held and how many are being read, for the
+    /// test kit and the tests.
+    public var pictureCounts: (read: Int, reading: Int) {
+        (surfaces.values.reduce(0) { $0 + ($1 == nil ? 0 : 1) }, reads.count)
+    }
+
+    /// The most memory, in bytes, the pictures read ahead of their showing
+    /// may fill: a gigabyte, several times what the heaviest project so
+    /// far holds (Revamp 08's 58 pictures are 374 MB).
+    public static let mostReadAhead = 1 << 30
+
+    /// Starts reading pictures that will be wanted, behind any the canvas
+    /// is already waiting for: those of layers not showing yet, so they are
+    /// there when playback reaches them.
+    public func readAhead(_ ids: some Sequence<UUID>) {
+        for id in ids where surfaces[id] == nil { startReading(id, urgent: false) }
+    }
+
+    fileprivate func contentsWhenRead(_ mediaID: UUID) -> AnyObject? {
+        if let held = surfaces[mediaID] { return held }
+        startReading(mediaID, urgent: true)
+        return nil
+    }
+
+    fileprivate func imageWhenRead(_ mediaID: UUID) -> CGImage? {
+        if surfaces[mediaID] != nil { return image(mediaID) }
+        startReading(mediaID, urgent: true)
+        return nil
+    }
+
+    private func startReading(_ mediaID: UUID, urgent: Bool) {
+        if let read = reads[mediaID] {
+            // One read ahead and now wanted on screen goes to the front,
+            // if it has not started.
+            if urgent { read.operation.queuePriority = .high }
+            return
+        }
+        guard let url = locate(mediaID) else {
+            surfaces[mediaID] = .some(nil)
+            return
+        }
+        let ticket = Ticket()
+        let library = Unchecked(value: Weak(self))
+        let operation = BlockOperation()
+        operation.queuePriority = urgent ? .high : .low
+        let cancelled = Unchecked(value: Weak(operation))
+        operation.addExecutionBlock {
+            if cancelled.value.object?.isCancelled != false { return }
+            let surface = Unchecked(value: Self.loadSurface(url))
+            DispatchQueue.main.async {
+                library.value.object?.finishReading(mediaID, ticket, surface.value)
+            }
+        }
+        reads[mediaID] = Read(operation: operation, ticket: ticket)
+        Self.readers.addOperation(operation)
+    }
+
+    private func finishReading(_ mediaID: UUID, _ ticket: Ticket, _ surface: IOSurface?) {
+        guard reads[mediaID]?.ticket === ticket else { return }
+        reads[mediaID] = nil
+        surfaces[mediaID] = .some(surface)
+        arrived?()
+    }
+
+    /// Lets go of every picture and closes every video, as when the project
+    /// is out of sight or memory is short. They are read again from their
+    /// files when next wanted.
+    public func letGo() {
+        for read in reads.values { read.operation.cancel() }
+        reads = [:]
+        images = [:]
+        surfaces = [:]
+        videos = [:]
     }
 
     /// One reader a file was the rule until 4 December 2026: two layers
@@ -98,7 +262,10 @@ public final class MediaLibrary: MediaProvider {
     /// Forgets a file, as when it has just been imported under an id that
     /// was missing before.
     public func forget(_ mediaID: UUID) {
+        reads[mediaID]?.operation.cancel()
+        reads[mediaID] = nil
         images[mediaID] = nil
+        surfaces[mediaID] = nil
         videos[mediaID] = nil
     }
 
@@ -106,7 +273,12 @@ public final class MediaLibrary: MediaProvider {
     /// decoders, so files no layer shows any more take no memory. One that
     /// comes back (an undo) is read from its file again when next drawn.
     public func keep(only used: Set<UUID>) {
+        for (id, read) in reads where !used.contains(id) {
+            read.operation.cancel()
+            reads[id] = nil
+        }
         images = images.filter { used.contains($0.key) }
+        surfaces = surfaces.filter { used.contains($0.key) }
         videos = videos.filter { used.contains($0.key) }
     }
 
@@ -118,6 +290,69 @@ public final class MediaLibrary: MediaProvider {
     /// one past `FileSafety.pictureFileFits` is not read at all (4 October
     /// 2026: a few megabytes of PNG can say it is 30,000 pixels square).
     static func loadImage(_ url: URL) -> CGImage? {
+        guard let image = openImage(url) else { return nil }
+        let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
+        if image.colorSpace?.name == CGColorSpace.sRGB { return image }
+        // Drawn into sRGB, so Core Graphics matches the colours; Core
+        // Animation off screen would take the numbers as they are.
+        guard let context = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8,
+                                      bytesPerRow: 0, space: sRGB,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
+                                          | CGBitmapInfo.byteOrder32Little.rawValue) else { return image }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        return context.makeImage() ?? image
+    }
+
+    /// The same picture drawn out into a surface tagged sRGB, for a layer
+    /// to show as it is. This is where its pixels are worked out (a picture
+    /// as Image I/O hands it over is only opened), so it belongs on the
+    /// thread that reads it.
+    static func loadSurface(_ url: URL) -> IOSurface? {
+        guard let image = openImage(url) else { return nil }
+        let width = image.width, height = image.height
+        guard let sRGB = CGColorSpace(name: CGColorSpace.sRGB), let surface = makeSurface(width: width, height: height) else { return nil }
+        surface.lock(options: [], seed: nil)
+        defer { surface.unlock(options: [], seed: nil) }
+        guard let context = CGContext(data: surface.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                                      bytesPerRow: surface.bytesPerRow, space: sRGB,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
+                                          | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
+        context.setBlendMode(.copy)
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return surface
+    }
+
+    /// An empty surface for a picture, tagged sRGB so the screen reads its
+    /// colours as everything else Twine draws.
+    static func makeSurface(width: Int, height: Int) -> IOSurface? {
+        guard width > 0, height > 0 else { return nil }
+        // Rows on whole steps of 64 bytes, as the renderer's own surfaces.
+        let rowBytes = (width * 4 + 63) / 64 * 64
+        guard let surface = IOSurface(properties: [
+            .width: width, .height: height, .bytesPerElement: 4, .bytesPerRow: rowBytes,
+            .pixelFormat: kCVPixelFormatType_32BGRA,
+        ]) else { return nil }
+        if let list = CGColorSpace(name: CGColorSpace.sRGB)?.copyPropertyList() {
+            IOSurfaceSetValue(surface, kIOSurfaceColorSpace, list)
+        }
+        return surface
+    }
+
+    /// A surface's picture copied out as a `CGImage`.
+    static func image(of surface: IOSurface) -> CGImage? {
+        guard let sRGB = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        surface.lock(options: .readOnly, seed: nil)
+        defer { surface.unlock(options: .readOnly, seed: nil) }
+        let context = CGContext(data: surface.baseAddress, width: surface.width, height: surface.height, bitsPerComponent: 8,
+                                bytesPerRow: surface.bytesPerRow, space: sRGB,
+                                bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
+                                    | CGBitmapInfo.byteOrder32Little.rawValue)
+        return context?.makeImage()
+    }
+
+    /// The picture as Image I/O opens it: whole or shrunk to what Twine
+    /// draws, turned upright, in whatever colours the file is in.
+    private static func openImage(_ url: URL) -> CGImage? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
         let orientation = properties?[kCGImagePropertyOrientation] as? Int ?? 1
@@ -136,17 +371,7 @@ public final class MediaLibrary: MediaProvider {
                 kCGImageSourceThumbnailMaxPixelSize: max(Int(longest), 1),
             ] as CFDictionary)
         }
-        guard let image = loaded else { return nil }
-        let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
-        if image.colorSpace?.name == CGColorSpace.sRGB { return image }
-        // Drawn into sRGB, so Core Graphics matches the colours; Core
-        // Animation off screen would take the numbers as they are.
-        guard let context = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8,
-                                      bytesPerRow: 0, space: sRGB,
-                                      bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
-                                          | CGBitmapInfo.byteOrder32Little.rawValue) else { return image }
-        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-        return context.makeImage() ?? image
+        return loaded
     }
 }
 
@@ -354,6 +579,23 @@ extension VideoFrames {
             .applying(transform)
         return CGSize(width: abs(box.width).rounded(), height: abs(box.height).rounded())
     }
+}
+
+/// The canvas's way into a library: see `MediaLibrary.whenRead`.
+private final class WhenRead: MediaProvider {
+    private weak var library: MediaLibrary?
+
+    init(_ library: MediaLibrary) { self.library = library }
+
+    func image(_ mediaID: UUID) -> CGImage? { library?.imageWhenRead(mediaID) }
+    func videoFrame(_ mediaID: UUID, at time: Double) -> CGImage? { library?.videoFrame(mediaID, at: time) }
+    func isBeingRead(_ mediaID: UUID) -> Bool { library?.isBeingRead(mediaID) ?? false }
+    func contents(_ mediaID: UUID) -> AnyObject? { library?.contentsWhenRead(mediaID) }
+}
+
+private final class Weak<T: AnyObject> {
+    weak var object: T?
+    init(_ object: T) { self.object = object }
 }
 
 private final class ResultBox<T>: @unchecked Sendable {

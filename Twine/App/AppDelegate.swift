@@ -1,4 +1,5 @@
 import AppKit
+import MotionEvaluation
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     /// Home is greyed out while the home screen is what is showing.
@@ -37,6 +38,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         FormerName.carryOver()
         NSApp.appearance = NSAppearance(named: .darkAqua)
         Cursors.useAppArrowEverywhere()
+        // The list of installed fonts, read aside so no text waits for it.
+        TextLayout.readFontsAhead()
         NSApp.mainMenu = MainMenu.build()
         try? Creations.ensureFolder()
     }

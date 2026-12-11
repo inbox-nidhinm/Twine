@@ -470,10 +470,13 @@ enum SelfTest {
                     return ok == KERN_SUCCESS ? Int(info.phys_footprint / 1_048_576) : 0
                 }
                 var stamps: [CFTimeInterval] = []
+                var moments: [Double] = []
                 var last = controller.editor.time
                 let began = CACurrentMediaTime()
                 func tick() {
-                    if controller.editor.time != last { stamps.append(CACurrentMediaTime()); last = controller.editor.time }
+                    if controller.editor.time != last {
+                        stamps.append(CACurrentMediaTime()); last = controller.editor.time; moments.append(last)
+                    }
                     if CACurrentMediaTime() - began < n[0] {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.001) { tick() }
                     } else {
@@ -483,6 +486,13 @@ enum SelfTest {
                         let p95 = gaps.isEmpty ? 0 : gaps[Int(Double(gaps.count) * 0.95)]
                         log(String(format: "PERF play fps=%.1f median=%.1fms p95=%.1fms worst=%.1fms memory=%dMB", fps,
                                    gaps.isEmpty ? 0 : gaps[gaps.count / 2], p95, gaps.last ?? 0, megabytes()))
+                        // Where the longest waits were: the gap, and the
+                        // moment of the scene the playhead had reached.
+                        let long = zip(stamps.indices.dropFirst(), stamps.indices).map { (gap: (stamps[$0] - stamps[$1]) * 1000, at: moments[$0]) }
+                            .sorted { $0.gap > $1.gap }.prefix(6).filter { $0.gap > 30 }
+                        if !long.isEmpty {
+                            log("PERF play long: " + long.map { String(format: "%.0f ms at %.2f s", $0.gap, $0.at) }.joined(separator: ", "))
+                        }
                         next()
                     }
                 }
@@ -612,6 +622,39 @@ enum SelfTest {
                 step(); return
             case "occl":
                 log("OCCL visible=\(window.occlusionState.contains(.visible)) scale=\(window.backingScaleFactor) frame=\(window.frame) memory=\(footprint())MB")
+            case "pics":
+                // How many pictures the canvas holds and how many are being read.
+                let c = controller.media.pictureCounts
+                log("PICS read=\(c.read) reading=\(c.reading) memory=\(footprint())MB")
+            case "ppics":
+                // Waits until no picture is being read, and logs how long that
+                // took and the longest the main thread went without a turn.
+                // `ppics letgo` first has the showing tab let go of its
+                // pictures, so all of them are read again: the wait a tab
+                // coming back after a while out of sight has.
+                if parts.count > 1, parts[1] == "letgo" { OpenProjects.shared.activeEditor?.letGoOfPictures() }
+                final class Wait { var last = CACurrentMediaTime(); var worst = 0.0; let began = CACurrentMediaTime() }
+                let w = Wait()
+                func pulse() {
+                    let now = CACurrentMediaTime()
+                    w.worst = max(w.worst, (now - w.last) * 1000)
+                    w.last = now
+                    let c = controller.media.pictureCounts
+                    if c.reading == 0 || now - w.began > 60 {
+                        log(String(format: "PERF ppics read=%d reading=%d after %.0f ms, main thread held %.1f ms at most, memory=%dMB",
+                                   c.read, c.reading, (now - w.began) * 1000, w.worst, footprint()))
+                        next()
+                    } else {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.001) { pulse() }
+                    }
+                }
+                pulse(); return
+            case "letgo":
+                // The showing tab lets go of its pictures, as one left out of
+                // sight does; `letgo aside` does it for every tab not showing,
+                // as when the system is short of memory.
+                if parts.count > 1, parts[1] == "aside" { OpenProjects.shared.memoryIsShort() }
+                else { OpenProjects.shared.activeEditor?.letGoOfPictures() }
             case "mem":
                 log("MEM \(footprint())MB")
             case "pselect":

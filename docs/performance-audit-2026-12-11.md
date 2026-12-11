@@ -75,6 +75,7 @@ Where: Twine/Document/ProjectDocument.swift:37-38, 82-86 and 238-263; Packages/M
 Ideas: take a snapshot of the project (free, it is a value) and encode and write it off the main thread; never start a save while a drag is open or the project is playing; write compact, which cuts every file by ten times or more and speeds up opening too.
 
 **A3. Pictures are read at full size, on the main thread, the first time they show.** Measured, and confirmed in code.
+Fixed on 11 December 2026 (v0.3.55): the canvas's pictures are read on a background thread, all of a project's as it opens, and handed to the screen in a form it shows without drawing a copy of its own (that copy, also on the main thread, turned out to be half the stall). The list of installed fonts, which the first text in a font of its own waited 84 ms for in the middle of playback, is read in the background at launch too. Measured after, the same day and steps: Revamp 08's first playback has no wait over 75 ms, where it had 391 ms (and ran at 51 frames a second, now 59); its second playback is as before. The 75 ms that are left are A4 and the first press of Play (A7). Pictures were not shrunk: nearly all are already just twice their layer's size, which a Retina screen needs, and the largest is zoomed into by Scale actions. What follows is the finding as it was.
 The canvas asks for a picture while drawing, and the picture is decoded there and then: the profile of Revamp 08's first playback shows PNG decoding inside the frame, which is the 340 to 410 ms stalls. Nothing is shrunk to the size it is shown at, so the 7680 by 4320 picture is 133 MB decoded however small it appears, and a picture not tagged sRGB is copied whole once more. Memory in Revamp 08 went from 114 MB to between 720 MB and 1.8 GB after playing through (about 1 GB of that was buffers already let go that the system had not yet taken back).
 Where: Packages/MotionKit/Sources/MotionRendering/Media.swift:46-51 and 120-150.
 Ideas: decode on a background thread when the project opens (the layer shows grey until its picture arrives); keep the canvas's copy no bigger than the composition can show at the highest zoom, with the full picture only for an export that needs it.
@@ -94,9 +95,13 @@ Above 100%, each zoom step in Live Translation 2 took 22 ms on average and up to
 Where: Twine/Canvas/CanvasNSView.swift:341-367; CoreAnimationRenderer.swift:88-93 and 796-804.
 Idea: hold shapes during a live zoom as texts are held, or step the scale in halves of powers of two.
 
+**A7. The first press of Play in a project waits for its sound.** Measured (found while fixing A3).
+The player for the project's sound is made on the first press of Play, on the main thread: 75 to 100 ms in Revamp 08 (25 sound files) before the first frame moves, once for each project opened. Twine/Editor/EditorController.swift (`audio`, `togglePlay`); AudioPreview.init and rebuild. Idea: make it when the project opens, or aside.
+
 ## B. Memory
 
 **B1. Nothing limits or gives back memory.** Measured for the totals; the rest confirmed in code.
+Partly fixed on 11 December 2026 (v0.3.55). A tab out of sight for 30 seconds lets go of its pictures and video readers, and every tab out of sight does at once when the system says memory is short; they are read again in the background when the tab shows. Revamp 08 set aside went from about 500 MB to 112 MB, and Revamp 08 with Feature Video beside it from 989 MB to 613 MB. Core Animation no longer keeps a second copy of every picture (369 MB in Revamp 08). The project in front is not much lighter, though: Revamp 08 is at 474 MB as it opens, where it was at 108 MB (all its pictures are read at once now, not as they show), and between 1.0 and 1.6 GB after playing through, where it was between 1.2 and 1.7 GB. About half of that is still buffers already let go that the system has not taken back, and their source is now known (C5). Feature Video is about 90 MB heavier after a play than it was (950 MB, from 860). Not done: text pictures and undo histories of tabs out of sight. What follows is the finding as it was.
 One heavy project reaches 0.7 to 1.9 GB. A project in a background tab stops all its work (no timers, no drawing, which is good) but keeps everything: decoded pictures, the whole drawing tree with its text pictures, video readers, and an undo history budgeted for each project on its own. The app never listens for the system running short of memory. With several heavy projects open beside Figma and a browser, the Mac starts swapping, and that feels like the whole app slowing down.
 Where: Media.swift:36-39 (readers are closed only after 600 further requests, which a tab out of sight never makes); Twine/App/OpenProjects.swift; Twine/Document/EditorWindowController.swift:78-87.
 Ideas: A3's smaller pictures; when a tab is set aside, close its video readers and let go of its large pictures and text pictures (they come back from the files); let go of the same when the system says memory is short.
@@ -112,6 +117,9 @@ None of these is felt alone. Together they are a few milliseconds of every frame
 **C3. Every clipping frame, picture fill, gradient and faded group is an extra drawing pass.** Confirmed in code and seen in the export's profile (passes nested eight deep); on screen the graphics card had room to spare (about 30% while playing, against 15% at rest), so this is not what you feel today. It would matter on a larger screen or a 4K export. CoreAnimationRenderer.swift:1431-1442 and 1713-1745. Idea: a frame whose outline is a plain or evenly rounded box can clip the cheap way (its corner radius), keeping the mask for real outlines.
 
 **C4. A layer that only moves rebuilds its paths.** Read only. Any change to a layer redoes all of it, so a shape under a Move action builds its outline again each frame. CoreAnimationRenderer.swift:844-846 and 1454. Idea: when only place, turn, scale or opacity changed, set only those.
+
+**C5. Each frame's changes are sent to the screen in buffers of 4 to 10 MB.** Seen in memory, not yet explained (found while fixing A3).
+After Revamp 08 plays through, 0.5 to 1 GB of its memory is blocks of 4, 6 and 10 MB, already freed, that the system has not yet taken back (it does when memory is wanted, and by itself after a while idle, so this is less than it looks in Activity Monitor). The allocation history shows they are the buffers Core Animation writes a frame's changes into before sending them to the window server (`CA::Render::Coder`, freed at the end of each commit). A frame that changes a few layers should need a few kilobytes: something sends megabytes every frame, which also costs time (encoding layers is about 3% of the main thread during playback). Not yet known what: candidates are long paths set again each frame (C4), filters, or colours in a colour space that is sent whole. Idea: log the size of a commit against what changed in the frame.
 
 ## D. Read in the code, not timed
 
@@ -153,7 +161,7 @@ Each is a reviewer's reading. They are listed because the code allows them, in r
 ## Suggested order
 
 1. **A2, saving off the main thread** and compact files (done, v0.3.54). Removes a stall after every edit in every heavy project, and shrinks the files tenfold.
-2. **A3 with B1, pictures**: decode in the background, at the size needed, and give memory back. Removes the worst playback and scrubbing stalls and most of the memory.
+2. **A3 with B1, pictures** (done, v0.3.55, memory only in part): read in the background, shown without a second copy, and given back by tabs out of sight. Removes the stalls of a first playback; the project in front is not much lighter, and C5 is why.
 3. **A1, motion blur in export**: fewer moments when little moves. The largest single saving in time, for projects that use blur.
 4. **A4, keep hidden layers' drawing**: removes the stalls at each Show and Hide.
 5. **A5 and A6**, selection and zoom, then **C1 and C2**.

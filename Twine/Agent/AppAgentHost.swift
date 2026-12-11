@@ -236,5 +236,6 @@ private final class AgentMedia: MediaProvider {
     }
 
     func image(_ mediaID: UUID) -> CGImage? { pictures.image(mediaID) }
+    func contents(_ mediaID: UUID) -> AnyObject? { pictures.contents(mediaID) }
     func videoFrame(_ mediaID: UUID, at time: Double) -> CGImage? { videos.videoFrame(mediaID, at: time) }
 }

@@ -167,6 +167,43 @@ final class CanvasNSView: NSView {
             window.makeFirstResponder(self)
         }
         updateContentsScale()
+        bringPicturesBack()
+    }
+
+    // MARK: Pictures
+
+    private var readsAhead = false
+    private var redrawsForPictures = false
+    private var pictureLess = false
+
+    /// A picture read aside has arrived: the scene is drawn again with it,
+    /// once for all that arrive in the same turn.
+    private func picturesArrived() {
+        guard !redrawsForPictures else { return }
+        redrawsForPictures = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.redrawsForPictures = false
+            if let scene = self.scene { self.renderer.render(scene) }
+        }
+    }
+
+    /// Takes the pictures and video frames out of the canvas's layers, as
+    /// the project's tab has been out of sight a while or memory is short.
+    /// They are asked for again when the canvas is next in the window.
+    func letGoOfPictures() {
+        renderer.letGoOfPictures()
+        pictureLess = true
+        readsAhead = false
+        if window != nil { bringPicturesBack() }
+    }
+
+    private func bringPicturesBack() {
+        guard pictureLess, let scene else { return }
+        pictureLess = false
+        renderer.render(scene)
+        readsAhead = true
+        controller?.readPicturesAhead()
     }
 
     override func viewDidChangeBackingProperties() {
@@ -196,9 +233,20 @@ final class CanvasNSView: NSView {
             compositionSize = scene.size
             hasFitted = false
         }
-        if renderer.media == nil { renderer.media = controller?.media }
+        if renderer.media == nil, let media = controller?.media {
+            // The canvas never waits for a picture: one not read yet is
+            // read aside, and the scene is drawn again when it arrives.
+            renderer.media = media.whenRead
+            media.arrived = { [weak self] in self?.picturesArrived() }
+        }
         draftHatching()
         renderer.render(scene)
+        if !readsAhead {
+            // After the first drawing, which asks for what shows now: the
+            // pictures of layers yet to appear are read behind those.
+            readsAhead = true
+            controller?.readPicturesAhead()
+        }
         checker.isHidden = scene.background != nil
         // Typing stops when its layer goes, is deselected, or the mode changes.
         if let id = textSession?.layerID, modeChanged || playing || !selection.contains(id) || scene.layer(id) == nil {

@@ -37,7 +37,20 @@ final class OpenProjects {
     /// reads the names again.
     private(set) var names = 0
 
-    private init() {}
+    private init() {
+        let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
+        source.setEventHandler { MainActor.assumeIsolated { OpenProjects.shared.memoryIsShort() } }
+        source.resume()
+        pressure = source
+    }
+
+    @ObservationIgnored private var pressure: DispatchSourceMemoryPressure?
+
+    /// The system says memory is short: every project out of sight lets go
+    /// of its pictures and video now, without waiting out its time.
+    func memoryIsShort() {
+        for document in tabs where document !== active { document.tabController?.letGoOfPictures() }
+    }
 
     var activeEditor: EditorWindowController? { active?.tabController }
     /// Home is showing: not a project, and not the New project tab.
@@ -151,6 +164,7 @@ final class OpenProjects {
             guard let editor = document.tabController else { return show(.home) }
             active = document
             showsNewTab = false
+            editor.cameBack()
             window.show(editor)
         }
     }

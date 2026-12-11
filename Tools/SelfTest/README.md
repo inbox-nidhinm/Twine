@@ -81,7 +81,7 @@ Separate steps with `;`. Prefix a mouse or key step with held keys: `shift+`, `c
 | `preset ID`, `split`, `sample T`, `drawn F G` | Adds a preset by its id (`slide-in`, `shake`, a Text one as `text-letters-rise`...), as the picker does; Split into Actions on the selected bars; logs the selected layers' position and opacity at time T, from their actions alone; logs `DRAWN`, each selected layer's x as the scene draws it at every frame from F to G (posterising and all) |
 | `cursor` | Logs which of the app's pointers is current |
 | `perfpreview S` | The export panel's preview playing for S seconds (open the panel first with `call exportmovie`) |
-| `perfplay S [FROM]`, `perfscrub N`, `perfdrag N`, `perfdragat X Y N`, `perfselect N` | Timings (`PERF` lines): playback frame rate (from FROM seconds in, with the app's memory after), seek, canvas drag, drag at a point, select |
+| `perfplay S [FROM]`, `perfscrub N`, `perfdrag N`, `perfdragat X Y N`, `perfselect N` | Timings (`PERF` lines): playback frame rate (from FROM seconds in, with the app's memory after, and a `PERF play long` line naming the longest waits over 30 ms with the moment of the scene each fell at), seek, canvas drag, drag at a point, select |
 | `clicksample X Y`, `addsample move` | Samples the playhead after a click, or after adding an action |
 | `pselect KIND N`, `pselectall N`, `pselectmany N` | Timings that wait a full turn of the run loop for each step, so SwiftUI's update and Core Animation's commit are counted (the `perf...` steps above wait on the main queue, which can get ahead of both): selecting N layers of a kind in turn (`top`, `text`, `shape`, `group`), with a deselect between; Select All and deselect, N times; the first N layers of the tree selected at once |
 | `pnudge N`, `pundo N` | The selection nudged a pixel N times, one edit each; undo and redo in turn |
@@ -92,6 +92,7 @@ Separate steps with `;`. Prefix a mouse or key step with held keys: `shift+`, `c
 | `pdrag X Y N`, `pdragsel N` | A press at the point, or on the middle of the selected layer, then a drag right a point a turn: logs the press, the steps and the release |
 | `popen PATH`, `ptab N`, `pmode N` | A project opened in a tab of its own (never a real one); Home and the first project's tab shown in turn; Design and Animate switched N times |
 | `occl`, `mem` | Logs whether the window is on screen, its size and scale; the app's memory |
+| `pics`, `ppics [letgo]`, `letgo [aside]` | Pictures, which the canvas reads on a background thread: logs how many the showing project holds and how many are being read, with the app's memory; waits until none is being read and logs how long that took and the longest the main thread was held meanwhile (`ppics letgo` first has the showing tab let go of all of them, so every one is read again, as for a tab coming back after a while out of sight); has the showing tab let go of its pictures (it reads them again at once), or with `aside` every tab not showing, as when the system says memory is short |
 
 ## Profiling
 

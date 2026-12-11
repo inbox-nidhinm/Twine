@@ -84,6 +84,35 @@ final class EditorWindowController: NSWindowController, NSMenuItemValidation {
         editor.exportPlayer?.pause()
         // Home may show next: a picture that saves have left behind is drawn.
         (document as? ProjectDocument)?.refreshThumbnailIfStale()
+        // Left out of sight, it gives its pictures' memory back.
+        lettingGo?.invalidate()
+        let timer = Timer(timeInterval: Self.asideBeforeLettingGo, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.letGoOfPictures() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        lettingGo = timer
+    }
+
+    /// A tab out of sight this long lets go of its pictures and video
+    /// (11 December 2026): each heavy project kept several hundred
+    /// megabytes of them for as long as it was open, shown or not. Not at
+    /// once, so going Home and straight back finds everything as it was.
+    private static let asideBeforeLettingGo = 30.0
+    private var lettingGo: Timer?
+
+    /// The tab is showing again.
+    func cameBack() {
+        lettingGo?.invalidate()
+        lettingGo = nil
+    }
+
+    /// Lets go of the pictures and video the canvas holds, now: its time
+    /// out of sight is up, or the system is short of memory. They are read
+    /// again, aside, when the tab shows.
+    func letGoOfPictures() {
+        lettingGo?.invalidate()
+        lettingGo = nil
+        controller.letGoOfPictures()
     }
 
     /// Closes the tab's project: typing finishes, playback, menus and any

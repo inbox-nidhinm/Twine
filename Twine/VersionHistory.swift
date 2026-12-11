@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 354
+    static let pushes = 355
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -78,6 +78,9 @@ enum VersionHistory {
             "On Settings, the strip holding Version History is as tall as the sidebar's Settings row, each with the same room above and below, so the lines over the two meet as one.",
             "Saving no longer freezes a heavy project. A second after every edit the app stopped for a sixth to a quarter of a second while it wrote the file, which landed in the middle of the next drag or of playback. The file is now written in the background, and closing a tab, closing the window and quitting wait for it, so nothing is lost.",
             "Project files are about a tenth of their size: a large project that took 60 MB on disk takes under 5. A project gets smaller the next time it is saved, and older files open as before.",
+            "Playing a project with many pictures for the first time no longer stutters. Each picture was read from its file the moment it first showed, which stopped playback for up to four tenths of a second at a time. A project's pictures are now read in the background as it opens, and a picture not yet read shows a moment late where it used to hold everything up.",
+            "A project left in a tab you are not looking at gives back the memory of its pictures and videos after half a minute, and at once when the Mac is short of memory. They are read again, in the background, when you come back to the tab.",
+            "The first text in a font of its own no longer pauses playback while Twine asks the Mac which fonts are installed: the list is read in the background at launch.",
         ], misc: [
             "The version history card is 88% of the window's height, so more of it reads at once.",
             "The shortcuts card is a grid of hairlines: one between each section and the next, one between its columns, meeting where they cross.",

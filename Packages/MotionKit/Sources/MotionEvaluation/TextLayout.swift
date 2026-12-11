@@ -100,10 +100,24 @@ public enum TextLayout {
         _ = watchingFonts
         let name = family.lowercased()
         return installed.withLock { known in
-            if let known { return known.contains(name) }
+            if let families = known.families { return families.contains(name) }
             let families = Set(installedFamilies.map { $0.lowercased() })
-            known = families
+            known.families = families
             return families.contains(name)
+        }
+    }
+
+    /// Reads the installed families on a background thread, at launch and
+    /// again whenever fonts change (11 December 2026). Left until a text
+    /// first asked, the tenth of a second fell in the middle of playback,
+    /// when the first text in a font of its own came into view.
+    public static func readFontsAhead() {
+        _ = watchingFonts
+        let asked = installed.withLock { $0.changes }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let families = Set(installedFamilies.map { $0.lowercased() })
+            // Not kept if fonts changed while it was read.
+            installed.withLock { if $0.changes == asked, $0.families == nil { $0.families = families } }
         }
     }
 
@@ -111,15 +125,16 @@ public enum TextLayout {
     /// removed. Asking Core Text for the list takes about a tenth of a second
     /// on a Mac with many fonts, and it was asked for each new text style:
     /// opening a project with 16 styles spent 1.6 s on it.
-    private static let installed = Mutex<Set<String>?>(nil)
+    private static let installed = Mutex<(families: Set<String>?, changes: Int)>((nil, 0))
 
     /// Fonts installed or removed while Twine runs are found again, and
     /// text is set afresh in them.
     private static let watchingFonts: Void = {
         CFNotificationCenterAddObserver(CFNotificationCenterGetLocalCenter(), nil, { _, _, _, _, _ in
-            TextLayout.installed.withLock { $0 = nil }
+            TextLayout.installed.withLock { $0 = (nil, $0.changes + 1) }
             TextLayout.fonts.withLock { $0.removeAll() }
             TextLayout.layouts.withLock { $0 = Generations() }
+            TextLayout.readFontsAhead()
         }, kCTFontManagerRegisteredFontsChangedNotification, nil, .deliverImmediately)
     }()
 

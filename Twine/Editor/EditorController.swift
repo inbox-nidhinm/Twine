@@ -38,6 +38,40 @@ final class EditorController {
         waveforms.keep(only: used)
         Thumbnail.videos.keep(only: used)
     }
+    /// Starts reading the pictures the project's layers use, behind the
+    /// ones the canvas is already waiting for, so those of layers that
+    /// show later are there when playback reaches them. Only as many as
+    /// fit in `MediaLibrary.mostReadAhead`, in the layers' order: the rest
+    /// of a project holding more are read when they first show, still on
+    /// a background thread, and appear a moment late.
+    func readPicturesAhead() {
+        var sizes: [UUID: Int] = [:]
+        for asset in project.media where asset.kind == .image {
+            sizes[asset.id] = (asset.pixelWidth ?? 0) * (asset.pixelHeight ?? 0) * 4
+        }
+        guard !sizes.isEmpty else { return }
+        var wanted: [UUID] = []
+        var seen = Set<UUID>()
+        var bytes = 0
+        project.forEachLayer { layer in
+            for id in layer.mediaIDs {
+                guard let size = sizes[id], seen.insert(id).inserted, bytes + size <= MediaLibrary.mostReadAhead else { continue }
+                bytes += size
+                wanted.append(id)
+            }
+        }
+        media.readAhead(wanted)
+    }
+
+    /// Lets go of every picture and video frame held for the canvas, and
+    /// closes the video files: the tab has been out of sight a while, or
+    /// memory is short. All of it is read again from the files when the
+    /// canvas next shows.
+    func letGoOfPictures() {
+        media.letGo()
+        canvas?.letGoOfPictures()
+    }
+
     /// The sound while playing.
     private lazy var audio = AudioPreview { [weak self] id in self?.document?.mediaURL(for: id) }
 
