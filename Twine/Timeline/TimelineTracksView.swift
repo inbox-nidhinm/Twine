@@ -367,7 +367,7 @@ final class TimelineTracksView: NSView {
         }
         // The line between the labels and the bars.
         ctx.setFillColor(NSColor(Theme.borderHairline).cgColor)
-        ctx.fill(CGRect(x: gutter - 1, y: 0, width: 1, height: bounds.height))
+        ctx.fill(CGRect(x: gutter - Theme.hairline, y: 0, width: Theme.hairline, height: bounds.height))
 
         let px = x(for: controller.editor.time).rounded() + 0.5
         if px >= gutter {
@@ -422,9 +422,9 @@ final class TimelineTracksView: NSView {
             ctx.setFillColor(NSColor(Theme.fillHighlight).cgColor)
             ctx.fill(label)
         }
-        // The faint line under every row.
-        ctx.setFillColor(NSColor(Theme.borderHairline).fading(0.45).cgColor)
-        ctx.fill(CGRect(x: 0, y: row.y + TimelineRow.height - 1, width: bounds.width, height: 1))
+        // The half-point line under every row (the re-DS timeline).
+        ctx.setFillColor(NSColor(Theme.borderHairline).cgColor)
+        ctx.fill(CGRect(x: 0, y: row.y + TimelineRow.height - Theme.hairline, width: bounds.width, height: Theme.hairline))
         // Down the left of a scene's rows, its line.
         if row.inScene != nil {
             ctx.setFillColor(NSColor(Theme.timelineScene).cgColor)
@@ -435,7 +435,7 @@ final class TimelineTracksView: NSView {
         // The label: layer, then action.
         let dimmed = row.folded == nil ? !action.isEnabled : row.actions.allSatisfy { !$0.isEnabled }
         let primary = NSColor(selected ? Theme.inkPrimary : dimmed ? Theme.inkTertiary : Theme.inkPrimary)
-        let secondary = NSColor(selected ? Theme.inkPrimary : Theme.inkTertiary).fading(selected ? 0.75 : 1)
+        let secondary = NSColor(selected ? Theme.inkPrimary : Theme.inkSecondary).fading(selected ? 0.75 : 1)
         // Under the pointer, and always, crossed out, on an action switched
         // off, as a hidden layer's row shows in the layers panel, so what is
         // off is never missed.

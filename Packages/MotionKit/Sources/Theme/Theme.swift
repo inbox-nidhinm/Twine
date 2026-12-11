@@ -197,15 +197,19 @@ public enum Theme {
     /// A small square glyph button in a panel: a section's add, a row's eye
     /// and remove. 24 square and 8 round, its 16-point icon 4 in.
     public static let iconButton: CGFloat = 24
-    public static let disclosure: CGFloat = 14
+    public static let disclosure: CGFloat = 16
     /// How far above and below an edge it can be grabbed to resize.
     public static let resizeEdge: CGFloat = 6
     /// The small shadow under a switch's or slider's knob.
     public static let knobShadow = Color.black.opacity(0.12)
-    /// The shadow under every floating card.
-    public static let shadow = pair("#0000001f", "#00000066")
-    public static let shadowRadius: CGFloat = 12
-    public static let shadowY: CGFloat = 4
+    /// The shadow under every floating card: the re-DS page's two, a wide
+    /// soft one (`shadowRadius`, `shadowY`) and a near one (`shadowNear...`),
+    /// each black at 10% (heavier in dark, where it would not show).
+    public static let shadow = pair("#0000001a", "#0000004d")
+    public static let shadowRadius: CGFloat = 7.5
+    public static let shadowY: CGFloat = 10
+    public static let shadowNearRadius: CGFloat = 3
+    public static let shadowNearY: CGFloat = 4
 
     /// How strongly surfaces take their grain. 1 is the artwork as drawn.
     public static let grain: Double = 1
@@ -223,7 +227,7 @@ public enum Theme {
     /// A button with a word on it: a pill this tall.
     public static let button: CGFloat = 32
     /// Tools and other mode switches: the big square button.
-    public static let modeButton: CGFloat = 36
+    public static let modeButton: CGFloat = 32
     /// The box an icon is drawn in: 16 points with a 1.3 line.
     public static let icon: CGFloat = 16
     /// The grid icon artwork is drawn on.
@@ -235,7 +239,11 @@ public enum Theme {
     /// The tick in a checkbox, a little heavier than other icons.
     public static let checkStroke: CGFloat = 2.56
     public static let panelRow: CGFloat = 28
-    public static let listRow: CGFloat = 28
+    /// A row in a list you move about in: Home's sidebar, the layers panel,
+    /// the template groups. 32, a little taller than the re-DS page's 28
+    /// (the user's choice, 11 December 2026, for more room above and below
+    /// each row's words).
+    public static let listRow: CGFloat = 32
     public static let barRow: CGFloat = 40
     /// The box of a check mark.
     public static let checkbox: CGFloat = 14
@@ -285,6 +293,9 @@ public enum Theme {
     public static let homeSymbol: CGFloat = 16
     /// The wordmark's and the shelf's titles.
     public static let homeTitle: CGFloat = 22
+    /// The layers panel's project name and its Layers heading: this far in
+    /// from the panel's side (the re-DS editor), past its rows' inset.
+    public static let layersHeadInset: CGFloat = 20
     /// The shelf's inset from its sides and between its cards.
     public static let homeMargin: CGFloat = 24
     /// Between the header's groups of controls (order and view, then
@@ -426,7 +437,7 @@ public enum Theme {
     public static let barPad: CGFloat = 6
     public static let barGap: CGFloat = 4
     /// Between the timeline's play controls.
-    public static let transportGap: CGFloat = 8
+    public static let transportGap: CGFloat = 0
     /// The timeline's play controls: smaller than other bar buttons.
     public static let transportButton: CGFloat = 28
     public static let transportIcon: CGFloat = 16

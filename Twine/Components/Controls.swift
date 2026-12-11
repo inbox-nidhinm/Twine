@@ -852,6 +852,9 @@ struct PanelDivider: View {
 /// The whole row is the button when it folds, so a click anywhere on it works.
 struct SectionHeader: View {
     let title: String
+    /// From the panel's side to the title: the panel's padding, or further
+    /// in where the panel sets its own (the layers panel).
+    var inset: CGFloat = Theme.panelPad
     var isOpen: Bool? = nil
     var toggle: () -> Void = {}
 
@@ -876,7 +879,8 @@ struct SectionHeader: View {
                     .rotationEffect(.degrees(isOpen ? 0 : -90))
             }
         }
-        .padding(.horizontal, Theme.panelPad)
+        .padding(.leading, inset)
+        .padding(.trailing, Theme.panelPad)
         .frame(height: Theme.button)
         .contentShape(Rectangle())
     }

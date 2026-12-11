@@ -21,7 +21,7 @@ enum OpeningCard {
     static func show(named name: String, over window: NSWindow) {
         hide(fading: false)
         guard window.isVisible, !window.isMiniaturized else { return }
-        let margin = Theme.shadowRadius * 2
+        let margin = Theme.shadowRadius * 2 + Theme.shadowY
         let host = NSHostingView(rootView: Card(name: name).padding(margin))
         host.frame.size = host.fittingSize
         host.wantsLayer = true

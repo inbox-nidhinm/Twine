@@ -21,6 +21,7 @@ extension View {
             .overlay(RoundedRectangle(cornerRadius: corner)
                 .strokeBorder(Theme.borderHairline, lineWidth: Theme.hairline))
             .clipShape(RoundedRectangle(cornerRadius: corner))
+            .shadow(color: shadow ? Theme.shadow : .clear, radius: shadow ? Theme.shadowNearRadius : 0, y: shadow ? Theme.shadowNearY : 0)
             .shadow(color: shadow ? Theme.shadow : .clear, radius: shadow ? Theme.shadowRadius : 0, y: shadow ? Theme.shadowY : 0)
     }
 }

@@ -53,7 +53,7 @@ struct ToolBar: View {
                 // the next tool however it is picked (a click or its key).
                 if let box = frames[.tool(editor.tool)] {
                     RoundedRectangle(cornerRadius: radius(.tool(editor.tool)))
-                        .fill(Theme.fillHighlightStrong)
+                        .fill(Theme.fillHighlight)
                         .frame(width: box.width, height: box.height)
                         .offset(x: box.minX, y: box.minY)
                 }
@@ -61,8 +61,9 @@ struct ToolBar: View {
         }
         // The tool in hand's grey and its white icon change together.
         .animation(Theme.hoverGlide, value: editor.tool)
-        .padding(Theme.trayPad + Theme.barPad)
-        .floatingPanel()
+        // The re-DS tool bar: 4 of padding, 12 round.
+        .padding(Theme.menuPad)
+        .floatingPanel(corner: Theme.radiusMenu)
     }
 
     private func tool(_ tool: Tool) -> some View {
@@ -98,7 +99,7 @@ struct ToolBar: View {
         } label: {
             IconView(.chevronDown, size: chevronGlyph)
                 .foregroundStyle(glide.hovered == .chevron ? Theme.inkPrimary : Theme.inkTertiary)
-                .frame(width: chevronGlyph + (Theme.modeButton - Theme.icon) / 2, height: Theme.modeButton)
+                .frame(width: Theme.iconRow, height: Theme.modeButton)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

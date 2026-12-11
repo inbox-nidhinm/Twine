@@ -18,15 +18,18 @@ struct InspectorPanel: View {
         VStack(spacing: 0) {
             // The switch, and beside it Export: always in sight, in both
             // modes, without being the loudest thing on screen.
-            HStack(spacing: Theme.space8) {
-                SegmentRow(selection: editor.mode, options: EditorModel.Mode.allCases, title: \.title) {
+            HStack(spacing: Theme.space6) {
+                SegmentRow(selection: editor.mode, options: EditorModel.Mode.allCases, title: \.title,
+                           height: Theme.button) {
                     controller.setMode($0)
                 }
                 .help("Animate adds actions and brings up the timeline. Design builds the layout, with no animation. (M)")
                 HeadButton(title: "Export") { controller.openExport() }
                     .help("Choose a format and size, see what will be exported, and export it. (⌘E)")
             }
-            .padding(Theme.panelPad)
+            // The re-DS inspector's head: 12 from the sides, 10 above and below.
+            .padding(.horizontal, Theme.panelPad)
+            .padding(.vertical, Theme.space10)
 
             PanelDivider()
             ScrollView {

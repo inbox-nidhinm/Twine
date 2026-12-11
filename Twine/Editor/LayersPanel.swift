@@ -33,7 +33,7 @@ struct LayersPanel: View {
         VStack(alignment: .leading, spacing: 0) {
             header
             PanelDivider()
-            SectionHeader(title: "Layers")
+            SectionHeader(title: "Layers", inset: Theme.layersHeadInset)
                 .overlay(alignment: .trailing) {
                     HStack(spacing: 0) {
                         soloSwitch
@@ -48,7 +48,7 @@ struct LayersPanel: View {
                     // Worked out once, not by every row scanning every layer.
                     let masks = controller.project.maskIDs
                     let animated = animatedLayers
-                    LazyVStack(spacing: 0) {
+                    LazyVStack(spacing: Theme.homeSidebarGap) {
                         ForEach(rows) { row in
                             LayerRow(row: row, editor: editor, controller: controller, isMask: masks.contains(row.id),
                                      isAnimated: animated.contains(row.id),
@@ -58,7 +58,9 @@ struct LayersPanel: View {
                                 .id(row.id)
                         }
                     }
-                    .padding(.horizontal, Theme.space4)
+                    // As Home's sidebar has them: the same height, gap and
+                    // inset (the user's request, 11 December 2026).
+                    .padding(.horizontal, Theme.homeSidebarInset)
                     .padding(.bottom, Theme.panelPad)
                 }
                 .frame(maxHeight: .infinity)
@@ -208,14 +210,13 @@ struct LayersPanel: View {
             }
             Text(summary)
                 .font(ThemeFont.caption)
-                .foregroundStyle(Theme.inkTertiary)
+                .foregroundStyle(Theme.inkSecondary)
                 .lineLimit(1)
         }
-        .padding(.horizontal, Theme.panelPad)
+        .padding(.horizontal, Theme.layersHeadInset)
         // The panel's header, under the tab bar, which has the window's
         // buttons and Home now (8 December 2026).
-        .padding(.top, Theme.panelPad)
-        .padding(.bottom, Theme.panelPad)
+        .padding(.vertical, Theme.space14)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -274,9 +275,9 @@ private struct LayerRow: View {
             Color.clear.frame(width: CGFloat(row.depth) * 12, height: 1)
             if layer.isGroup {
                 Button(action: toggleExpanded) {
-                    IconView(.chevronRight, size: 12)
+                    IconView(.chevronRight, size: Theme.iconSmall)
                         .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                        .foregroundStyle(Theme.inkTertiary)
+                        .foregroundStyle(Theme.inkSecondary)
                         .frame(width: Theme.disclosure, height: Theme.listRow)
                         .contentShape(Rectangle())
                 }
@@ -287,7 +288,7 @@ private struct LayerRow: View {
             // An empty slot reads as a picture still to come.
             IconView(isMask ? .mask : row.isSlot && layer.slotMedia == nil ? .image : layer.icon, size: Theme.iconRow)
                 .opacity(row.isSlot && layer.slotMedia == nil ? 0.45 : 1)
-                .foregroundStyle(selected ? Theme.inkPrimary : Theme.inkTertiary)
+                .foregroundStyle(selected ? Theme.inkPrimary : Theme.inkSecondary)
                 .help(isMask ? "A mask: the layers in front of it in its group show only where it draws" : "")
             name
             Spacer(minLength: 0)
@@ -315,8 +316,8 @@ private struct LayerRow: View {
                 }
             }
         }
-        .padding(.leading, Theme.space4)
-        .padding(.trailing, Theme.space2)
+        .padding(.leading, Theme.space2)
+        .padding(.trailing, Theme.space4)
         .frame(height: Theme.listRow)
         .background(RoundedRectangle(cornerRadius: Theme.radiusRow)
             .fill(selected ? Theme.fillHighlight : lit ? Theme.fillHighlight : .clear))
@@ -388,9 +389,11 @@ private struct LayerRow: View {
                 .onExitCommand { editor.renaming = nil }
                 .onChange(of: nameFocused) { _, now in if !now, editor.renaming == layer.id { commit() } }
         } else {
+            // The re-DS layer row: the strong secondary ink, and the primary
+            // a step heavier when selected, as Home's sidebar rows.
             Text(layer.name)
-                .font(ThemeFont.label)
-                .foregroundStyle(selected ? Theme.inkPrimary : Theme.inkSecondary)
+                .font(selected ? ThemeFont.labelMedium : ThemeFont.label)
+                .foregroundStyle(selected ? Theme.inkPrimary : Theme.inkSecondaryStrong)
                 .lineLimit(1)
         }
     }
