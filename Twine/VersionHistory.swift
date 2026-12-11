@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 372
+    static let pushes = 373
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -54,7 +54,7 @@ enum VersionHistory {
             "Twine asks its questions in a dialog of its own in place of the Mac's alert: emptying the Trash, deleting a project for good, a folder that holds other files, stopping an export, a project that couldn't be saved, and notifications. Return picks the main answer and Escape cancels.",
             "The timeline in the new colours: a selected action's row is olive, deeper under its name and faint across its track, as it was blue before; a selected bar is a light olive, and the others a little lighter grey; the playhead's pill is the deep olive, its line the lighter one.",
             "Text settings: the Case row's As typed is shown as a dash.",
-            "Version History lists every build down its left, where the list stays as you read, and shows the notes of the one you pick on the right. The up and down arrows move between builds.",
+            "Version History lists every build down its left, its number in a small pill before its name, where the list stays as you read, and shows the notes of the one you pick on the right. Keyboard Shortcuts works the same way, its groups down the left. The up and down arrows move through either list.",
             "A tick in a menu or the font list sits at the row's end, and rows no longer keep an empty space at their start for one.",
             "Home's header: the order is a round button, Cards or List a switch of two equal halves, and Create new a split pill. Its words make a blank project; its chevron opens Blank file and Start from template.",
         ], misc: [
@@ -634,7 +634,6 @@ struct VersionHistoryCard: View {
 
     /// The build whose notes show; the newest when the card opens.
     @State private var shown: String = VersionHistory.builds.first?.id ?? ""
-    @State private var hovered: String?
     /// Held while the card is up, so the arrow keys and Escape reach it.
     @FocusState private var focused: Bool
 
@@ -691,44 +690,21 @@ struct VersionHistoryCard: View {
         }
     }
 
-    /// Every build, newest first: its number, then its name.
+    /// Every build, newest first: its number in a pill, then its name. On
+    /// the card's own ground (the user's choice, 12 December 2026).
     private var sidebar: some View {
         ScrollView {
             VStack(spacing: Theme.homeSidebarGap) {
                 ForEach(VersionHistory.builds) { build in
-                    let on = build.id == shown
-                    Button { shown = build.id } label: {
-                        HStack(spacing: Theme.space8) {
-                            Text("\(VersionHistory.number(of: build))")
-                                .font(ThemeFont.caption)
-                                .monospacedDigit()
-                                .foregroundStyle(Theme.inkTertiary)
-                                .frame(width: Theme.readingBuildNumber, alignment: .trailing)
-                            Text(build.title)
-                                .font(on ? ThemeFont.labelMedium : ThemeFont.label)
-                                .foregroundStyle(on ? Theme.inkPrimary : Theme.inkSecondaryStrong)
-                                .lineLimit(1)
-                            Spacer(minLength: 0)
-                        }
-                        .padding(.horizontal, Theme.homeRowPad)
-                        .frame(height: Theme.listRow)
-                        .background(RoundedRectangle(cornerRadius: Theme.radiusRow)
-                            .fill(on || hovered == build.id ? Theme.fillHighlight : .clear))
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .onHover { inside in
-                        if inside { hovered = build.id } else if hovered == build.id { hovered = nil }
-                    }
-                    .help("Build \(VersionHistory.number(of: build)), \(build.title), \(build.date)")
-                    .accessibilityLabel("Build \(VersionHistory.number(of: build)), \(build.title)")
-                    .accessibilityAddTraits(on ? .isSelected : [])
+                    SheetSidebarRow(title: build.title, number: "\(VersionHistory.number(of: build))",
+                                    isOn: build.id == shown) { shown = build.id }
+                        .help("Build \(VersionHistory.number(of: build)), \(build.title), \(build.date)")
+                        .accessibilityLabel("Build \(VersionHistory.number(of: build)), \(build.title)")
                 }
             }
             .padding(Theme.homeSidebarInset)
         }
         .frame(width: Theme.readingSidebar)
-        .background(Theme.surfaceSunken)
     }
 
     /// The chosen build's notes, from its top whenever another is chosen.

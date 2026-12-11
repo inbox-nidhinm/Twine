@@ -131,7 +131,7 @@ On 11 December 2026 (the audit's A4, Show and Hide, v0.3.60), Revamp 08 playing 
 
 ## Shortcuts card
 
-`Editor/ShortcutsCard.swift` lists the app's own shortcuts (Help > Keyboard Shortcuts, ⌘/, `EditorModel.showShortcuts`). It is written by hand: when a shortcut is added or changed, update the card in the same change.
+`Editor/ShortcutsCard.swift` lists the app's own shortcuts (Help > Keyboard Shortcuts, ⌘/, `EditorModel.showShortcuts`), its groups down a sidebar (`SheetSidebarRow`, as Version History's builds) and the chosen group's keys beside it. It is written by hand: when a shortcut is added or changed, update the card in the same change.
 
 ## Cursors
 

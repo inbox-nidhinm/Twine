@@ -181,6 +181,48 @@ extension PopupCard where Accessory == EmptyView {
     }
 }
 
+/// A row in the list down the left of a reading card (Version History's
+/// builds, Keyboard Shortcuts' groups), as Home's sidebar rows are: 32
+/// high and 8 round, the chosen one heavier on the soft highlight, with an
+/// optional number in a pill before its name, every pill one width so the
+/// names line up (the user's request, 12 December 2026).
+struct SheetSidebarRow: View {
+    let title: String
+    var number: String? = nil
+    let isOn: Bool
+    let action: () -> Void
+
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Theme.space8) {
+                if let number {
+                    Text(number)
+                        .font(ThemeFont.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(isOn ? Theme.inkPrimary : Theme.inkSecondary)
+                        .frame(width: Theme.readingNumberPill, height: Theme.readingNumberPillHeight)
+                        .background(Capsule().fill(Theme.fillHighlightStrong))
+                }
+                Text(title)
+                    .font(isOn ? ThemeFont.labelMedium : ThemeFont.label)
+                    .foregroundStyle(isOn ? Theme.inkPrimary : Theme.inkSecondaryStrong)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, Theme.homeRowPad)
+            .frame(height: Theme.listRow)
+            .background(RoundedRectangle(cornerRadius: Theme.radiusRow)
+                .fill(isOn || hovering ? Theme.fillHighlight : .clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
 /// Places the window's traffic lights where any other control in the left
 /// panel sits: the panel's inset plus its content padding, from the corner.
 ///

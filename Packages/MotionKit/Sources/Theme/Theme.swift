@@ -200,7 +200,14 @@ public enum Theme {
     /// them; and the room a build's number takes in its row.
     public static let readingSidebar: CGFloat = 220
     public static let readingColumn: CGFloat = 600
-    public static let readingBuildNumber: CGFloat = 18
+    /// The pill holding a build's number before its name.
+    public static let readingNumberPill: CGFloat = 28
+    public static let readingNumberPillHeight: CGFloat = 16
+    /// Keyboard Shortcuts' card: its groups down the left, as wide as
+    /// Version History's builds, the chosen group's keys on the right, and
+    /// how tall it is (the longest group, On the canvas, fits).
+    public static let shortcutsColumn: CGFloat = 400
+    public static let shortcutsHeight: CGFloat = 600
     /// How far a sheet's close button sits in from the right: as far as it
     /// sits down from the top, so the cross reads as tucked into the corner.
     /// The sheet's own side inset left it twice as far in as down.

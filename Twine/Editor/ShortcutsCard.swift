@@ -7,7 +7,11 @@ import Theme
 struct ShortcutsCard: View {
     let dismiss: () -> Void
 
-    private let columnWidth: CGFloat = 262
+    /// The group whose shortcuts show; the first when the card opens.
+    @State private var shown = ShortcutsCard.groups.first?.title ?? ""
+    /// Held while the card is up, so the arrow keys and Escape reach it.
+    @FocusState private var focused: Bool
+
     private let pad: CGFloat = 18
 
     var body: some View {
@@ -29,34 +33,50 @@ struct ShortcutsCard: View {
                 .frame(height: Theme.sheetHeader)
                 .overlay(alignment: .bottom) { Rectangle().fill(Theme.borderHairline).frame(height: Theme.hairline) }
 
-                ScrollView {
-                    // A grid of hairlines: one down between columns, the whole
-                    // height of the list, and one across between sections,
-                    // the whole width of its column, so the lines meet.
-                    HStack(alignment: .top, spacing: 0) {
-                        ForEach(Array(Self.columns.enumerated()), id: \.offset) { place, column in
-                            if place > 0 { Rectangle().fill(Theme.borderHairline).frame(width: Theme.hairline) }
-                            VStack(alignment: .leading, spacing: 0) {
-                                ForEach(Array(column.enumerated()), id: \.element.title) { index, group in
-                                    if index > 0 { Rectangle().fill(Theme.borderHairline).frame(height: Theme.hairline) }
-                                    ShortcutGroupView(group: group)
-                                        .padding(.horizontal, pad)
-                                        .padding(.vertical, Theme.space16)
-                                }
+                // The groups down the left, which stay put, and the chosen
+                // one's shortcuts on the right, as Version History has its
+                // builds (the user's request, 12 December 2026; the groups
+                // were three columns side by side).
+                HStack(spacing: 0) {
+                    ScrollView {
+                        VStack(spacing: Theme.homeSidebarGap) {
+                            ForEach(Self.groups, id: \.title) { group in
+                                SheetSidebarRow(title: group.title, isOn: group.title == shown) { shown = group.title }
                             }
-                            .frame(width: columnWidth + pad * 2, alignment: .leading)
                         }
+                        .padding(Theme.homeSidebarInset)
                     }
-                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(width: Theme.readingSidebar)
+                    Rectangle().fill(Theme.borderHairline).frame(width: Theme.hairline)
+                    if let group = Self.groups.first(where: { $0.title == shown }) {
+                        ScrollView {
+                            ShortcutGroupView(group: group)
+                                .padding(pad)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .id(group.title)
+                    }
                 }
-                .frame(maxHeight: 560)
-                .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(width: columnWidth * CGFloat(Self.columns.count) + pad * CGFloat(Self.columns.count * 2)
-                   + Theme.hairline * CGFloat(Self.columns.count - 1))
+            .frame(width: Theme.readingSidebar + Theme.shortcutsColumn, height: Theme.shortcutsHeight)
             .floatingPanel(corner: Theme.radiusDialog)
+            .focusable()
+            .focusEffectDisabled()
+            .focused($focused)
+            .onAppear { focused = true }
             .onExitCommand(perform: dismiss)
+            .onKeyPress(keys: [.upArrow, .downArrow]) { press in
+                step(press.key == .upArrow ? -1 : 1)
+                return .handled
+            }
         }
+    }
+
+    /// The group above or below the one shown, by the arrow keys.
+    private func step(_ by: Int) {
+        let groups = Self.groups
+        guard let i = groups.firstIndex(where: { $0.title == shown }) else { return }
+        shown = groups[min(max(i + by, 0), groups.count - 1)].title
     }
 
     // MARK: The list
@@ -77,6 +97,9 @@ struct ShortcutsCard: View {
     private static func pixels(_ v: Double) -> String {
         (v == v.rounded() ? String(Int(v)) : String(format: "%.1f", v)) + " px"
     }
+
+    /// Every group, in the order the sidebar lists them.
+    static var groups: [Group] { columns.flatMap { $0 } }
 
     /// Worked out each time it shows, since the nudge comes from Settings.
     static var columns: [[Group]] {
@@ -212,10 +235,11 @@ private struct ShortcutGroupView: View {
     let group: ShortcutsCard.Group
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.space8) {
+        VStack(alignment: .leading, spacing: Theme.space10) {
             Text(group.title)
-                .font(ThemeFont.caption)
-                .foregroundStyle(Theme.inkTertiary)
+                .font(ThemeFont.labelStrong)
+                .foregroundStyle(Theme.inkPrimary)
+                .padding(.bottom, Theme.space2)
             ForEach(group.items, id: \.what) { item in
                 HStack(spacing: Theme.space6) {
                     Text(item.what)
