@@ -80,9 +80,8 @@ struct SettingsPage: View {
                     .font(ThemeFont.caption)
                     .foregroundStyle(Theme.inkTertiary)
             }
-            .frame(height: Theme.listRow)
             .padding(.horizontal, margin)
-            .padding(.vertical, Theme.homeFootPad)
+            .frame(height: Theme.homeFoot)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }

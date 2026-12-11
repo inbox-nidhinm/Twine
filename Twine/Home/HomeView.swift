@@ -35,17 +35,11 @@ struct HomeView: View {
     /// centred in it, so they sit on one line over one rule across the
     /// window (9 December 2026: 54 before, with the titles on its foot).
     private let titleBlock: CGFloat = Theme.homeTitleBand
-    /// The card: at least 306 wide (twice re-Flip's 158 less its insets, 9
-    /// December 2026) and as much wider as shares the shelf out evenly (10 December
-    /// 2026), a thumbnail inset 5, the name and
-    /// date inset 12 under it, and 12 of foot.
-    private let card: CGFloat = 306
-    private let cardPad: CGFloat = 5
-    private let cardFoot: CGFloat = 12
-    private let captionInset: CGFloat = 12
-    private let thumbRadius: CGFloat = 6
-    private let gutter: CGFloat = 24
-    private let margin: CGFloat = 18
+    /// The card: at least `homeCard` wide and as much wider as shares the
+    /// shelf out evenly (10 December 2026), on the re-DS page's measures.
+    private let card: CGFloat = Theme.homeCard
+    private let gutter: CGFloat = Theme.homeMargin
+    private let margin: CGFloat = Theme.homeMargin
 
     var body: some View {
         VStack(spacing: 0) {
@@ -138,16 +132,15 @@ struct HomeView: View {
                         .accessibilityHidden(true)
                 }
                 Text("Twine")
-                    .displayTitle(21)
+                    .displayTitle(Theme.homeTitle)
             }
             .foregroundStyle(Theme.inkPrimary)
-            .padding(.horizontal, Theme.panelPad + Theme.homeSidebarInset)
+            .padding(.horizontal, Theme.homeSidebarInset + Theme.homeRowPad)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: titleBlock)
 
             Rectangle().fill(Theme.borderHairline)
                 .frame(height: Theme.hairline)
-                .padding(.bottom, Theme.rowGap)
 
             // The folders scroll when there are more than fit (5 October
             // 2026): before, every one made the sidebar taller and the window
@@ -170,8 +163,8 @@ struct HomeView: View {
                     // rows' words, not across the whole sidebar.
                     Rectangle().fill(Theme.borderHairline)
                         .frame(height: Theme.hairline)
-                        .padding(.horizontal, Theme.panelPad + Theme.homeSidebarInset)
-                        .padding(.vertical, Theme.rowGap)
+                        .padding(.horizontal, Theme.homeSidebarInset + Theme.homeRowPad)
+                        .padding(.vertical, Theme.space6)
                     ForEach(library.folders) { folder in folderRow(folder) }
 
                     // Under the folders: a row that turns into the new one's name.
@@ -188,14 +181,13 @@ struct HomeView: View {
                         }
                     }
                 }
+                .padding(.vertical, Theme.space8 - Theme.homeSidebarGap / 2)
             }
             .frame(maxHeight: .infinity)
 
             // Parts the list from Settings, as the title is parted from it.
             Rectangle().fill(Theme.borderHairline)
                 .frame(height: Theme.hairline)
-                .padding(.top, Theme.rowGap)
-                .padding(.bottom, Theme.homeFootPad)
 
             // Opens Settings; picking a folder is what comes back. Alone at
             // the foot, it has no gap, and stays level with Settings' own foot.
@@ -203,7 +195,7 @@ struct HomeView: View {
                 endNewFolder()
                 library.showsSettings = true
             }
-            .padding(.bottom, Theme.homeFootPad)
+            .frame(height: Theme.homeFoot)
         }
         .frame(width: sidebar)
         .frame(maxHeight: .infinity)
@@ -212,10 +204,12 @@ struct HomeView: View {
         .flushPanel(edge: .trailing)
     }
 
-    /// One line in the sidebar, at the layer row's measurements: 32 tall, the
-    /// fill inset 4 with a 4 pt corner. Its icon and words sit further in
-    /// than a layer row's (`homeSidebarInset`), under the wordmark, while the
-    /// fill keeps the sidebar's width (10 December 2026). `gap` is the space
+    /// One line in the sidebar (the re-DS page's Twine / Sidebar row): 28
+    /// tall and 8 round, its fill `homeSidebarInset` in from the sidebar's
+    /// sides, its icon and words `homeRowPad` further in and
+    /// `homeSidebarIconGap` apart; the words in the strong secondary ink,
+    /// the current row's in the primary, a step heavier, on the soft
+    /// highlight. `gap` is the space
     /// between its fill and the next row's: half of it over and half under,
     /// inside the row, so the pointer crossing from one row to the next is
     /// never over neither.
@@ -226,17 +220,17 @@ struct HomeView: View {
             HStack(spacing: Theme.homeSidebarIconGap) {
                 if let icon { IconView(icon, size: Theme.homeSidebarIcon) }
                 Text(title)
-                    .font(ThemeFont.label)
+                    .font(on ? ThemeFont.labelMedium : ThemeFont.label)
                     .lineLimit(1)
                 Spacer(minLength: 0)
             }
-            .foregroundStyle(on ? Theme.inkPrimary : dim ? Theme.inkTertiary : Theme.inkSecondary)
+            .foregroundStyle(on ? Theme.inkPrimary : dim ? Theme.inkTertiary : Theme.inkSecondaryStrong)
             // As far in on the right as on the left.
-            .padding(.horizontal, Theme.panelPad + Theme.homeSidebarInset)
+            .padding(.horizontal, Theme.homeSidebarInset + Theme.homeRowPad)
             .frame(height: Theme.listRow)
             .background(RoundedRectangle(cornerRadius: Theme.radiusRow)
                 .fill(on ? Theme.fillHighlight : hoveredRow == title ? Theme.fillHighlight : .clear)
-                .padding(.horizontal, Theme.rowGap))
+                .padding(.horizontal, Theme.homeSidebarInset))
             .padding(.vertical, gap / 2)
             .contentShape(Rectangle())
         }
@@ -259,12 +253,12 @@ struct HomeView: View {
         }
         .foregroundStyle(Theme.inkPrimary)
         // As far in on the right as on the left.
-        .padding(.horizontal, Theme.panelPad + Theme.homeSidebarInset)
+        .padding(.horizontal, Theme.homeSidebarInset + Theme.homeRowPad)
         .frame(height: Theme.listRow)
         .background(RoundedRectangle(cornerRadius: Theme.radiusRow)
             .fill(Theme.surfaceElevated)
             .overlay(RoundedRectangle(cornerRadius: Theme.radiusRow).strokeBorder(Theme.borderField, lineWidth: Theme.hairline))
-            .padding(.horizontal, Theme.rowGap))
+            .padding(.horizontal, Theme.homeSidebarInset))
         .padding(.vertical, Theme.homeSidebarGap / 2)
         .onAppear { DispatchQueue.main.async { folderFocused = true } }
         .onSubmit(onSubmit)
@@ -327,7 +321,7 @@ struct HomeView: View {
         RoundedRectangle(cornerRadius: Theme.radiusRow)
             .strokeBorder(Theme.inkAccent, lineWidth: Theme.line)
             .background(RoundedRectangle(cornerRadius: Theme.radiusRow).fill(Theme.fillHighlight))
-            .padding(.horizontal, Theme.rowGap)
+            .padding(.horizontal, Theme.homeSidebarInset)
             .padding(.vertical, Theme.homeSidebarGap / 2)
             .opacity(dropTarget == url ? 1 : 0)
     }
@@ -358,46 +352,47 @@ struct HomeView: View {
 
     private var shelf: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .center) {
+            HStack(alignment: .center, spacing: Theme.space8) {
                 Text(library.showsTrash ? "Trash" : library.folders.first { $0.url == library.selectedFolder }?.name ?? "All Projects")
-                    .displayTitle(21)
+                    .displayTitle(Theme.homeTitle)
                     .foregroundStyle(Theme.inkPrimary)
                 Spacer(minLength: 0)
                 // Search is the tab bar's, at its right end (9 December
                 // 2026): the field that narrowed the shelf went with it.
                 // The order, as an icon whose menu ticks the one in force
                 // (9 December 2026: it was a field naming it).
-                HeaderMenuButton(icon: .swap, title: nil, primary: false,
+                HeaderMenuButton(icon: .swap,
                                  help: "The order the projects are shown in: \(library.order.title)") {
                     Library.Order.allCases.map { order in
                         .item(order.title, checked: library.order == order) { library.order = order }
                     }
                 }
-                // Cards or a list, beside the order.
+                // Cards or a list, beside the order: a switch whose chosen
+                // side names itself.
                 HStack(spacing: 0) {
-                    ViewModeButton(icon: .group, help: "Show as cards", on: !library.showsList) { library.showsList = false }
-                    ViewModeButton(icon: .textAlignLeft, help: "Show as a list", on: library.showsList) { library.showsList = true }
+                    ViewModeButton(icon: .group, title: "Cards", help: "Show as cards", on: !library.showsList) { library.showsList = false }
+                    ViewModeButton(icon: .textAlignLeft, title: "List", help: "Show as a list", on: library.showsList) { library.showsList = true }
                 }
                 .background(Capsule().fill(Theme.surfaceSunken))
                 .overlay(Capsule().strokeBorder(Theme.borderControl, lineWidth: Theme.hairline))
+                .animation(Theme.hoverGlide, value: library.showsList)
+                .padding(.trailing, Theme.homeHeaderGap - Theme.space8)
                 if library.showsTrash {
                     // Asks before deleting anything.
                     PanelButton(title: "Empty Trash", icon: .trash, disabled: library.trashed.isEmpty) { library.emptyTrash() }
                         .fixedSize()
                         .help("Delete every project in the Trash for good")
                 } else {
-                    // The one button that starts a project, in the accent, with
-                    // both ways under it (it was two buttons).
-                    HeaderMenuButton(icon: .plus, title: "Create new", primary: true, help: "A new project") {
+                    // The one button that starts a project, a primary pill split
+                    // in two (the re-DS page): its words make a blank project,
+                    // its chevron opens both ways to start one.
+                    CreateButton(create: { library.newProject() }) {
                         [.item("Blank file", shortcut: "⌘N") { library.newProject() },
                          .item("Start from template") { library.pickingTemplate = true }]
                     }
                 }
             }
-            .padding(.leading, margin)
-            // Wider than the title's own inset: a filled control that close to
-            // the edge reads as though it is about to fall off it.
-            .padding(.trailing, margin + 10)
+            .padding(.horizontal, margin)
             .frame(height: titleBlock)
             .contentShape(Rectangle())
             .gesture(WindowDragGesture())
@@ -434,68 +429,69 @@ struct HomeView: View {
     }
 
     /// A card's worth of dashed outline with a plus: New Project, on an
-    /// empty shelf.
+    /// empty shelf, in the place the first card will take.
     private var newProjectTile: some View {
-        let side = card - cardPad * 2
-        return Button { library.newProject() } label: {
+        Button { library.newProject() } label: {
             VStack(spacing: Theme.space8) {
                 IconView(.plus, size: Theme.icon)
                 Text("New Project").font(ThemeFont.label)
             }
             .foregroundStyle(Theme.inkSecondary)
-            .frame(width: side, height: side)
-            .background(RoundedRectangle(cornerRadius: thumbRadius)
-                .strokeBorder(Theme.edge, style: StrokeStyle(lineWidth: Theme.hairline, dash: [5, 4])))
+            .frame(maxWidth: .infinity)
+            .aspectRatio(Theme.homeThumbAspect, contentMode: .fit)
+            .padding(Theme.homeCardPad)
+            .background(RoundedRectangle(cornerRadius: Theme.radiusCard)
+                .strokeBorder(Theme.borderControl, style: StrokeStyle(lineWidth: Theme.hairline * 2, dash: [5, 4])))
             .contentShape(Rectangle())
-            .padding(.horizontal, cardPad)
-            .padding(.top, cardPad)
         }
         .buttonStyle(.plain)
         .help("New Project (⌘N)")
     }
 
+    /// A project (the re-DS page's Twine / Project card): an elevated card,
+    /// 12 round, with a half-point line and a faint shadow; its picture in a
+    /// 16 by 9 box, 8 round, the whole of it showing on the highlight; its
+    /// name, the Prod tag, and its folder and date under it.
     private func projectCard(_ item: Library.Item) -> some View {
         let lit = hovered == item.url || renaming == item.url
-        return VStack(alignment: .leading, spacing: 0) {
-            // No ground of its own: the picture keeps its shape, as wide as
-            // the card and as tall as that makes it, up to a square for a
-            // tall one, with nothing filling around it.
-            ProjectThumbnail(item: item, side: card - cardPad * 2, radius: thumbRadius, fillsWidth: true)
+        let shape = RoundedRectangle(cornerRadius: Theme.radiusCard)
+        return VStack(alignment: .leading, spacing: Theme.homeCardGap) {
+            ProjectThumbnail(item: item, side: 0, radius: Theme.radiusWell, boxed: true)
 
-            Group {
+            VStack(alignment: .leading, spacing: Theme.space2) {
                 if renaming == item.url {
                     renameField(item)
-                        .padding(.top, Theme.space8)
                 } else {
-                    // The Latest tag sits after the name, not on the picture.
+                    // The tag sits after the name, not on the picture.
                     HStack(spacing: Theme.space6) {
                         Text(item.name)
-                            .font(ThemeFont.label)
+                            .font(ThemeFont.labelMedium)
                             .foregroundStyle(Theme.inkPrimary)
                             .lineLimit(1)
                         if library.isLatest(item) { LatestTag() }
                     }
                     .frame(height: Theme.latestTag)
-                    .padding(.top, Theme.space8)
                     // The date only; in All Projects, after the folder it is in.
                     // In the Trash, the folder it came from and how long it
                     // has left there.
                     Text([library.selectedFolder == nil ? item.folder?.lastPathComponent : nil,
                           when(item)].compactMap { $0 }.joined(separator: " · "))
                         .font(ThemeFont.caption)
-                        .foregroundStyle(Theme.inkTertiary)
+                        .foregroundStyle(Theme.inkSecondary)
                         .lineLimit(1)
-                        .padding(.top, Theme.space3)
                 }
             }
-            .padding(.horizontal, captionInset)
+            .padding(.horizontal, Theme.homeRowPad)
         }
-        .padding(.horizontal, cardPad)
-        .padding(.top, cardPad)
-        .padding(.bottom, cardFoot)
+        .padding(.horizontal, Theme.homeCardPad)
+        .padding(.top, Theme.homeCardPad)
+        .padding(.bottom, Theme.homeCardFoot)
         .frame(maxWidth: .infinity, alignment: .leading)
-        // The soft highlight under the pointer, and nothing otherwise.
-        .background(RoundedRectangle(cornerRadius: Theme.radiusPanel).fill(lit ? Theme.fillHighlight : .clear))
+        .background(shape.fill(Theme.surfaceElevated))
+        // The soft highlight over it under the pointer.
+        .overlay(shape.fill(lit ? Theme.fillHighlight : .clear).allowsHitTesting(false))
+        .overlay(shape.strokeBorder(Theme.borderHairline, lineWidth: Theme.hairline))
+        .shadow(color: Theme.cardShadow, radius: 1, y: 1)
         .projectActions(item, in: self)
     }
 
@@ -656,8 +652,21 @@ struct ProjectThumbnail: View {
     /// The tallest a width-filling picture's box goes, as width over height.
     private static let tallestBox: CGFloat = 3.0 / 4
 
+    /// As wide as the room it is given in a 16 by 9 box on the soft
+    /// highlight with a half-point line (the re-DS card): the whole picture
+    /// shows, fitted inside. `side` is not used then.
+    var boxed = false
+
     var body: some View {
-        if fillsWidth {
+        if boxed {
+            let shape = RoundedRectangle(cornerRadius: radius)
+            Color.clear
+                .aspectRatio(Theme.homeThumbAspect, contentMode: .fit)
+                .overlay { picture.aspectRatio(aspect, contentMode: .fit) }
+                .background(Theme.fillHighlight)
+                .clipShape(shape)
+                .overlay(shape.strokeBorder(Theme.borderHairline, lineWidth: Theme.hairline))
+        } else if fillsWidth {
             Color.clear
                 .aspectRatio(max(aspect, Self.tallestBox), contentMode: .fit)
                 .overlay(alignment: .top) {
@@ -684,12 +693,10 @@ struct ProjectThumbnail: View {
     }
 }
 
-/// A button in the shelf's header that opens a menu under itself: an icon
-/// alone, or the accent-filled one with an icon and a name.
+/// A round outline button in the shelf's header that opens a menu under
+/// itself: the order.
 private struct HeaderMenuButton: View {
     let icon: Icon
-    let title: String?
-    let primary: Bool
     let help: String
     let entries: () -> [MenuEntry]
 
@@ -702,33 +709,18 @@ private struct HeaderMenuButton: View {
         Button {
             menus.show(entries(), at: CGPoint(x: frame.minX, y: frame.maxY + Theme.space4))
         } label: {
-            HStack(spacing: Theme.space6) {
-                IconView(icon, size: Theme.iconRow)
-                if let title {
-                    Text(title).font(primary ? ThemeFont.labelStrong : ThemeFont.label)
-                    // It opens a menu, and says so.
-                    if primary { IconView(.chevronDown, size: Theme.iconRow) }
-                }
-            }
-            .foregroundStyle(primary ? Theme.inkPrimaryInverse : hovering ? Theme.inkPrimary : Theme.inkSecondary)
-            .padding(.horizontal, title == nil ? 0 : Theme.space14)
-            .frame(minWidth: Theme.button)
-            .frame(height: Theme.button)
-            .background(Capsule().fill(fill))
-            .overlay { if !primary { Capsule().strokeBorder(Theme.borderControl, lineWidth: Theme.hairline) } }
-            .contentShape(Capsule())
+            IconView(icon, size: Theme.iconRow)
+                .foregroundStyle(hovering ? Theme.inkPrimary : Theme.inkSecondary)
+                .frame(width: Theme.button, height: Theme.button)
+                .background(Circle().fill(hovering ? Theme.fillHighlight : .clear))
+                .overlay(Circle().strokeBorder(Theme.borderControl, lineWidth: Theme.hairline))
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .fixedSize()
         .onHover { hovering = $0 }
         .help(help)
-        .accessibilityLabel(title ?? help)
+        .accessibilityLabel(help)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
-    }
-
-    private var fill: Color {
-        if primary { return hovering ? Theme.fillPrimaryHover : Theme.fillPrimary }
-        return hovering ? Theme.fillHighlight : .clear
     }
 }
 
@@ -739,9 +731,12 @@ private extension View {
     }
 }
 
-/// One of the two buttons that choose cards or a list: lit when in force.
+/// One of the two buttons that choose cards or a list: the chosen one a
+/// pill the track's full height with its name after its icon, the other its
+/// icon alone (the re-DS page's Twine / Tab).
 private struct ViewModeButton: View {
     let icon: Icon
+    let title: String
     let help: String
     let on: Bool
     let action: () -> Void
@@ -750,17 +745,77 @@ private struct ViewModeButton: View {
 
     var body: some View {
         Button(action: action) {
-            IconView(icon, size: Theme.iconRow)
-                .foregroundStyle(on ? Theme.inkSecondaryStrong : hovering ? Theme.inkPrimary : Theme.inkSecondary)
-                .frame(width: Theme.button + Theme.space8, height: Theme.button)
-                .background(Capsule().fill(on ? Theme.borderControl : .clear))
-                .overlay(Capsule().strokeBorder(on ? Theme.borderControl : .clear, lineWidth: Theme.hairline))
-                .contentShape(Rectangle())
+            HStack(spacing: Theme.space6) {
+                IconView(icon, size: Theme.iconRow)
+                if on { Text(title).font(ThemeFont.labelMedium).fixedSize() }
+            }
+            .foregroundStyle(on ? Theme.inkSecondaryStrong : hovering ? Theme.inkPrimary : Theme.inkSecondary)
+            .padding(.horizontal, Theme.space12)
+            .frame(height: Theme.button)
+            .background(Capsule().fill(on ? Theme.borderControl : .clear))
+            .overlay(Capsule().strokeBorder(on ? Theme.borderControl : .clear, lineWidth: Theme.hairline))
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .help(help)
         .accessibilityLabel(help)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// Create new: a primary pill in two parts parted by a short line. The
+/// words make a blank project; the chevron opens the menu of ways to start.
+private struct CreateButton: View {
+    let create: () -> Void
+    let entries: () -> [MenuEntry]
+
+    @Environment(MenuHost.self) private var menus
+    @State private var frame: CGRect = .zero
+    @State private var hoveringMain = false
+    @State private var hoveringMore = false
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button(action: create) {
+                HStack(spacing: Theme.space6) {
+                    IconView(.plus, size: Theme.iconRow)
+                    Text("Create new").font(ThemeFont.labelStrong).fixedSize()
+                }
+                .padding(.leading, Theme.space12)
+                .padding(.trailing, Theme.space10)
+                .frame(height: Theme.button)
+                .background(hoveringMain ? Theme.fillHighlightStrongInverse : .clear)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .onHover { hoveringMain = $0 }
+            .help("A new blank project (⌘N)")
+            .accessibilityLabel("Create new")
+
+            Rectangle().fill(Theme.fillHighlightStrongInverse)
+                .frame(width: Theme.hairline * 2, height: Theme.iconRow)
+
+            Button {
+                menus.show(entries(), at: CGPoint(x: frame.minX, y: frame.maxY + Theme.space4))
+            } label: {
+                IconView(.chevronDown, size: Theme.iconRow)
+                    .padding(.leading, Theme.space8)
+                    .padding(.trailing, Theme.space10)
+                    .frame(height: Theme.button)
+                    .background(hoveringMore ? Theme.fillHighlightStrongInverse : .clear)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .onHover { hoveringMore = $0 }
+            .help("Ways to start a project")
+            .accessibilityLabel("More ways to start a project")
+        }
+        .foregroundStyle(Theme.inkPrimaryInverse)
+        .background(Theme.fillPrimary)
+        .clipShape(Capsule())
+        .fixedSize()
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
     }
 }
 
@@ -769,17 +824,13 @@ private struct ViewModeButton: View {
 /// 2026), which the code's names still say.
 struct LatestTag: View {
     var body: some View {
-        // As the user drew it (9 December 2026): PROD in capitals inside
-        // an outlined, round-cornered box, with no fill. Small and grey,
-        // like the line under the name, so it takes little room.
-        Text("PROD")
+        // The re-DS page's Prod badge: a pill on the strong highlight.
+        Text("Prod")
             .font(ThemeFont.tag)
-            .kerning(Theme.hairline / 2)
-            .foregroundStyle(Theme.inkTertiary)
-            .padding(.horizontal, Theme.space4)
+            .foregroundStyle(Theme.inkSecondaryStrong)
+            .padding(.horizontal, Theme.space6)
             .frame(height: Theme.latestTag)
-            .overlay(RoundedRectangle(cornerRadius: Theme.radiusRow)
-                .strokeBorder(Theme.inkTertiary, lineWidth: Theme.hairline))
+            .background(Capsule().fill(Theme.fillHighlightStrong))
             .fixedSize()
             .accessibilityLabel("Production")
     }

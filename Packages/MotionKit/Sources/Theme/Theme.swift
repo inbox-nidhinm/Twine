@@ -264,25 +264,46 @@ public enum Theme {
     /// The band under the tab bar that holds Home's titles, each centred
     /// in it.
     public static let homeTitleBand: CGFloat = 76
-    /// The room over and under what sits at Home's foot: the sidebar's
-    /// Settings row and, on Settings, the Version History button. They
-    /// share it so the lines over the two meet.
-    public static let homeFootPad: CGFloat = 12
-    /// How much further in from the sidebar's sides its wordmark and rows
-    /// sit than a panel's own padding puts them. The lines across it keep
-    /// its whole width.
-    public static let homeSidebarInset: CGFloat = 10
+    /// The strip at Home's foot, under a line: the sidebar's Settings row
+    /// and, on Settings, the Version History button, centred in it. They
+    /// share it so the lines over the two meet (the re-DS Home's foot, 46).
+    public static let homeFoot: CGFloat = 46
+    /// The re-DS Home's sidebar (11 December 2026): its rows sit this far in
+    /// from its sides, 28 high and 8 round, their icon and words a further
+    /// `homeRowPad` in, `homeSidebarIconGap` apart, the rows
+    /// `homeSidebarGap` apart. The lines across it keep its whole width.
+    public static let homeSidebarInset: CGFloat = 8
+    public static let homeRowPad: CGFloat = 10
     /// The space between one sidebar row's fill and the next. Half of it
     /// is inside each row, so the pointer is always over one of them.
     public static let homeSidebarGap: CGFloat = 2
     /// The icon at the head of a sidebar row.
     public static let homeSidebarIcon: CGFloat = 16
     /// Between a sidebar row's icon and its words.
-    public static let homeSidebarIconGap: CGFloat = 12
+    public static let homeSidebarIconGap: CGFloat = 8
     /// Twine's symbol before the wordmark there: as tall as its capitals.
     public static let homeSymbol: CGFloat = 16
-    /// The PROD tag beside a project's name.
-    public static let latestTag: CGFloat = 13
+    /// The wordmark's and the shelf's titles.
+    public static let homeTitle: CGFloat = 22
+    /// The shelf's inset from its sides and between its cards.
+    public static let homeMargin: CGFloat = 24
+    /// Between the header's groups of controls (order and view, then
+    /// Create new).
+    public static let homeHeaderGap: CGFloat = 20
+    /// A project card (the re-DS page's Twine / Project card): at least
+    /// this wide, its picture inset `homeCardPad`, the words under it
+    /// `homeCardGap` below and a further `homeRowPad` in, `homeCardFoot` of
+    /// foot, its picture 16 by 9.
+    public static let homeCard: CGFloat = 306
+    public static let homeCardPad: CGFloat = 6
+    public static let homeCardGap: CGFloat = 14
+    public static let homeCardFoot: CGFloat = 16
+    public static let homeThumbAspect: CGFloat = 16 / 9
+    /// The faint shadow under a card lying on the ground.
+    public static let cardShadow = Color.black.opacity(0.06)
+    /// The Prod tag beside a project's name: a pill on the strong
+    /// highlight.
+    public static let latestTag: CGFloat = 15
     /// The New project tab's page (9 December 2026): its column (the ⌘K
     /// card's width, as its search field is that card's), how far
     /// down it starts, its two option tiles, a recent project's row and
@@ -539,6 +560,9 @@ public enum Theme {
 public enum ThemeFont {
     /// Every label, value, menu row and tool name.
     public static let label = Font.system(size: 11)
+    /// What is current in a list (the sidebar's row, a project's name on
+    /// its card): the label's size, a step heavier, as the re-DS rows are.
+    public static let labelMedium = Font.system(size: 11, weight: .medium)
     /// Section headings and popup card titles.
     public static let labelStrong = Font.system(size: 11, weight: .semibold)
     /// Readout values and secondary lines.
