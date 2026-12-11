@@ -241,7 +241,13 @@ public enum Presets {
     /// sound, which only `project` knows for a video.
     /// Text presets only suit text.
     public static func available(for layers: [Layer], in project: Project) -> [Preset] {
-        let kinds = Set(ActionFactory.kinds(for: layers, in: project))
+        available(for: layers, taking: ActionFactory.kinds(for: layers, in: project))
+    }
+
+    /// The same, for layers whose shared kinds (`ActionFactory.kinds`) are
+    /// already known, so a panel that shows both lists asks only once.
+    public static func available(for layers: [Layer], taking shared: [ActionKind]) -> [Preset] {
+        let kinds = Set(shared)
         guard !kinds.isEmpty else { return [] }
         let allText = layers.allSatisfy(\.isText)
         return library.filter { preset in (!preset.isText || allText) && needs(preset.kind).isSubset(of: kinds) }

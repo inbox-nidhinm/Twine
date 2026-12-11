@@ -29,6 +29,46 @@ import MotionEvaluation
         #expect(counts[.sequence] == 13)
     }
 
+    /// What many layers share is worked out from one walk of the project
+    /// (its slots and every layer's parent): it must be what asking each
+    /// layer alone gives, slots, frames in 3D and all.
+    @Test func whatManyLayersTakeIsWhatEachTakesAlone() throws {
+        let media = UUID()
+        let held = picture(media)
+        let square = LayerFactory.shape(.rectangle, in: Box(minX: 0, minY: 0, maxX: 100, maxY: 50), name: "S")
+        let text = LayerFactory.text(at: .zero, name: "T")
+        let inside = LayerFactory.shape(.rectangle, in: Box(minX: 0, minY: 0, maxX: 40, maxY: 40), name: "I")
+        let deep = Layer(name: "F", content: .group(GroupContent(children: [inside], frame: FrameStyle(space: Space3D()))),
+                         size: Size2(400, 300), position: Vec2(200, 150))
+        let file = MediaAsset(id: media, kind: .image, fileName: "\(media).png", originalName: "p.png", contentHash: "\(media)",
+                              pixelWidth: 400, pixelHeight: 300)
+        let store = store(Project(composition: Composition(width: 1280, height: 720, duration: 6),
+                                  layers: [held, square, text, deep], media: [file]))
+        let (command, id) = Templates.adding(.ringStream, to: store.project, replacing: [held])
+        try store.perform(command)
+        let project = store.project
+        let template = try #require(project.layer(withID: id))
+        let slot = try #require(template.children.last)
+
+        func alone(_ layers: [Layer]) -> [ActionKind] {
+            layers.dropFirst().reduce(ActionFactory.kinds(for: layers[0], in: project)) { shared, layer in
+                let allowed = Set(ActionFactory.kinds(for: layer, in: project))
+                return shared.filter(allowed.contains)
+            }
+        }
+        let picks: [[Layer]] = [[square, text], [square, inside], [inside, square], [inside, inside], [square, slot], [slot, square],
+                                [square, text, deep, template], [template, deep]]
+        for layers in picks {
+            #expect(ActionFactory.kinds(for: layers, in: project) == alone(layers))
+            #expect(Presets.available(for: layers, taking: ActionFactory.kinds(for: layers, in: project))
+                    == Presets.available(for: layers, in: project))
+        }
+        // In a frame in 3D depth orders the layers, and a slot takes nothing.
+        #expect(ActionFactory.kinds(for: [square, text], in: project).contains(.zIndex))
+        #expect(!ActionFactory.kinds(for: [square, inside], in: project).contains(.zIndex))
+        #expect(ActionFactory.kinds(for: [square, slot], in: project).isEmpty)
+    }
+
     @Test func addingTakesTheSelectedPicturesIntoItsSlots() throws {
         let a = UUID(), b = UUID()
         let pa = picture(a), pb = picture(b)

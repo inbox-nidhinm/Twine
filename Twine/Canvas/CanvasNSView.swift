@@ -425,10 +425,17 @@ final class CanvasNSView: NSView {
     /// Shapes are rasterised at their layer's scale, so zooming in without
     /// raising it would show soft edges.
     /// `live` is a zoom by the person's hand, a pinch above all, whose
-    /// every step is a new scale: texts keep the pictures they have until
-    /// the zoom has rested a moment, then are drawn once at the scale it
-    /// came to rest at. Drawing every text again on every step is what
-    /// made zooming a project with hundreds of texts stutter.
+    /// every step is a new scale. Nothing is drawn again while it moves:
+    /// the layers keep the scale they have, stretched by the zoom, and are
+    /// drawn once at the scale it came to rest at, 0.2 s after its last
+    /// step. Drawing every text again on every step is what made zooming a
+    /// project with hundreds of texts stutter (texts were held first), and
+    /// a new scale on every shape, each sent to the screen again, did the
+    /// same in a project of shapes (12 December 2026: 22 ms a step in the
+    /// user's Live Translation 2, up to 40). Only when the zoom has run
+    /// past twice the scale things were drawn at, where edges would show
+    /// soft, are the shapes drawn at the new one mid-zoom; texts still
+    /// wait.
     private func updateContentsScale(live: Bool = false) {
         let backing = window?.backingScaleFactor ?? 2
         // Hatching is drawn no finer than the screen shows it, zoomed out
@@ -447,15 +454,20 @@ final class CanvasNSView: NSView {
                 MainActor.assumeIsolated {
                     guard let self else { return }
                     self.renderer.holdsTextScale = false
+                    self.updateContentsScale()
                     self.redrawSoon()
                 }
             }
             RunLoop.main.add(timer, forMode: .common)
             textSettle = timer
+            guard wanted > renderer.contentsScale * Self.softestZoom else { return }
         }
         renderer.contentsScale = wanted
         redrawSoon()
     }
+    /// How far past the scale its layers were drawn at a zoom may run
+    /// before they are drawn again while it is still moving.
+    private static let softestZoom: CGFloat = 2
     private var textSettle: Timer?
 
     /// During a drag (on the canvas, or of a number in the inspector) a
