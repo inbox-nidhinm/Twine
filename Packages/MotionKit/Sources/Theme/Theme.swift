@@ -195,6 +195,12 @@ public enum Theme {
     /// How much of the window's height a card for reading takes (the
     /// version history).
     public static let readingCardHeight: CGFloat = 0.88
+    /// Version History's two columns: the builds down the left, and the
+    /// chosen build's notes, as wide as the card was when it had only
+    /// them; and the room a build's number takes in its row.
+    public static let readingSidebar: CGFloat = 220
+    public static let readingColumn: CGFloat = 600
+    public static let readingBuildNumber: CGFloat = 18
     /// How far a sheet's close button sits in from the right: as far as it
     /// sits down from the top, so the cross reads as tucked into the corner.
     /// The sheet's own side inset left it twice as far in as down.

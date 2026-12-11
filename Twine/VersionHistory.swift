@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 371
+    static let pushes = 372
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -54,6 +54,7 @@ enum VersionHistory {
             "Twine asks its questions in a dialog of its own in place of the Mac's alert: emptying the Trash, deleting a project for good, a folder that holds other files, stopping an export, a project that couldn't be saved, and notifications. Return picks the main answer and Escape cancels.",
             "The timeline in the new colours: a selected action's row is olive, deeper under its name and faint across its track, as it was blue before; a selected bar is a light olive, and the others a little lighter grey; the playhead's pill is the deep olive, its line the lighter one.",
             "Text settings: the Case row's As typed is shown as a dash.",
+            "Version History lists every build down its left, where the list stays as you read, and shows the notes of the one you pick on the right. The up and down arrows move between builds.",
             "A tick in a menu or the font list sits at the row's end, and rows no longer keep an empty space at their start for one.",
             "Home's header: the order is a round button, Cards or List a switch of two equal halves, and Create new a split pill. Its words make a blank project; its chevron opens Blank file and Start from template.",
         ], misc: [
@@ -631,7 +632,12 @@ enum VersionHistory {
 struct VersionHistoryCard: View {
     let dismiss: () -> Void
 
-    private let cardWidth: CGFloat = 600
+    /// The build whose notes show; the newest when the card opens.
+    @State private var shown: String = VersionHistory.builds.first?.id ?? ""
+    @State private var hovered: String?
+    /// Held while the card is up, so the arrow keys and Escape reach it.
+    @FocusState private var focused: Bool
+
     private let pad: CGFloat = 18
 
     var body: some View {
@@ -662,48 +668,115 @@ struct VersionHistoryCard: View {
                 .frame(height: Theme.sheetHeader)
                 .overlay(alignment: .bottom) { Rectangle().fill(Theme.borderHairline).frame(height: Theme.hairline) }
 
-                ScrollView {
-                    VStack(alignment: .leading, spacing: Theme.readingBlockGap) {
-                        ForEach(VersionHistory.builds) { build in
-                            VStack(alignment: .leading, spacing: Theme.readingTitleGap) {
-                                HStack(alignment: .firstTextBaseline, spacing: Theme.space8) {
-                                    Text(build.title)
-                                        .displayTitle(20)
-                                        .foregroundStyle(Theme.inkPrimary)
-                                    Spacer(minLength: 0)
-                                    Text("Build \(VersionHistory.number(of: build)) · \(build.date)")
-                                        .font(ThemeFont.caption)
-                                        .foregroundStyle(Theme.inkTertiary)
-                                }
-                                VStack(alignment: .leading, spacing: Theme.readingSectionGap) {
-                                    ForEach(build.sections, id: \.heading) { section in
-                                        VStack(alignment: .leading, spacing: Theme.readingItemGap) {
-                                            Text(section.heading)
-                                                .font(ThemeFont.labelStrong)
-                                                .foregroundStyle(Theme.inkPrimary)
-                                            ForEach(section.items, id: \.self) { change in
-                                                HStack(alignment: .firstTextBaseline, spacing: Theme.space8) {
-                                                    Circle().fill(Theme.inkTertiary).frame(width: 3, height: 3)
-                                                        .alignmentGuide(.firstTextBaseline) { $0[.bottom] + 3 }
-                                                    Text(change)
-                                                        .font(ThemeFont.label)
-                                                        .lineSpacing(Theme.readingLineSpacing)
-                                                        .foregroundStyle(Theme.inkSecondary)
-                                                        .fixedSize(horizontal: false, vertical: true)
-                                                }
-                                            }
-                                        }
+                // The builds down the left, which stay put, and the chosen
+                // one's notes on the right (the user's request, 12 December
+                // 2026; every build's notes ran on in one column before).
+                HStack(spacing: 0) {
+                    sidebar
+                    Rectangle().fill(Theme.borderHairline).frame(width: Theme.hairline)
+                    notes
+                }
+            }
+            .frame(width: Theme.readingSidebar + Theme.readingColumn, height: height)
+            .floatingPanel(corner: Theme.radiusDialog)
+            .focusable()
+            .focusEffectDisabled()
+            .focused($focused)
+            .onAppear { focused = true }
+            .onExitCommand(perform: dismiss)
+            .onKeyPress(keys: [.upArrow, .downArrow]) { press in
+                step(press.key == .upArrow ? -1 : 1)
+                return .handled
+            }
+        }
+    }
+
+    /// Every build, newest first: its number, then its name.
+    private var sidebar: some View {
+        ScrollView {
+            VStack(spacing: Theme.homeSidebarGap) {
+                ForEach(VersionHistory.builds) { build in
+                    let on = build.id == shown
+                    Button { shown = build.id } label: {
+                        HStack(spacing: Theme.space8) {
+                            Text("\(VersionHistory.number(of: build))")
+                                .font(ThemeFont.caption)
+                                .monospacedDigit()
+                                .foregroundStyle(Theme.inkTertiary)
+                                .frame(width: Theme.readingBuildNumber, alignment: .trailing)
+                            Text(build.title)
+                                .font(on ? ThemeFont.labelMedium : ThemeFont.label)
+                                .foregroundStyle(on ? Theme.inkPrimary : Theme.inkSecondaryStrong)
+                                .lineLimit(1)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, Theme.homeRowPad)
+                        .frame(height: Theme.listRow)
+                        .background(RoundedRectangle(cornerRadius: Theme.radiusRow)
+                            .fill(on || hovered == build.id ? Theme.fillHighlight : .clear))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .onHover { inside in
+                        if inside { hovered = build.id } else if hovered == build.id { hovered = nil }
+                    }
+                    .help("Build \(VersionHistory.number(of: build)), \(build.title), \(build.date)")
+                    .accessibilityLabel("Build \(VersionHistory.number(of: build)), \(build.title)")
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            .padding(Theme.homeSidebarInset)
+        }
+        .frame(width: Theme.readingSidebar)
+        .background(Theme.surfaceSunken)
+    }
+
+    /// The chosen build's notes, from its top whenever another is chosen.
+    @ViewBuilder private var notes: some View {
+        if let build = VersionHistory.builds.first(where: { $0.id == shown }) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Theme.readingTitleGap) {
+                    HStack(alignment: .firstTextBaseline, spacing: Theme.space8) {
+                        Text(build.title)
+                            .displayTitle(20)
+                            .foregroundStyle(Theme.inkPrimary)
+                        Spacer(minLength: 0)
+                        Text("Build \(VersionHistory.number(of: build)) \u{00B7} \(build.date)")
+                            .font(ThemeFont.caption)
+                            .foregroundStyle(Theme.inkTertiary)
+                    }
+                    VStack(alignment: .leading, spacing: Theme.readingSectionGap) {
+                        ForEach(build.sections, id: \.heading) { section in
+                            VStack(alignment: .leading, spacing: Theme.readingItemGap) {
+                                Text(section.heading)
+                                    .font(ThemeFont.labelStrong)
+                                    .foregroundStyle(Theme.inkPrimary)
+                                ForEach(section.items, id: \.self) { change in
+                                    HStack(alignment: .firstTextBaseline, spacing: Theme.space8) {
+                                        Circle().fill(Theme.inkTertiary).frame(width: 3, height: 3)
+                                            .alignmentGuide(.firstTextBaseline) { $0[.bottom] + 3 }
+                                        Text(change)
+                                            .font(ThemeFont.label)
+                                            .lineSpacing(Theme.readingLineSpacing)
+                                            .foregroundStyle(Theme.inkSecondary)
+                                            .fixedSize(horizontal: false, vertical: true)
                                     }
                                 }
                             }
                         }
                     }
-                    .padding(pad)
                 }
+                .padding(pad)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(width: cardWidth, height: height)
-            .floatingPanel(corner: Theme.radiusDialog)
-            .onExitCommand(perform: dismiss)
+            .id(build.id)
         }
+    }
+
+    /// The build above or below the one shown, by the arrow keys.
+    private func step(_ by: Int) {
+        let builds = VersionHistory.builds
+        guard let i = builds.firstIndex(where: { $0.id == shown }) else { return }
+        shown = builds[min(max(i + by, 0), builds.count - 1)].id
     }
 }
