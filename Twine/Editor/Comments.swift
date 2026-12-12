@@ -310,8 +310,8 @@ private struct OpenComment: View {
 // MARK: The list
 
 /// The right panel while the Comment tool is in hand: every comment, newest
-/// first, each with its words, its moment on the timeline and when it was
-/// written. A click goes to it. Resolved ones are greyed; one whose frame
+/// first, each with its moment on the timeline, its words and how long ago
+/// they were written. A click goes to it. Resolved ones are greyed; one whose frame
 /// was deleted is listed but no longer on the canvas.
 struct CommentsPanel: View {
     let controller: EditorController
@@ -363,33 +363,27 @@ private struct CommentRow: View {
         Button {
             controller.goToComment(comment.id, open: !frameGone)
         } label: {
-            HStack(alignment: .top, spacing: Theme.space8) {
-                Circle()
-                    .fill(comment.isResolved ? Theme.inkTertiary : Theme.commentDotColor)
-                    .frame(width: Theme.commentDot, height: Theme.commentDot)
-                    .padding(.top, Theme.space4)
-                VStack(alignment: .leading, spacing: Theme.space3) {
-                    Text(comment.text)
-                        .font(ThemeFont.label)
-                        .foregroundStyle(comment.isResolved ? Theme.inkTertiary : Theme.inkPrimary)
-                        .lineLimit(3)
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    HStack(spacing: Theme.space6) {
-                        Text(controller.commentTime(comment))
-                            .monospacedDigit()
-                        Text(CommentDates.written(comment.created))
-                    }
+            // Its moment first, then its words, then how long ago (the
+            // user's order, 12 December 2026), with its states beside that.
+            VStack(alignment: .leading, spacing: Theme.space3) {
+                Text(controller.commentTime(comment))
+                    .monospacedDigit()
                     .font(ThemeFont.caption)
                     .foregroundStyle(Theme.inkTertiary)
                     .lineLimit(1)
+                Text(comment.text)
+                    .font(ThemeFont.label)
+                    .foregroundStyle(comment.isResolved ? Theme.inkTertiary : Theme.inkPrimary)
+                    .lineLimit(3)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                TimelineView(.periodic(from: .now, by: 30)) { context in
                     let states = (frameGone ? ["Frame deleted"] : []) + (comment.isResolved ? ["Resolved"] : [])
-                    if !states.isEmpty {
-                        Text(states.joined(separator: ", "))
-                            .font(ThemeFont.caption)
-                            .foregroundStyle(Theme.inkTertiary)
-                            .lineLimit(1)
-                    }
+                    Text(([CommentDates.ago(comment.created, now: context.date)] + states).joined(separator: ", "))
+                        .font(ThemeFont.caption)
+                        .foregroundStyle(Theme.inkTertiary)
+                        .lineLimit(1)
+                        .help(CommentDates.written(comment.created))
                 }
             }
             .padding(.horizontal, Theme.panelPad)

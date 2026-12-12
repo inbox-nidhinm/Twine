@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 389
+    static let pushes = 390
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -61,7 +61,7 @@ enum VersionHistory {
             "Comments. The Comment tool (C) on the tool bar leaves a note on the canvas at the playhead's moment: a click puts a pin there, and a drag draws a thick line with the pin where it began. A comment inside a frame follows the frame as it moves. Type and press Return to post it; clicking away posts it too, and Escape or the close button drops it.",
             "A comment's pin is a small bubble with three dots, casting the tool bar's shadow. Resting the pointer on it grows the pin into a card of the comment's words and how long ago they were written, from the spot it points at, and it shrinks back into the pin as the pointer leaves; clicking the pin or that card opens the comment, with Resolve, Delete and Close above its words, which can be changed where they are. Resolved comments leave the canvas and the ruler.",
             "In Animate a comment shows only on its own frame, and never while playing; in Design all of them show. Each frame with comments has an olive dot near the foot of the ruler, which grows under the pointer and takes the playhead there.",
-            "With the Comment tool in hand, the right panel lists every comment, newest first, with its moment on the timeline and when it was written. A click goes to it. A comment whose frame was deleted stays in the list and leaves the canvas.",
+            "With the Comment tool in hand, the right panel lists every comment, newest first: its moment on the timeline, its words, and how long ago it was written. A click goes to it. A comment whose frame was deleted stays in the list and leaves the canvas.",
             "Shift-C hides comments from the canvas and the ruler, or shows them again. Picking the Comment tool shows them too.",
             "The tool bar shows in Animate too, over the canvas just above the timeline, and the tool in hand stays when you switch modes.",
             "AI apps can read, add, resolve and delete comments.",
