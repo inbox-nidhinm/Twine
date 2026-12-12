@@ -110,20 +110,90 @@ struct CommentCard: View {
                     editor.commentDraft = nil
                     close()
                 })
+                .modifier(CardPanel())
                 .id(draft.id)
             } else if let id = editor.openComment, let comment = controller.project.comments.first(where: { $0.id == id }) {
                 OpenComment(comment: comment, controller: controller, close: close)
+                    .modifier(CardPanel())
                     .id(comment.id)
             } else if let id = editor.hoveredComment, let comment = controller.project.comments.first(where: { $0.id == id }) {
-                CommentBody(comment: comment) { Text(comment.text) }
-                    .id(comment.id)
+                GrownPin(comment: comment) {
+                    editor.hoveredComment = nil
+                    controller.goToComment(comment.id, open: true)
+                }
+                .id(comment.id)
             }
         }
-        .frame(width: Theme.commentCardWidth)
-        .floatingPanel(corner: Theme.radiusMenu)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { _ in
             DispatchQueue.main.async { resized() }
         }
+    }
+}
+
+/// The card's own frame and panel, for every card but the grown pin, which
+/// draws its own.
+private struct CardPanel: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .frame(width: Theme.commentCardWidth)
+            .floatingPanel(corner: Theme.radiusMenu)
+    }
+}
+
+/// A pin under the pointer growing into its comment (the user's request,
+/// 12 December 2026): the bubble widens and rises from its bottom-left
+/// corner, which stays on the spot, its dots fading as the words and how
+/// long ago come in. A click opens the comment.
+private struct GrownPin: View {
+    let comment: Comment
+    let open: () -> Void
+
+    @State private var grown = false
+    /// The card's height once grown, measured from a hidden copy of its
+    /// words, so the growth has somewhere to go.
+    @State private var height: CGFloat = Theme.commentPinHeight
+
+    private var shape: UnevenRoundedRectangle {
+        let round = grown ? Theme.radiusMenu : Theme.commentPinHeight / 2
+        return UnevenRoundedRectangle(topLeadingRadius: round, bottomLeadingRadius: Theme.commentPinTipRadius,
+                                      bottomTrailingRadius: round, topTrailingRadius: round)
+    }
+
+    var body: some View {
+        Button(action: open) {
+            ZStack(alignment: .bottomLeading) {
+                Color.clear
+                ZStack(alignment: .topLeading) {
+                    shape.fill(Theme.commentPinFill)
+                    CommentBody(comment: comment) { Text(comment.text) }
+                        .frame(width: Theme.commentCardWidth, alignment: .leading)
+                        .opacity(grown ? 1 : 0)
+                    HStack(spacing: Theme.commentPinDotStep - Theme.commentPinDot) {
+                        ForEach(0..<3, id: \.self) { _ in
+                            Circle().fill(Theme.commentPinDots).frame(width: Theme.commentPinDot, height: Theme.commentPinDot)
+                        }
+                    }
+                    .frame(width: Theme.commentPinWidth, height: Theme.commentPinHeight)
+                    .opacity(grown ? 0 : 1)
+                }
+                .frame(width: grown ? Theme.commentCardWidth : Theme.commentPinWidth,
+                       height: grown ? height : Theme.commentPinHeight, alignment: .topLeading)
+                .clipShape(shape)
+                .overlay(shape.strokeBorder(grown ? Theme.borderHairline : Theme.commentPinBorder, lineWidth: Theme.hairline))
+                .shadow(color: grown ? Theme.shadow : .clear, radius: Theme.shadowNearRadius, y: Theme.shadowNearY)
+            }
+            .frame(width: Theme.commentCardWidth, height: height, alignment: .bottomLeading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .background(alignment: .topLeading) {
+            CommentBody(comment: comment) { Text(comment.text) }
+                .frame(width: Theme.commentCardWidth, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .hidden()
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        }
+        .onAppear { withAnimation(Theme.commentGrow) { grown = true } }
     }
 }
 

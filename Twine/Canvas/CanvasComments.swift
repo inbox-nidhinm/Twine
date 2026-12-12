@@ -169,9 +169,11 @@ extension CanvasNSView {
         }
         let editor = controller?.editor
         let open = editor?.commentDraft?.id ?? editor?.openComment
-        commentMarks.update(shown, open: open, appearance: effectiveAppearance)
-        // The open card, or with none open, the one under the pointer.
-        let tip = shown.first { $0.id == (open ?? editor?.hoveredComment) }?.tip
+        // With no card open, the pin under the pointer has grown into its
+        // card, so it is not drawn.
+        let grown = open == nil ? editor?.hoveredComment : nil
+        commentMarks.update(shown, open: open, grown: grown, appearance: effectiveAppearance)
+        let tip = shown.first { $0.id == (open ?? grown) }?.tip
         if open != nil, tip == nil {
             // Not while SwiftUI is updating the view that asked for this.
             DispatchQueue.main.async { [weak self] in
@@ -184,11 +186,11 @@ extension CanvasNSView {
                 }
             }
         }
-        placeCommentCard(at: tip)
+        placeCommentCard(at: tip, grown: grown != nil && tip != nil)
     }
 
     /// The card's view, made once and kept beside the open pin.
-    private func placeCommentCard(at tip: CGPoint?) {
+    private func placeCommentCard(at tip: CGPoint?, grown: Bool) {
         guard let controller else { return }
         guard let tip else {
             commentCard?.isHidden = true
@@ -209,6 +211,16 @@ extension CanvasNSView {
         let size = card.fittingSize
         let gap = Theme.space8
         let pin = CommentMarks.pinRect(tip: tip)
+        if grown {
+            // Grown from the pin: its bottom-left on the pin's, so the card
+            // rises up and to the right of the spot as the pin did, held
+            // inside the canvas.
+            let x = min(max(tip.x, bounds.minX + gap), max(bounds.maxX - gap - size.width, bounds.minX + gap))
+            let y = min(max(tip.y - size.height, bounds.minY + gap), max(bounds.maxY - gap - size.height, bounds.minY + gap))
+            let frame = CGRect(x: x, y: y, width: size.width, height: size.height).integral
+            if card.frame != frame { card.frame = frame }
+            return
+        }
         var x = pin.maxX + gap
         if x + size.width > bounds.maxX - gap { x = pin.minX - gap - size.width }
         let y = min(max(pin.minY, bounds.minY + gap), max(bounds.maxY - gap - size.height, bounds.minY + gap))
@@ -300,7 +312,7 @@ nonisolated final class CommentMarks: CALayer {
 
     /// Draws the comments showing, in the colours of `appearance` (the
     /// pins follow light and dark).
-    func update(_ shown: [CanvasNSView.ShownComment], open: UUID?, appearance: NSAppearance) {
+    func update(_ shown: [CanvasNSView.ShownComment], open: UUID?, grown: UUID?, appearance: NSAppearance) {
         for l in [lines, pins, openPin, dots] { l.frame = bounds }
         appearance.performAsCurrentDrawingAppearance {
             let fill = NSColor(Theme.commentPinFill).cgColor
@@ -312,6 +324,7 @@ nonisolated final class CommentMarks: CALayer {
         let linePath = CGMutablePath(), pinPath = CGMutablePath(), openPath = CGMutablePath(), dotPath = CGMutablePath()
         for comment in shown {
             if comment.line.count > 1 { linePath.addLines(between: comment.line) }
+            if comment.id == grown { continue }
             Self.pinPath(tip: comment.tip, into: comment.id == open ? openPath : pinPath)
             Self.dotsPath(tip: comment.tip, into: dotPath)
         }
