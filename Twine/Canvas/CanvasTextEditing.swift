@@ -20,6 +20,9 @@ struct TextSession {
     var lastKind = ""
     /// Whether a mouse drag is selecting letters.
     var selecting = false
+    /// Whether the Text tool made the layer for this session, in a step
+    /// still open (`EditorController.beginNewText`).
+    var isNew = false
 }
 
 /// Editing text in place: the canvas takes the keyboard through AppKit's
@@ -36,12 +39,14 @@ extension CanvasNSView: NSTextInputClient, NSMenuItemValidation {
     // MARK: Beginning and ending
 
     /// Starts typing into `id`, with every letter selected, or with the
-    /// caret at `point` (in composition space) when given.
-    func beginTextEditing(_ id: UUID, selectAll: Bool, at point: Vec2? = nil) {
+    /// caret at `point` (in composition space) when given. `new` for a
+    /// layer the Text tool has just made.
+    func beginTextEditing(_ id: UUID, selectAll: Bool, at point: Vec2? = nil, new: Bool = false) {
         guard let controller, textSession == nil, !controller.editor.isPlaying,
               let layer = controller.project.layer(withID: id), case .text(let content) = layer.content else { return }
         controller.select([id])
         var session = TextSession(layerID: id, text: EditableText(text: content.text, selectAll: selectAll))
+        session.isNew = new
         textSession = session
         if let point, let local = localPoint(point), let geometry = geometry() {
             session.text.place(geometry.position(at: local))
@@ -66,6 +71,7 @@ extension CanvasNSView: NSTextInputClient, NSMenuItemValidation {
         if session.text.text.isEmpty, controller.project.layer(withID: session.layerID) != nil {
             _ = controller.perform(.deleteLayers([session.layerID]))
         }
+        if session.isNew { controller.endNewText() }
         overlay.updateText(selection: nil, marked: nil, caret: nil)
         window?.invalidateCursorRects(for: self)
         redrawOverlay()

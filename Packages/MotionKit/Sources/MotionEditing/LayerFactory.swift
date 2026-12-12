@@ -46,10 +46,11 @@ public enum LayerFactory {
         return Layer(name: name, content: .shape(content), size: size, position: box.center)
     }
 
-    /// A new text layer with its top-left corner at `point`: the word Text,
-    /// in the system font, dark, one line wide. Its anchor is at its centre.
-    public static func text(at point: Vec2, name: String, color: RGBA = defaultStroke) -> Layer {
-        let content = TextContent(text: "Text", fontFamily: TextLayout.systemFamily, fontWeight: 400, fontSize: 48,
+    /// A new text layer with its top-left corner at `point`: `text` (the
+    /// word Text unless given; the Text tool's is empty), in the system
+    /// font, dark, one line wide. Its anchor is at its centre.
+    public static func text(at point: Vec2, name: String, text: String = "Text", color: RGBA = defaultStroke) -> Layer {
+        let content = TextContent(text: text, fontFamily: TextLayout.systemFamily, fontWeight: 400, fontSize: 48,
                                   color: color)
         let size = TextLayout.size(of: content.text, style: TextStyle(content), width: nil)
         return Layer(name: name, content: .text(content), size: size,

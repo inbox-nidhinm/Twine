@@ -1426,10 +1426,12 @@ final class CanvasNSView: NSView {
             let at = dragged ? Vec2(min(a.x, b.x), min(a.y, b.y)) : a
             // A click puts the first line's middle on the point; a drag
             // keeps its corner as the box's top-left.
+            controller.beginNewText()
             if let id = controller.addText(at: at, in: box.parentID, parentWorld: animating ? parentWorld(box.parentID) : nil,
                                            width: dragged ? abs(b.x - a.x) : nil, onLine: !dragged) {
-                beginTextEditing(id, selectAll: true)
+                beginTextEditing(id, selectAll: true, new: true)
             }
+            if !isEditingText { controller.endNewText() }
         case .marquee(let marquee):
             // Never dragged: a click on a frame's ground selects the frame.
             if let frame = marquee.clickSelects, marquee.current == marquee.start { controller.select([frame]) }

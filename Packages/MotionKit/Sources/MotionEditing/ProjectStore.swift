@@ -127,6 +127,9 @@ public final class ProjectStore {
     /// never ended.
     public var isChanging: Bool { continuousStart != nil }
 
+    /// The name of the continuous change that is open, if one is.
+    public var changeName: String? { continuousStart == nil ? nil : continuousName }
+
     /// One step of a continuous change. Applied at once so the canvas follows
     /// the pointer, but not recorded until `endContinuousChange`.
     public func updateContinuousChange(_ command: EditorCommand) throws {

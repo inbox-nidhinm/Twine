@@ -287,6 +287,16 @@ final class EditorController {
 
     func end() { store.endContinuousChange() }
 
+    /// Opens the one step a new text from the Text tool and its typing
+    /// make together, so a text left empty, and so taken away, leaves no
+    /// step behind.
+    func beginNewText() { store.beginContinuousChange(Self.newText, folding: true) }
+
+    /// Closes the step `beginNewText` opened, if nothing has closed it since.
+    func endNewText() { if store.changeName == Self.newText { end() } }
+
+    private static let newText = "Add Text"
+
     /// A step of typing on the canvas, joining the steps before it with the
     /// same `key` (see `ProjectStore.perform(_:joining:)`). A joined step
     /// records nothing, so it also tells the document it has something to
@@ -1427,7 +1437,8 @@ final class EditorController {
     /// A new text layer at `point`, selected. Dark on a light background,
     /// light on dark.
     @discardableResult
-    /// A text layer at a composition point, inside `parentID` when given.
+    /// An empty text layer at a composition point, inside `parentID` when
+    /// given, for typing into.
     /// `parentWorld` is the frame as it shows, in Animate (see
     /// `Arrangement.placed(_:into:parentWorld:)`); nil places it in the
     /// frame as designed. `onLine` puts the point at the start of the first
@@ -1442,7 +1453,7 @@ final class EditorController {
         var ground: RGBA? = background.isTransparent ? nil : background.color
         if let parentID, case .solid(let c)? = project.layer(withID: parentID)?.look?.fills.last?.paint { ground = c }
         let light = ground.map { ($0.r + $0.g + $0.b) / 3 > 0.5 } ?? true
-        var made = LayerFactory.text(at: point, name: LayerFactory.nextName("Text", in: project),
+        var made = LayerFactory.text(at: point, name: LayerFactory.nextName("Text", in: project), text: "",
                                      color: light ? LayerFactory.defaultStroke : .white)
         // A new text is one line, so half its height is half the line's.
         if onLine { made.transform.position.y -= made.size.height / 2 }
