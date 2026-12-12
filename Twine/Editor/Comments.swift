@@ -117,8 +117,9 @@ struct CommentCard: View {
                     .modifier(CardPanel())
                     .id(comment.id)
             } else if let id = editor.hoveredComment, let comment = controller.project.comments.first(where: { $0.id == id }) {
-                GrownPin(comment: comment) {
+                GrownPin(comment: comment, wanted: editor.hoverGrown) {
                     editor.hoveredComment = nil
+                    editor.hoverGrown = false
                     controller.goToComment(comment.id, open: true)
                 }
                 .id(comment.id)
@@ -143,9 +144,12 @@ private struct CardPanel: ViewModifier {
 /// A pin under the pointer growing into its comment (the user's request,
 /// 12 December 2026): the bubble widens and rises from its bottom-left
 /// corner, which stays on the spot, its dots fading as the words and how
-/// long ago come in. A click opens the comment.
+/// long ago come in; when the pointer leaves, it shrinks back the same way.
+/// A click opens the comment.
 private struct GrownPin: View {
     let comment: Comment
+    /// Grown, or shrinking back into the pin.
+    let wanted: Bool
     let open: () -> Void
 
     @State private var grown = false
@@ -179,11 +183,11 @@ private struct GrownPin: View {
                 .frame(width: grown ? Theme.commentCardWidth : Theme.commentPinWidth,
                        height: grown ? height : Theme.commentPinHeight, alignment: .topLeading)
                 .clipShape(shape)
+                .contentShape(shape)
                 .overlay(shape.strokeBorder(grown ? Theme.borderHairline : Theme.commentPinBorder, lineWidth: Theme.hairline))
                 .shadow(color: grown ? Theme.shadow : .clear, radius: Theme.shadowNearRadius, y: Theme.shadowNearY)
             }
             .frame(width: Theme.commentCardWidth, height: height, alignment: .bottomLeading)
-            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .background(alignment: .topLeading) {
@@ -193,7 +197,8 @@ private struct GrownPin: View {
                 .hidden()
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         }
-        .onAppear { withAnimation(Theme.commentGrow) { grown = true } }
+        .onAppear { withAnimation(Theme.commentGrow) { grown = wanted } }
+        .onChange(of: wanted) { _, now in withAnimation(Theme.commentGrow) { grown = now } }
     }
 }
 

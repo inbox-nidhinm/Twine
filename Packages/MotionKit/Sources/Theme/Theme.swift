@@ -138,17 +138,17 @@ public enum Theme {
     /// A comment's pin (the designer's, 12 December 2026): a bubble round
     /// at its top-left and its right end, with a small corner at its
     /// bottom-left, which points at the spot, and three equal dots across
-    /// it. In the elevated surface, on a fine line. Narrowed to 27 the same
-    /// day, at the designer's word.
-    public static let commentPinWidth: CGFloat = 27
-    public static let commentPinHeight: CGFloat = 20
-    public static let commentPinTipRadius: CGFloat = 2.5
+    /// it. In the elevated surface, on a fine line. Narrowed to 27 by 20
+    /// the same day, at the designer's word, then made 1.25 times that.
+    public static let commentPinWidth: CGFloat = 33.75
+    public static let commentPinHeight: CGFloat = 25
+    public static let commentPinTipRadius: CGFloat = 3.125
     public static let commentPinFill = surfaceElevated
     public static let commentPinBorder = pair("#d4d3ca", "#4a4a4a")
     public static let commentPinDots = pair("#acada8", "#555555")
-    public static let commentPinDot: CGFloat = 4.4
+    public static let commentPinDot: CGFloat = 5.5
     /// From one dot's middle to the next.
-    public static let commentPinDotStep: CGFloat = 6.25
+    public static let commentPinDotStep: CGFloat = 7.8125
     /// How far past a pin's box a press still opens it.
     public static let commentPinReach: CGFloat = 2
     /// A comment's brush line on the canvas, in screen points at any zoom.
@@ -629,8 +629,10 @@ public enum Theme {
     public static let exportFade = Animation.timingCurve(0.5, 0, 0, 1, duration: 0.35)
     /// The tool bar's hover highlight sliding from one tool to the next.
     public static let hoverGlide = Animation.timingCurve(0.5, 0, 0, 1, duration: 0.28)
-    /// A comment's pin growing into its card under the pointer.
-    public static let commentGrow = Animation.timingCurve(0.5, 0, 0, 1, duration: 0.3)
+    /// A comment's pin growing into its card under the pointer, and back
+    /// when the pointer leaves.
+    public static let commentGrowLength: Double = 0.3
+    public static let commentGrow = Animation.timingCurve(0.5, 0, 0, 1, duration: commentGrowLength)
     /// How long a highlight waits after the pointer leaves one tool before
     /// fading, so passing to the next slides it rather than fading it out and in.
     public static let hoverLinger: Double = 0.06

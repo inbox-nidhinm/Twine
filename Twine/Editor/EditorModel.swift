@@ -48,8 +48,11 @@ final class EditorModel {
     /// The comment whose card is open on the canvas.
     var openComment: UUID?
     /// The comment whose pin is under the pointer, shown in a card of its
-    /// words while no card is open.
+    /// words while no card is open. Kept while the card shrinks back into
+    /// the pin after the pointer leaves.
     var hoveredComment: UUID?
+    /// Whether that card is grown (the pointer is on it) or shrinking back.
+    var hoverGrown = false
     /// A comment being written: placed with the Comment tool, with its card
     /// open, and added to the project once it has words.
     var commentDraft: Comment?

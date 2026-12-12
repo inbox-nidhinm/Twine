@@ -69,10 +69,26 @@ extension CanvasNSView {
 
     /// The pointer over a pin shows its comment, until it leaves the pin
     /// (for anywhere but the card).
+    ///
+    /// Leaving, the card shrinks back the way it grew, and the pin is drawn
+    /// again once it has (unless the pointer came back to it meanwhile).
     func hoverComment(_ id: UUID?) {
-        guard let editor = controller?.editor, editor.hoveredComment != id else { return }
-        editor.hoveredComment = id
-        redrawComments()
+        guard let editor = controller?.editor else { return }
+        if let id {
+            guard editor.hoveredComment != id || !editor.hoverGrown else { return }
+            editor.hoveredComment = id
+            editor.hoverGrown = true
+            redrawComments()
+        } else {
+            guard let leaving = editor.hoveredComment, editor.hoverGrown else { return }
+            editor.hoverGrown = false
+            DispatchQueue.main.asyncAfter(deadline: .now() + Theme.commentGrowLength) { [weak self] in
+                guard let self, let editor = self.controller?.editor,
+                      editor.hoveredComment == leaving, !editor.hoverGrown else { return }
+                editor.hoveredComment = nil
+                self.redrawComments()
+            }
+        }
     }
 
     /// The comment whose pin is under a view point, front-most first.
