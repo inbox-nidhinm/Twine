@@ -24,11 +24,24 @@ struct MenuEntry: Identifiable {
     /// What cannot easily be undone (Delete, Move to Trash): drawn in the
     /// danger ink, on the danger highlight under the pointer.
     var danger = false
+    /// The choice in force, drawn as a selected row in place of a tick, for
+    /// menus that pick one of a few things (the shape tools).
+    var current = false
+    /// The shortcut drawn as a key on its own cap, as the Keyboard Shortcuts
+    /// card draws keys, for menus whose shortcut is one plain letter.
+    var shortcutAsKey = false
 
     static func item(_ title: String, icon: Icon? = nil, checked: Bool = false, disabled: Bool = false,
                      shortcut: String? = nil, danger: Bool = false, _ action: @escaping () -> Void) -> MenuEntry {
         MenuEntry(kind: .item(title: title, icon: icon, checked: checked, disabled: disabled, action: action),
                   shortcut: shortcut, danger: danger)
+    }
+
+    /// One of a few choices, the one in force lit as a selected row, its
+    /// key on a cap at the row's end.
+    static func choice(_ title: String, key: String, current: Bool, _ action: @escaping () -> Void) -> MenuEntry {
+        MenuEntry(kind: .item(title: title, icon: nil, checked: false, disabled: false, action: action),
+                  shortcut: key, current: current, shortcutAsKey: true)
     }
 
     static let separator = MenuEntry(kind: .separator)
@@ -401,6 +414,7 @@ private struct MenuCard: View {
                 case let .item(title, icon, checked, disabled, action):
                     // One highlight for the pointer and the arrow keys.
                     MenuItemRow(title: title, icon: icon, checked: checked, disabled: disabled, shortcut: entry.shortcut,
+                                current: entry.current, shortcutAsKey: entry.shortcutAsKey,
                                 danger: entry.danger, lit: isLit(index), hover: { hover(index, $0) }) {
                         close()
                         action()
@@ -430,6 +444,9 @@ private struct MenuItemRow: View {
     let checked: Bool
     let disabled: Bool
     var shortcut: String? = nil
+    /// The choice in force: drawn selected, on the strong highlight.
+    var current = false
+    var shortcutAsKey = false
     var danger = false
     /// A submenu's row, with a chevron at its end.
     var opensMore = false
@@ -455,7 +472,9 @@ private struct MenuItemRow: View {
                     IconView(.check, size: Theme.iconRow)
                         .foregroundStyle(Theme.inkSecondary)
                 }
-                if let shortcut {
+                if let shortcut, shortcutAsKey {
+                    KeyCap(shortcut)
+                } else if let shortcut {
                     Text(shortcut)
                         .font(ThemeFont.label)
                         .foregroundStyle(Theme.inkSecondary)
@@ -473,12 +492,33 @@ private struct MenuItemRow: View {
             .padding(.horizontal, Theme.space8)
             .frame(height: Theme.control)
             .background(RoundedRectangle(cornerRadius: Theme.radiusRow)
-                .fill(!lit || disabled ? .clear : danger ? Theme.fillDangerHighlight : Theme.fillHighlight))
+                .fill(current ? Theme.fillHighlightStrong
+                      : !lit || disabled ? .clear : danger ? Theme.fillDangerHighlight : Theme.fillHighlight))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(disabled)
         .onHover(perform: hover)
+    }
+}
+
+/// One key, or a word for what the mouse does, on a small raised cap: the
+/// Keyboard Shortcuts card's keys, and the shape menu's.
+struct KeyCap: View {
+    let key: String
+    init(_ key: String) { self.key = key }
+
+    /// Mouse words read as words, not keys.
+    private var isGesture: Bool { key.first?.isLowercase == true }
+
+    var body: some View {
+        Text(key)
+            .font(isGesture ? ThemeFont.caption : ThemeFont.label)
+            .foregroundStyle(isGesture ? Theme.inkTertiary : Theme.inkPrimary)
+            .padding(.horizontal, isGesture ? 0 : 5)
+            .frame(minWidth: isGesture ? 0 : 20, minHeight: 20)
+            .background(RoundedRectangle(cornerRadius: Theme.radiusControl)
+                .fill(isGesture ? .clear : Theme.fillHighlightStrong))
     }
 }
 

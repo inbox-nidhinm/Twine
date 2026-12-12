@@ -92,7 +92,7 @@ struct ToolBar: View {
         let chevronGlyph: CGFloat = 13
         return Button {
             let entries = Tool.shapes.map { shape in
-                MenuEntry.item("\(shape.title)   \(shape.key)", checked: editor.tool == shape) { pick(shape) }
+                MenuEntry.choice(shape.title, key: shape.key, current: editor.tool == shape) { pick(shape) }
             }
             menus.show(entries, at: CGPoint(x: chevronFrame.minX - Theme.modeButton, y: chevronFrame.minY - 6),
                        growsUp: true)

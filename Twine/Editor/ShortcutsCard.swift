@@ -254,22 +254,3 @@ private struct ShortcutGroupView: View {
         }
     }
 }
-
-/// One key, or a word for what the mouse does, on a small raised cap.
-private struct KeyCap: View {
-    let key: String
-    init(_ key: String) { self.key = key }
-
-    /// Mouse words read as words, not keys.
-    private var isGesture: Bool { key.first?.isLowercase == true }
-
-    var body: some View {
-        Text(key)
-            .font(isGesture ? ThemeFont.caption : ThemeFont.label)
-            .foregroundStyle(isGesture ? Theme.inkTertiary : Theme.inkPrimary)
-            .padding(.horizontal, isGesture ? 0 : 5)
-            .frame(minWidth: isGesture ? 0 : 20, minHeight: 20)
-            .background(RoundedRectangle(cornerRadius: Theme.radiusControl)
-                .fill(isGesture ? .clear : Theme.fillHighlightStrong))
-    }
-}

@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 379
+    static let pushes = 380
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -56,6 +56,7 @@ enum VersionHistory {
             "Text settings: the Case row's As typed is shown as a dash.",
             "Version History lists every build down its left, its number in a small pill before its name, where the list stays as you read, and shows the notes of the one you pick on the right. Keyboard Shortcuts works the same way, its groups down the left. The up and down arrows move through either list.",
             "A tick in a menu or the font list sits at the row's end, and rows no longer keep an empty space at their start for one.",
+            "The shape tools' menu shows the shape in hand as a selected row, with no tick, and each shape's key at the row's end on a small cap, as the Keyboard Shortcuts card shows keys.",
             "Home's header: the order is a round button, Cards or List a switch of two equal halves, and Create new a split pill. Its words make a blank project; its chevron opens Blank file and Start from template.",
         ], fixes: [
             "A click with the Text tool starts the text where you clicked, the click halfway up its first line, with the caret there. The click used to be the text's top-left corner, so the words began below and to the right of it. Dragging out a width still starts the box at the drag's corner.",
