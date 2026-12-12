@@ -65,6 +65,64 @@ import MotionEvaluation
         #expect(alpha(try image(at: 1), 100, 100) == 0)
     }
 
+    /// On the canvas a curl that has only moved on goes to the screen as
+    /// its progress alone, the filter left as it was (12 December 2026):
+    /// the picture must be the one a filter set afresh gives, at every step,
+    /// and anything else changing must set the filter again.
+    @Test func aCurlSentAsItsProgressLooksAsOneSetAfresh() throws {
+        var layer = Layer(name: "S", content: .shape(ShapeContent(geometry: .rectangle(cornerRadii: CornerRadii(all: 12)),
+                                                                 fills: [Fill(paint: .color(RGBA(0.9, 0.2, 0.1)))])),
+                          size: Size2(120, 80), position: Vec2(100, 100))
+        let curl = Action(target: layer.id, start: 0, duration: 1, easing: .linear,
+                          spec: .preset(PresetAction(preset: .pageCurlOut, corner: .topRight)))
+        func project() -> Project {
+            Project(composition: Composition(width: 200, height: 200, background: Background(color: RGBA(0.1, 0.1, 0.1))),
+                    layers: [layer], actions: [curl])
+        }
+        func afresh(at time: Double) throws -> [UInt8] {
+            let renderer = try #require(OffscreenRenderer(pixelWidth: 200, pixelHeight: 200))
+            return pixels(try #require(renderer.image(of: evaluate(project(), at: time))))
+        }
+        func apart(_ a: [UInt8], _ b: [UInt8]) -> Int {
+            a.count == b.count ? zip(a, b).reduce(0) { max($0, abs(Int($1.0) - Int($1.1))) } : 255
+        }
+        let stepped = try #require(OffscreenRenderer(pixelWidth: 200, pixelHeight: 200))
+        stepped.renderer.sendsCurlProgressAlone = true
+        var filter: AnyObject?
+        for time in [0.2, 0.35, 0.5, 0.3, 0.8] {
+            let drawn = pixels(try #require(stepped.image(of: evaluate(project(), at: time))))
+            let plain = try afresh(at: time)
+            let far = apart(drawn, plain)
+            #expect(far <= 2, "at \(time)")
+            let node = try #require(stepped.renderer.node(for: layer.id))
+            let now = node.container.filters?.first as AnyObject?
+            // The filter is the one first set: only its time has been moved.
+            if let filter {
+                let same = filter === now
+                #expect(same)
+            }
+            filter = now
+        }
+        // A new size is a new filter, and the picture follows.
+        layer.size = Size2(140, 80)
+        let wider = pixels(try #require(stepped.image(of: evaluate(project(), at: 0.5))))
+        let plainWider = try afresh(at: 0.5)
+        let farWider = apart(wider, plainWider)
+        #expect(farWider <= 2)
+        let after = stepped.renderer.node(for: layer.id)?.container.filters?.first as AnyObject?
+        let renewed = after !== filter
+        #expect(renewed)
+        // Flat again, the filter and what held its time are gone.
+        _ = stepped.image(of: evaluate(project(), at: 0))
+        let node = try #require(stepped.renderer.node(for: layer.id))
+        let bare = node.container.filters == nil && node.container.animationKeys() == nil
+        #expect(bare)
+    }
+
+    private func pixels(_ image: CGImage) -> [UInt8] {
+        [UInt8]((image.dataProvider?.data ?? Data() as CFData) as Data)
+    }
+
     /// A 44 pixel level line across the middle of a 64 by 64 scene, x 10
     /// to 54, with `stroke`.
     private func line(_ stroke: Stroke) throws -> CGImage {

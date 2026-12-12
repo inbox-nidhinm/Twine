@@ -666,6 +666,10 @@ enum SelfTest {
                 // as when the system is short of memory.
                 if parts.count > 1, parts[1] == "aside" { OpenProjects.shared.memoryIsShort() }
                 else { OpenProjects.shared.activeEditor?.letGoOfPictures() }
+            case "panel":
+                // panel layers|inspector on|off: shows or hides a side panel, to
+                // find which of them a step's time goes on.
+                if parts[1] == "layers" { controller.editor.showLayers = parts[2] == "on" } else { controller.editor.showInspector = parts[2] == "on" }
             case "mem":
                 log("MEM \(footprint())MB")
             case "kept":
@@ -822,10 +826,11 @@ enum SelfTest {
                 }
                 return
             case "pselectmany":
-                // pselectmany N: selects the first N layers found, walking the tree, at once.
+                // pselectmany N TIMES: selects the first N layers found, walking the tree, at once
+                // (twice, or TIMES times: the first is the dearest, as the panels make what they show).
                 var ids: [UUID] = []
                 controller.project.forEachLayer { l in if ids.count < Int(n[0]) { ids.append(l.id) } }
-                turns(4, { k in if k % 2 == 0 { controller.select(ids) } else { controller.deselectAll() } }) { t in
+                turns(Int(n.count > 1 ? n[1] : 2) * 2, { k in if k % 2 == 0 { controller.select(ids) } else { controller.deselectAll() } }) { t in
                     let h = halves(t)
                     log("PERF pselectmany \(ids.count): select \(h.0); deselect \(h.1)"); next()
                 }

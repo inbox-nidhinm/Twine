@@ -65,6 +65,8 @@ struct AnimationInspector: View {
                 // A slot has nothing to animate; what it holds is set here too.
                 TemplateSlotSection(slot: layers[0], template: slot.template, index: slot.index, controller: controller)
             } else if !layers.isEmpty {
+                // What the layers share is asked once, for both buttons.
+                let kinds = ActionFactory.kinds(for: layers, in: controller.project)
                 VStack(alignment: .leading, spacing: 0) {
                     if let sound {
                         LayerSoundSection(layer: sound, controller: controller)
@@ -72,8 +74,8 @@ struct AnimationInspector: View {
                     }
                     LayerActionsSection(layers: layers, controller: controller)
                     PanelDivider()
-                    AddAnother(newActions: actionEntries(controller.availableActions),
-                               hasPresets: !controller.availablePresets.isEmpty) { pickingPreset = true }
+                    AddAnother(newActions: actionEntries(kinds),
+                               hasPresets: !Presets.available(for: layers, taking: kinds).isEmpty) { pickingPreset = true }
                         .gridBody()
                         .padding(.vertical, Theme.panelPad)
                     PanelDivider()
@@ -124,7 +126,10 @@ private struct LayerActionsSection: View {
         let ids = Set(layers.map(\.id))
         let actions = controller.project.actions.filter { ids.contains($0.targetLayerID) }
             .sorted { ($0.start, $0.duration) < ($1.start, $1.duration) }
-        VStack(alignment: .leading, spacing: Theme.space2) {
+        // Made as they come into sight: with every layer of a long project
+        // selected there are hundreds, and making them all took most of the
+        // 100 ms such a selection cost (12 December 2026).
+        LazyVStack(alignment: .leading, spacing: Theme.space2) {
             HeaderRow(title: layers.count == 1 ? layers[0].name : "\(layers.count) layers") {}
             ForEach(actions) { action in
                 ActionRow(action: action, timing: timing(action)) { controller.selectActions([action.id]) }

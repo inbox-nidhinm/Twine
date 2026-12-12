@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 377
+    static let pushes = 379
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -59,6 +59,8 @@ enum VersionHistory {
             "Home's header: the order is a round button, Cards or List a switch of two equal halves, and Create new a split pill. Its words make a blank project; its chevron opens Blank file and Start from template.",
         ], fixes: [
             "A click with the Text tool starts the text where you clicked, the click halfway up its first line, with the caret there. The click used to be the text's top-left corner, so the words began below and to the right of it. Dragging out a width still starts the box at the drag's corner.",
+            "Heavy projects answer sooner. Zooming in past 100% no longer draws every shape again at each step of a pinch: the picture is stretched while the zoom moves and drawn sharp once it rests, which took a step from 22 ms to 2 in a project of 25,000 path points. Selecting many layers at once, as a drag round them or Select All does, is three to four times quicker (124 ms to 29 for 300 layers in a project of 2,500), and the layers panel no longer works itself out again at every selection.",
+            "A project with Page Curls no longer swells in memory as it plays, nor waits at each frame of a curl. Core Animation was packing the curl's whole filter up for the screen at every frame, 16 MB for a 1920 by 1080 page; now it is sent once and only how far the curl has gone after that. A heavy project with three curls stood at about 1.5 GB after a play and now stands at about 600 MB.",
         ], misc: [
             "A new app icon: Twine's mark in grained deep olive on a grained bright olive tile.",
             "Icons are drawn 16 points across with a 1.3 point line.",

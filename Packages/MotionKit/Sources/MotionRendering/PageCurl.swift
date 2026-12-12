@@ -19,7 +19,12 @@ public enum PageCurlFilter {
         let extent = CGRect(origin: .zero, size: size)
         guard let turn = CIFilter(name: "CIPageCurlWithShadowTransition"),
               let crop = CIFilter(name: "CICrop") else { return [] }
-        turn.setValue(CIImage(color: .clear).cropped(to: extent), forKey: kCIInputTargetImageKey)
+        // What shows where the page has gone: nothing. One clear pixel does
+        // for the whole page (the filter's picture is the same to the last
+        // bit), and matters: for the screen Core Animation packs the filter
+        // up with every picture in it as all its pixels, however it was
+        // made, so a clear page the size of the layer was 8 MB of nothing.
+        turn.setValue(CIImage(color: .clear).cropped(to: CGRect(x: 0, y: 0, width: 1, height: 1)), forKey: kCIInputTargetImageKey)
         turn.setValue(back, forKey: "inputBacksideImage")
         turn.setValue(CIVector(cgRect: extent), forKey: kCIInputExtentKey)
         // The shadow is worked out over the page itself; with no extent the

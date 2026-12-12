@@ -28,6 +28,13 @@ struct LayersPanel: View {
     }
     /// Where a shift-click extends a run from.
     @State private var lastClicked: UUID?
+    /// Where the list is scrolled to, set to bring a row into view.
+    @State private var scroll = ScrollPosition()
+    /// The stretch of the list in sight. Not watched: only read when a row
+    /// is to be brought into view.
+    @State private var sight = ListSight()
+    /// Each row's own word on whether it is selected or under the pointer.
+    @State private var lights = RowLights()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -43,37 +50,44 @@ struct LayersPanel: View {
                     }
                     .padding(.trailing, Theme.buttonInset)
                 }
-            ScrollViewReader { list in
-                ScrollView {
-                    // Worked out once, not by every row scanning every layer.
-                    let masks = controller.project.maskIDs
-                    let animated = animatedLayers
-                    LazyVStack(spacing: Theme.homeSidebarGap) {
-                        ForEach(rows) { row in
-                            LayerRow(row: row, editor: editor, controller: controller, isMask: masks.contains(row.id),
-                                     isAnimated: animated.contains(row.id),
-                                     isExpanded: expanded.contains(row.id),
-                                     toggleExpanded: { toggle(row.id) },
-                                     click: { click(row.id, NSEvent.modifierFlags) })
-                                .id(row.id)
-                        }
+            ScrollView {
+                // Worked out once, not by every row scanning every layer.
+                let masks = controller.project.maskIDs
+                let animated = animatedLayers
+                LazyVStack(spacing: Theme.homeSidebarGap) {
+                    ForEach(rows) { row in
+                        LayerRow(row: row, editor: editor, controller: controller, light: lights.light(for: row.id),
+                                 isMask: masks.contains(row.id),
+                                 isAnimated: animated.contains(row.id),
+                                 isExpanded: expanded.contains(row.id),
+                                 toggleExpanded: { toggle(row.id) },
+                                 click: { click(row.id, NSEvent.modifierFlags) })
+                            .id(row.id)
                     }
-                    // As Home's sidebar has them: the same height, gap and
-                    // inset (the user's request, 11 December 2026).
-                    .padding(.horizontal, Theme.homeSidebarInset)
-                    .padding(.bottom, Theme.panelPad)
                 }
-                .frame(maxHeight: .infinity)
-                // A layer picked on the canvas, or one about to be renamed,
-                // is brought into view: a turn on, once its group has opened.
-                .onChange(of: editor.selection) { _, _ in reveal(in: list) }
-                .onChange(of: editor.renaming) { _, id in if id != nil { reveal(in: list) } }
+                // As Home's sidebar has them: the same height, gap and
+                // inset (the user's request, 11 December 2026).
+                .padding(.horizontal, Theme.homeSidebarInset)
+                .padding(.bottom, Theme.panelPad)
             }
+            .frame(maxHeight: .infinity)
+            .scrollPosition($scroll)
+            .onScrollGeometryChange(for: ClosedRange<CGFloat>.self) { $0.visibleRect.minY...max($0.visibleRect.maxY, $0.visibleRect.minY) } action: { _, now in
+                sight.rows = now
+            }
+            // A layer picked on the canvas, or one about to be renamed, has
+            // its groups opened and is brought into view. Watched from a
+            // view of its own (see `SelectionWatch`).
+            .background(SelectionWatch(editor: editor, lights: lights, selected: selectionChanged, renaming: reveal))
         }
-        // Selecting something inside a folded group opens the group, so the
-        // selection is never hidden in the list.
-        .onChange(of: editor.selection) { _, selection in
-            guard !selection.isEmpty else { return }
+    }
+
+    /// Selecting something inside a folded group opens the group, so the
+    /// selection is never hidden in the list, and the first selected row is
+    /// brought into view.
+    private func selectionChanged() {
+        let selection = editor.selection
+        if !selection.isEmpty {
             // Every layer's parent from one walk: asking for each selected
             // layer's own way up searched the whole tree for every one.
             let parents = store.project.parents
@@ -87,15 +101,45 @@ struct LayersPanel: View {
             }
             if open != expanded { expanded = open }
         }
+        reveal()
     }
 
     /// Scrolls just far enough to show the first selected row (or the one
-    /// being renamed), if it is out of sight.
-    private func reveal(in list: ScrollViewProxy) {
+    /// being renamed), if it is out of sight: a turn on, once its group has
+    /// opened. Rows are all one height, so where a row lies is its place in
+    /// the list times that: asking the list to scroll to a row by its id
+    /// had it measure every row before it, a third of the time a selection
+    /// took in a project of thousands of layers (12 December 2026).
+    private func reveal() {
         DispatchQueue.main.async {
-            let wanted = editor.renaming ?? rows.first { editor.selection.contains($0.id) }?.id
-            if let wanted { list.scrollTo(wanted) }
+            let wanted: Set<UUID> = editor.renaming.map { [$0] } ?? editor.selection
+            guard let place = rowPlace(ofFirst: wanted) else { return }
+            let pitch = Theme.listRow + Theme.homeSidebarGap
+            let top = CGFloat(place) * pitch, bottom = top + Theme.listRow
+            let seen = sight.rows
+            if top < seen.lowerBound {
+                scroll.scrollTo(y: top)
+            } else if bottom > seen.upperBound {
+                scroll.scrollTo(y: bottom - (seen.upperBound - seen.lowerBound))
+            }
         }
+    }
+
+    /// Where in the list, counted from its top, the first of `ids` to show
+    /// is. The same walk as `rows`, reading the layers where they are.
+    private func rowPlace(ofFirst ids: Set<UUID>) -> Int? {
+        guard !ids.isEmpty else { return nil }
+        let open = expanded
+        var place = 0
+        func walk(_ layers: [Layer]) -> Bool {
+            for i in layers.indices.reversed() {
+                if ids.contains(layers[i].id) { return true }
+                place += 1
+                if layers[i].isGroup, open.contains(layers[i].id), walk(layers[i].children) { return true }
+            }
+            return false
+        }
+        return walk(store.project.layers) ? place : nil
     }
 
     /// Shown while any layer is soloed, lit, and switches them all off: a
@@ -234,6 +278,75 @@ struct LayersPanel: View {
     }
 }
 
+/// The stretch of the layer list in sight, top and bottom, in the list's
+/// own space. A plain object, so the panel is not drawn again as it scrolls.
+private final class ListSight {
+    var rows: ClosedRange<CGFloat> = 0...0
+}
+
+/// Whether one row is selected, and whether its layer is under the pointer
+/// on the canvas: all a row needs to know of either.
+@Observable private final class RowLight {
+    var selected = false
+    var hovered = false
+}
+
+/// Every row's `RowLight`, switched as the selection and the hovered layer
+/// change. Each row read the editor's whole selection and its hovered layer
+/// for itself, so every row in sight was drawn again whenever either
+/// changed, for one row's look or two: with the panel worked out again too
+/// (see `SelectionWatch`), 23 ms of the 31 a selection took in the user's
+/// Revamp 08 (12 December 2026), and the same again for every layer the
+/// pointer crossed on the canvas. Now only the rows that change are told.
+private final class RowLights {
+    private var lights: [UUID: RowLight] = [:]
+    private var selection: Set<UUID> = []
+    private var hovered: UUID?
+
+    func light(for id: UUID) -> RowLight {
+        if let made = lights[id] { return made }
+        let made = RowLight()
+        made.selected = selection.contains(id)
+        made.hovered = hovered == id
+        lights[id] = made
+        return made
+    }
+
+    func select(_ now: Set<UUID>) {
+        for id in selection.symmetricDifference(now) { lights[id]?.selected = now.contains(id) }
+        selection = now
+    }
+
+    func hover(_ now: UUID?) {
+        guard now != hovered else { return }
+        if let hovered { lights[hovered]?.hovered = false }
+        if let now { lights[now]?.hovered = true }
+        hovered = now
+    }
+}
+
+/// Watches the selection, the hovered layer and the layer being renamed
+/// for the layers panel. A view of its own so that the panel does not read
+/// them itself: reading the selection had the whole panel worked out again
+/// at every selection (its rows, the masks, which layers are animated,
+/// each a walk of the project).
+private struct SelectionWatch: View {
+    let editor: EditorModel
+    let lights: RowLights
+    let selected: () -> Void
+    let renaming: () -> Void
+
+    var body: some View {
+        Color.clear
+            .onChange(of: editor.selection, initial: true) { _, now in
+                lights.select(now)
+                selected()
+            }
+            .onChange(of: editor.hoveredLayer, initial: true) { _, now in lights.hover(now) }
+            .onChange(of: editor.renaming) { _, id in if id != nil { renaming() } }
+    }
+}
+
 struct LayerRowItem: Identifiable {
     let layer: Layer
     let depth: Int
@@ -249,6 +362,8 @@ private struct LayerRow: View {
     let row: LayerRowItem
     let editor: EditorModel
     let controller: EditorController
+    /// Whether the row is selected, or its layer hovered on the canvas.
+    let light: RowLight
     /// Used as another layer's mask.
     let isMask: Bool
     /// It has actions, or holds a layer that does.
@@ -264,10 +379,10 @@ private struct LayerRow: View {
     @FocusState private var nameFocused: Bool
 
     private var layer: Layer { row.layer }
-    private var selected: Bool { editor.selection.contains(layer.id) }
+    private var selected: Bool { light.selected }
     /// Hovered here or on the canvas: either way the row shows its hover
     /// state, switches and all.
-    private var lit: Bool { hovering || editor.hoveredLayer == layer.id }
+    private var lit: Bool { hovering || light.hovered }
 
 
     var body: some View {
@@ -356,16 +471,29 @@ private struct LayerRow: View {
         .accessibilityAction { click() }
         .rightClickMenu(menu)
         .draggable(dragged.map(\.uuidString).joined(separator: ",")) {
-            Text(dragged.count > 1 ? "\(dragged.count) layers" : layer.name)
+            DragLabel(row: self)
+        }
+        .onDrop(of: [.utf8PlainText], delegate: RowDrop(edge: { edge(at: $0) }, shown: $dropEdge) { ids, edge in
+            _ = drop(ids, edge: edge)
+        })
+    }
+
+    /// What is under the pointer as the row is dragged: its name, or how
+    /// many layers go with it. A view of its own, so that the count is
+    /// worked out when a drag shows it: in the row's own body it was a walk
+    /// of the whole project for every selected row, at every selection.
+    private struct DragLabel: View {
+        let row: LayerRow
+
+        var body: some View {
+            let count = row.dragged.count
+            Text(count > 1 ? "\(count) layers" : row.layer.name)
                 .font(ThemeFont.label)
                 .foregroundStyle(Theme.inkPrimary)
                 .padding(.horizontal, Theme.space8)
                 .frame(height: Theme.control)
                 .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(Theme.surfaceElevated))
         }
-        .onDrop(of: [.utf8PlainText], delegate: RowDrop(edge: { edge(at: $0) }, shown: $dropEdge) { ids, edge in
-            _ = drop(ids, edge: edge)
-        })
     }
 
     /// What a drag of this row carries: every selected layer when the row

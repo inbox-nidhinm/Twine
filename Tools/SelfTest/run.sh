@@ -9,7 +9,11 @@
 # log in $OUT/NAME.log, where OUT is $TWINE_TEST_OUT or a folder in $TMPDIR.
 # Prints the state after every step.
 HERE="$(cd "$(dirname "$0")" && pwd)"
-APP="$HERE/../../build/TwineTest.app"
+# TWINE_TEST_NAME names another test copy (see make-test-app.sh), which
+# is then the only one this run opens or asks to quit.
+N=${TWINE_TEST_NAME:-"Twine""Test"}
+ID=com.nidhin.twine.selftest${TWINE_TEST_NAME:+.${TWINE_TEST_NAME:l}}
+APP="$HERE/../../build/$N.app"
 OUTROOT=${TWINE_TEST_OUT:-${TMPDIR%/}/twine-selftest}
 PROJECT=$1; NAME=$2
 # Without a name the run's folder would be the whole output folder, and the
@@ -21,10 +25,9 @@ fi
 [[ -d $PROJECT ]] && SRC=$PROJECT || SRC=$HERE/Projects/$PROJECT.twine
 FILE=$(basename $SRC)
 OUT=$OUTROOT/$NAME; LOG=$OUTROOT/$NAME.log
-N="Twine""Test"
 # Asked to quit, so an open project saves first; forced only if it will not.
 if pgrep -x "$N" >/dev/null; then
-    osascript -e 'quit app id "com.nidhin.twine.selftest"' >/dev/null 2>&1
+    osascript -e "quit app id \"$ID\"" >/dev/null 2>&1
     for _ in {1..30}; do pgrep -x "$N" >/dev/null || break; sleep 0.5; done
     pkill -x "$N"
 fi

@@ -89,14 +89,41 @@ public enum ActionFactory {
     /// A sound among layers that draw is left out, as it shares nothing
     /// with them (it only plays, louder or softer): the others' actions are
     /// offered, and adding one skips the sound.
+    ///
+    /// The project is walked once for all of them (its template slots and
+    /// every layer's parent), not once or twice for each: with 300 layers
+    /// selected in a project of 2,500 that was most of the 110 ms the
+    /// selection took, at every step of a drag round them (12 December 2026).
     public static func kinds(for layers: [Layer], in project: Project) -> [ActionKind] {
         let drawn = layers.filter { if case .audio = $0.content { return false } else { return true } }
         let layers = drawn.isEmpty ? layers : drawn
         guard let first = layers.first else { return [] }
-        return layers.dropFirst().reduce(kinds(for: first, in: project)) { shared, layer in
-            let allowed = Set(kinds(for: layer, in: project))
-            return shared.filter(allowed.contains)
+        guard layers.count > 1 else { return Self.kinds(for: first, in: project) }
+        let slots = project.templateSlotIDs
+        let parents = project.parents
+        // Whether each parent met so far is a frame in 3D.
+        var deep: [UUID: Bool] = [:]
+        func taken(by layer: Layer) -> [ActionKind] {
+            guard !slots.contains(layer.id) else { return [] }
+            let kinds = Self.kinds(for: layer, hasSound: project.hasSound(layer))
+            guard let parent = parents[layer.id] else { return kinds }
+            let inSpace: Bool
+            if let known = deep[parent] {
+                inSpace = known
+            } else {
+                inSpace = project.layer(withID: parent)?.space3D != nil
+                deep[parent] = inSpace
+            }
+            return inSpace ? kinds.filter { $0 != .zIndex } : kinds
         }
+        var shared = taken(by: first)
+        for layer in layers.dropFirst() {
+            // Nothing shared is nothing shared, however many are left.
+            if shared.isEmpty { break }
+            let allowed = Set(taken(by: layer))
+            shared = shared.filter(allowed.contains)
+        }
+        return shared
     }
 
     /// A new action of `kind` on `layer`, starting at `time`. `state` is the
