@@ -149,13 +149,24 @@ public enum Theme {
     public static let commentPinDot: CGFloat = 5.5
     /// From one dot's middle to the next.
     public static let commentPinDotStep: CGFloat = 7.8125
+    /// The pin's soft shadow (the user's request), over artwork of any
+    /// colour, so one in both appearances.
+    public static let commentPinShadow = Color.black.opacity(0.3)
+    public static let commentPinShadowRadius: CGFloat = 4
+    public static let commentPinShadowY: CGFloat = 2
     /// How far past a pin's box a press still opens it.
     public static let commentPinReach: CGFloat = 2
     /// A comment's brush line on the canvas, in screen points at any zoom.
     public static let commentBrush: CGFloat = 4
-    /// A comment's dot on the ruler, and its size under the pointer.
+    /// A comment's dot on the ruler, and its size under the pointer, in a
+    /// shade of the olive accent (the user's choice, 12 December 2026; it
+    /// was the comments' orange): between the playhead's pill and its line,
+    /// so it reads as Twine's green without being taken for either. Its
+    /// middle sits `commentDotRise` above the ruler's foot.
     public static let commentDot: CGFloat = 7
     public static let commentDotHover: CGFloat = 10
+    public static let commentDotColor = pair("#6b7f0a", "#8fa22c")
+    public static let commentDotRise: CGFloat = 9
     /// The card a pin opens.
     public static let commentCardWidth: CGFloat = 258
     /// A timeline bar that is not selected: a little lighter than the

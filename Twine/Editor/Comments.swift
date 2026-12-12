@@ -185,7 +185,9 @@ private struct GrownPin: View {
                 .clipShape(shape)
                 .contentShape(shape)
                 .overlay(shape.strokeBorder(grown ? Theme.borderHairline : Theme.commentPinBorder, lineWidth: Theme.hairline))
-                .shadow(color: grown ? Theme.shadow : .clear, radius: Theme.shadowNearRadius, y: Theme.shadowNearY)
+                .shadow(color: grown ? Theme.shadow : Theme.commentPinShadow,
+                        radius: grown ? Theme.shadowNearRadius : Theme.commentPinShadowRadius,
+                        y: grown ? Theme.shadowNearY : Theme.commentPinShadowY)
             }
             .frame(width: Theme.commentCardWidth, height: height, alignment: .bottomLeading)
         }
@@ -363,7 +365,7 @@ private struct CommentRow: View {
         } label: {
             HStack(alignment: .top, spacing: Theme.space8) {
                 Circle()
-                    .fill(comment.isResolved ? Theme.inkTertiary : Theme.comment)
+                    .fill(comment.isResolved ? Theme.inkTertiary : Theme.commentDotColor)
                     .frame(width: Theme.commentDot, height: Theme.commentDot)
                     .padding(.top, Theme.space4)
                 VStack(alignment: .leading, spacing: Theme.space3) {

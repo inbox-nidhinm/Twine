@@ -288,6 +288,13 @@ nonisolated final class CommentMarks: CALayer {
         lines.lineCap = .round
         lines.lineJoin = .round
         pins.lineWidth = Theme.hairline
+        for l in [pins, openPin] {
+            l.shadowColor = NSColor(Theme.commentPinShadow).cgColor
+            l.shadowOpacity = 1
+            l.shadowRadius = Theme.commentPinShadowRadius
+            // Down the screen: the canvas runs downward.
+            l.shadowOffset = CGSize(width: 0, height: Theme.commentPinShadowY)
+        }
         // The open comment's pin is ringed in the comments' colour.
         openPin.strokeColor = NSColor(Theme.comment).cgColor
         openPin.lineWidth = Theme.line

@@ -4,7 +4,7 @@ import MotionModel
 import Theme
 
 /// The ruler over the tracks: times with dots between, the end of the
-/// composition, a dot in the comments' colour along its foot for each
+/// composition, an olive dot along its foot for each
 /// frame with comments, and the playhead's pill with the time in it. Click or drag
 /// anywhere on it to scrub; drag the end line to make the scene longer or
 /// shorter.
@@ -81,7 +81,7 @@ final class TimelineRulerView: NSView {
 
         // Comments: a dot for each frame that has some, growing a little
         // under the pointer.
-        ctx.setFillColor(NSColor(Theme.comment).cgColor)
+        ctx.setFillColor(NSColor(Theme.commentDotColor).cgColor)
         for dot in commentDots() {
             let side = dot.frame == hoveredDot ? Theme.commentDotHover : Theme.commentDot
             ctx.fillEllipse(in: CGRect(x: dot.x - side / 2, y: dotY - side / 2, width: side, height: side))
@@ -135,7 +135,7 @@ final class TimelineRulerView: NSView {
     // MARK: Comments
 
     /// Where the comments' dots sit: along the foot, under the pill.
-    private var dotY: CGFloat { bounds.height - Theme.commentDotHover / 2 - 1 }
+    private var dotY: CGFloat { bounds.height - Theme.commentDotRise }
     /// The frame whose dot is under the pointer.
     private var hoveredDot: Int?
     /// The press landed on a dot: dragging on from it does not scrub.
