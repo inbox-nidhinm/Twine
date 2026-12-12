@@ -264,6 +264,10 @@ extension CanvasNSView {
 /// they keep their size at any zoom.
 nonisolated final class CommentMarks: CALayer {
     private let lines = CAShapeLayer()
+    /// Every pin's shape again, behind them, casting the soft half of the
+    /// tool bar's shadow; the pins themselves cast the near half (a layer
+    /// casts one shadow).
+    private let pinsFar = CAShapeLayer()
     private let pins = CAShapeLayer()
     private let openPin = CAShapeLayer()
     private let dots = CAShapeLayer()
@@ -276,7 +280,7 @@ nonisolated final class CommentMarks: CALayer {
         super.init()
         anchorPoint = .zero
         actions = Self.none
-        for l in [lines, pins, openPin, dots] {
+        for l in [lines, pinsFar, pins, openPin, dots] {
             l.anchorPoint = .zero
             l.actions = Self.none
             l.contentsScale = 2
@@ -288,13 +292,15 @@ nonisolated final class CommentMarks: CALayer {
         lines.lineCap = .round
         lines.lineJoin = .round
         pins.lineWidth = Theme.hairline
+        // The tool bar's shadow, down the screen (the canvas runs downward).
         for l in [pins, openPin] {
-            l.shadowColor = NSColor(Theme.commentPinShadow).cgColor
             l.shadowOpacity = 1
-            l.shadowRadius = Theme.commentPinShadowRadius
-            // Down the screen: the canvas runs downward.
-            l.shadowOffset = CGSize(width: 0, height: Theme.commentPinShadowY)
+            l.shadowRadius = Theme.shadowNearRadius
+            l.shadowOffset = CGSize(width: 0, height: Theme.shadowNearY)
         }
+        pinsFar.shadowOpacity = 1
+        pinsFar.shadowRadius = Theme.shadowRadius
+        pinsFar.shadowOffset = CGSize(width: 0, height: Theme.shadowY)
         // The open comment's pin is ringed in the comments' colour.
         openPin.strokeColor = NSColor(Theme.comment).cgColor
         openPin.lineWidth = Theme.line
@@ -336,11 +342,14 @@ nonisolated final class CommentMarks: CALayer {
     /// Draws the comments showing, in the colours of `appearance` (the
     /// pins follow light and dark).
     func update(_ shown: [CanvasNSView.ShownComment], open: UUID?, grown: UUID?, appearance: NSAppearance) {
-        for l in [lines, pins, openPin, dots] { l.frame = bounds }
+        for l in [lines, pinsFar, pins, openPin, dots] { l.frame = bounds }
         appearance.performAsCurrentDrawingAppearance {
             let fill = NSColor(Theme.commentPinFill).cgColor
             pins.fillColor = fill
             openPin.fillColor = fill
+            pinsFar.fillColor = fill
+            let shadow = NSColor(Theme.shadow).cgColor
+            for l in [pinsFar, pins, openPin] { l.shadowColor = shadow }
             pins.strokeColor = NSColor(Theme.commentPinBorder).cgColor
             dots.fillColor = NSColor(Theme.commentPinDots).cgColor
         }
@@ -354,6 +363,10 @@ nonisolated final class CommentMarks: CALayer {
         lines.path = linePath
         pins.path = pinPath
         openPin.path = openPath
+        let all = CGMutablePath()
+        all.addPath(pinPath)
+        all.addPath(openPath)
+        pinsFar.path = all
         dots.path = dotPath
     }
 }

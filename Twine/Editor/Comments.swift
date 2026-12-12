@@ -185,9 +185,9 @@ private struct GrownPin: View {
                 .clipShape(shape)
                 .contentShape(shape)
                 .overlay(shape.strokeBorder(grown ? Theme.borderHairline : Theme.commentPinBorder, lineWidth: Theme.hairline))
-                .shadow(color: grown ? Theme.shadow : Theme.commentPinShadow,
-                        radius: grown ? Theme.shadowNearRadius : Theme.commentPinShadowRadius,
-                        y: grown ? Theme.shadowNearY : Theme.commentPinShadowY)
+                // The tool bar's shadow, as pin and card both cast it.
+                .shadow(color: Theme.shadow, radius: Theme.shadowNearRadius, y: Theme.shadowNearY)
+                .shadow(color: Theme.shadow, radius: Theme.shadowRadius, y: Theme.shadowY)
             }
             .frame(width: Theme.commentCardWidth, height: height, alignment: .bottomLeading)
         }

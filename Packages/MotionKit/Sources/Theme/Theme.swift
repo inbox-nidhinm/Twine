@@ -149,11 +149,9 @@ public enum Theme {
     public static let commentPinDot: CGFloat = 5.5
     /// From one dot's middle to the next.
     public static let commentPinDotStep: CGFloat = 7.8125
-    /// The pin's soft shadow (the user's request), over artwork of any
-    /// colour, so one in both appearances.
-    public static let commentPinShadow = Color.black.opacity(0.3)
-    public static let commentPinShadowRadius: CGFloat = 4
-    public static let commentPinShadowY: CGFloat = 2
+    /// The pin casts the tool bar's shadow, the near one and the soft one
+    /// (`shadow`, `shadowNear...`, `shadowRadius`, `shadowY`; the user's
+    /// choice).
     /// How far past a pin's box a press still opens it.
     public static let commentPinReach: CGFloat = 2
     /// A comment's brush line on the canvas, in screen points at any zoom.
