@@ -135,22 +135,29 @@ public enum Theme {
     /// from the olive selection and the teal playhead. Over artwork, so one
     /// colour in both appearances.
     public static let comment = Color(red: 0xEE / 255, green: 0x84 / 255, blue: 0x2B / 255)
-    /// A comment's pin: the bubble's side, and the white ring round it.
-    public static let commentPin: CGFloat = 24
-    public static let commentPinRing: CGFloat = 1.5
-    /// The pin's soft shadow, over artwork of any colour.
-    public static let commentPinShadow = Color.black.opacity(0.25)
-    public static let commentPinShadowRadius: CGFloat = 3
-    public static let commentPinShadowY: CGFloat = 1
+    /// A comment's pin (the designer's, 12 December 2026): a bubble round
+    /// at its top-left and its right end, with a small corner at its
+    /// bottom-left, which points at the spot, and three dots across it, the
+    /// middle one larger. In the elevated surface, on a fine line.
+    public static let commentPinWidth: CGFloat = 35
+    public static let commentPinHeight: CGFloat = 20
+    public static let commentPinTipRadius: CGFloat = 2.5
+    public static let commentPinFill = surfaceElevated
+    public static let commentPinBorder = pair("#d4d3ca", "#4a4a4a")
+    public static let commentPinDots = pair("#acada8", "#555555")
+    public static let commentPinDot: CGFloat = 4.5
+    public static let commentPinDotLarge: CGFloat = 5.7
+    /// From one dot's middle to the next.
+    public static let commentPinDotStep: CGFloat = 7
     /// How far past a pin's box a press still opens it.
     public static let commentPinReach: CGFloat = 2
     /// A comment's brush line on the canvas, in screen points at any zoom.
-    public static let commentBrush: CGFloat = 2
+    public static let commentBrush: CGFloat = 4
     /// A comment's dot on the ruler, and its size under the pointer.
     public static let commentDot: CGFloat = 7
     public static let commentDotHover: CGFloat = 10
     /// The card a pin opens.
-    public static let commentCardWidth: CGFloat = 264
+    public static let commentCardWidth: CGFloat = 258
     /// A timeline bar that is not selected: a little lighter than the
     /// strong highlight it was (the user's request, 11 December 2026),
     /// paler in light and brighter in dark.
@@ -652,6 +659,8 @@ public enum ThemeFont {
     public static let title = Font.system(size: 13, weight: .semibold)
     /// A template's name on its tile on Home's New from Template screen.
     public static let tileName = Font.system(size: 13)
+    /// A comment's words on its card.
+    public static let comment = Font.system(size: 13)
     /// The PROD tag beside a project's name on Home.
     public static let tag = Font.system(size: 8.5, weight: .medium)
     /// Tiny numbers on tiles and markers.

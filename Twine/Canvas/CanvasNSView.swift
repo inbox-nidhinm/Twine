@@ -232,6 +232,7 @@ final class CanvasNSView: NSView {
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
         paintFrameEdge()
+        redrawComments()
     }
 
     override func viewDidChangeBackingProperties() {
@@ -1765,6 +1766,7 @@ final class CanvasNSView: NSView {
         guard let top = (window as? ChromelessWindow)?.viewUnder(event.locationInWindow),
               top === self || top.isDescendant(of: self) else {
             setHover(nil)
+            hoverComment(nil)
             return
         }
         guard !spaceHeld else { return }
@@ -1773,10 +1775,12 @@ final class CanvasNSView: NSView {
             setHover(nil)
             return
         }
-        if comment(atView: viewPoint) != nil {
+        if let id = comment(atView: viewPoint) {
             setHover(nil)
+            hoverComment(id)
             return Cursors.arrow.set()
         }
+        hoverComment(nil)
         if tool == .comment {
             setHover(nil)
             return Cursors.crosshair.set()
@@ -1799,6 +1803,7 @@ final class CanvasNSView: NSView {
     }
 
     override func mouseExited(with event: NSEvent) {
+        hoverComment(nil)
         setHover(nil)
     }
 

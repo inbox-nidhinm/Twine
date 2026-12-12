@@ -2,7 +2,7 @@ import Foundation
 
 /// A note left on the canvas at one moment (12 December 2026, the user's
 /// request): a pin at a place, and with it, when the comment was drawn
-/// rather than clicked, a brush line ending at the pin. It sits in a frame,
+/// rather than clicked, a brush line starting at the pin. It sits in a frame,
 /// following it as it moves, or loose on the composition when no frame was
 /// under it. Comments are for the people making the animation: they are
 /// never drawn into an export or a thumbnail.
@@ -24,7 +24,8 @@ public struct Comment: Codable, Sendable, Equatable, Identifiable {
     /// for a loose comment.
     public var point: Vec2
     /// The brush line drawn with it, in the same space as `point`, which is
-    /// its last point. Empty for a comment made with a click.
+    /// its first point: the pin sits where the line began. Empty for a
+    /// comment made with a click.
     public var stroke: [Vec2]
     /// Resolved comments leave the canvas and the ruler, and show greyed in
     /// the list.

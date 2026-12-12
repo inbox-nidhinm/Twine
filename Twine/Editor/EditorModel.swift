@@ -47,6 +47,9 @@ final class EditorModel {
     var showsComments = true
     /// The comment whose card is open on the canvas.
     var openComment: UUID?
+    /// The comment whose pin is under the pointer, shown in a card of its
+    /// words while no card is open.
+    var hoveredComment: UUID?
     /// A comment being written: placed with the Comment tool, with its card
     /// open, and added to the project once it has words.
     var commentDraft: Comment?

@@ -67,6 +67,14 @@ extension CanvasNSView {
         return points.map(inverse.apply)
     }
 
+    /// The pointer over a pin shows its comment, until it leaves the pin
+    /// (for anywhere but the card).
+    func hoverComment(_ id: UUID?) {
+        guard let editor = controller?.editor, editor.hoveredComment != id else { return }
+        editor.hoveredComment = id
+        redrawComments()
+    }
+
     /// The comment whose pin is under a view point, front-most first.
     func comment(atView p: CGPoint) -> UUID? {
         for shown in shownComments().reversed() where CommentMarks.pinRect(tip: shown.tip).insetBy(dx: -Theme.commentPinReach, dy: -Theme.commentPinReach).contains(p) {
@@ -115,14 +123,14 @@ extension CanvasNSView {
     }
 
     /// A press let go: a click puts the pin where it was pressed; a drag
-    /// keeps its line, the pin at its end. Either way the card opens for
+    /// keeps its line, the pin where it began. Either way the card opens for
     /// the words, and the comment joins the project once it has some.
     func commentMouseUp(_ stroke: CanvasDrag.CommentStroke, dragged: Bool) {
         guard let controller, let first = stroke.points.first else { return }
         let editor = controller.editor
         let rate = controller.project.composition.frameRate
         let line = dragged && stroke.points.count > 1 ? intoCommentSpace(Self.smoothed(stroke.points), frame: stroke.frameID) : []
-        let tip = line.last ?? intoCommentSpace([first], frame: stroke.frameID)[0]
+        let tip = line.first ?? intoCommentSpace([first], frame: stroke.frameID)[0]
         editor.openComment = nil
         editor.commentDraft = Comment(text: "", time: rate.snapped(editor.time),
                                       frameID: stroke.frameID, point: tip, stroke: line)
@@ -156,13 +164,14 @@ extension CanvasNSView {
     func redrawComments() {
         var shown = shownComments()
         if case .comment(let stroke) = drag, stroke.points.count > 1 {
-            shown.append(ShownComment(id: UUID(), tip: compositionToView(stroke.points.last!),
+            shown.append(ShownComment(id: UUID(), tip: compositionToView(stroke.points[0]),
                                       line: stroke.points.map(compositionToView)))
         }
         let editor = controller?.editor
         let open = editor?.commentDraft?.id ?? editor?.openComment
-        commentMarks.update(shown, open: open)
-        let tip = shown.first { $0.id == open }?.tip
+        commentMarks.update(shown, open: open, appearance: effectiveAppearance)
+        // The open card, or with none open, the one under the pointer.
+        let tip = shown.first { $0.id == (open ?? editor?.hoveredComment) }?.tip
         if open != nil, tip == nil {
             // Not while SwiftUI is updating the view that asked for this.
             DispatchQueue.main.async { [weak self] in
@@ -231,10 +240,9 @@ nonisolated final class CommentMarks: CALayer {
     private let openPin = CAShapeLayer()
     private let dots = CAShapeLayer()
 
-    private static let colour = NSColor(Theme.comment).cgColor
-    private static let ring = NSColor(Theme.handle).cgColor
     nonisolated(unsafe) private static let none: [String: any CAAction] = ["position": NSNull(), "bounds": NSNull(), "path": NSNull(),
-                                                       "hidden": NSNull(), "frame": NSNull()]
+                                                       "hidden": NSNull(), "frame": NSNull(), "fillColor": NSNull(),
+                                                       "strokeColor": NSNull()]
 
     override init() {
         super.init()
@@ -247,23 +255,14 @@ nonisolated final class CommentMarks: CALayer {
             addSublayer(l)
         }
         lines.fillColor = nil
-        lines.strokeColor = Self.colour
+        lines.strokeColor = NSColor(Theme.comment).cgColor
         lines.lineWidth = Theme.commentBrush
         lines.lineCap = .round
         lines.lineJoin = .round
-        for l in [pins, openPin] {
-            l.fillColor = Self.colour
-            l.strokeColor = Self.ring
-        }
-        pins.lineWidth = Theme.commentPinRing
-        openPin.lineWidth = Theme.commentPinRing * 2
-        for l in [pins, openPin] {
-            l.shadowColor = NSColor(Theme.commentPinShadow).cgColor
-            l.shadowOpacity = 1
-            l.shadowRadius = Theme.commentPinShadowRadius
-            l.shadowOffset = CGSize(width: 0, height: -Theme.commentPinShadowY)
-        }
-        dots.fillColor = Self.ring
+        pins.lineWidth = Theme.hairline
+        // The open comment's pin is ringed in the comments' colour.
+        openPin.strokeColor = NSColor(Theme.comment).cgColor
+        openPin.lineWidth = Theme.line
     }
 
     override init(layer: Any) {
@@ -275,30 +274,46 @@ nonisolated final class CommentMarks: CALayer {
 
     /// The pin's box, its bottom-left corner at the tip.
     static func pinRect(tip: CGPoint) -> CGRect {
-        CGRect(x: tip.x, y: tip.y - Theme.commentPin, width: Theme.commentPin, height: Theme.commentPin)
+        CGRect(x: tip.x, y: tip.y - Theme.commentPinHeight, width: Theme.commentPinWidth, height: Theme.commentPinHeight)
     }
 
-    /// A bubble round everywhere but its bottom-left corner, which points
-    /// at the spot.
+    /// The designer's bubble: round at the top-left and all down the right
+    /// end, with a small corner at the bottom-left, at the spot.
     static func pinPath(tip: CGPoint, into path: CGMutablePath) {
-        let r = pinRect(tip: tip), radius = r.width / 2
-        path.move(to: CGPoint(x: r.minX, y: r.maxY))
-        path.addLine(to: CGPoint(x: r.minX, y: r.midY))
-        path.addArc(tangent1End: CGPoint(x: r.minX, y: r.minY), tangent2End: CGPoint(x: r.midX, y: r.minY), radius: radius)
-        path.addArc(tangent1End: CGPoint(x: r.maxX, y: r.minY), tangent2End: CGPoint(x: r.maxX, y: r.midY), radius: radius)
-        path.addArc(tangent1End: CGPoint(x: r.maxX, y: r.maxY), tangent2End: CGPoint(x: r.midX, y: r.maxY), radius: radius)
+        let r = pinRect(tip: tip), round = r.height / 2, tipRadius = Theme.commentPinTipRadius
+        path.move(to: CGPoint(x: r.minX, y: r.midY))
+        path.addArc(tangent1End: CGPoint(x: r.minX, y: r.minY), tangent2End: CGPoint(x: r.midX, y: r.minY), radius: round)
+        path.addArc(tangent1End: CGPoint(x: r.maxX, y: r.minY), tangent2End: CGPoint(x: r.maxX, y: r.midY), radius: round)
+        path.addArc(tangent1End: CGPoint(x: r.maxX, y: r.maxY), tangent2End: CGPoint(x: r.midX, y: r.maxY), radius: round)
+        path.addArc(tangent1End: CGPoint(x: r.minX, y: r.maxY), tangent2End: CGPoint(x: r.minX, y: r.midY), radius: tipRadius)
         path.closeSubpath()
     }
 
-    func update(_ shown: [CanvasNSView.ShownComment], open: UUID?) {
+    /// The three dots across a pin, the middle one larger.
+    static func dotsPath(tip: CGPoint, into path: CGMutablePath) {
+        let r = pinRect(tip: tip)
+        for (i, side) in [Theme.commentPinDot, Theme.commentPinDotLarge, Theme.commentPinDot].enumerated() {
+            let x = r.midX + CGFloat(i - 1) * Theme.commentPinDotStep
+            path.addEllipse(in: CGRect(x: x - side / 2, y: r.midY - side / 2, width: side, height: side))
+        }
+    }
+
+    /// Draws the comments showing, in the colours of `appearance` (the
+    /// pins follow light and dark).
+    func update(_ shown: [CanvasNSView.ShownComment], open: UUID?, appearance: NSAppearance) {
         for l in [lines, pins, openPin, dots] { l.frame = bounds }
+        appearance.performAsCurrentDrawingAppearance {
+            let fill = NSColor(Theme.commentPinFill).cgColor
+            pins.fillColor = fill
+            openPin.fillColor = fill
+            pins.strokeColor = NSColor(Theme.commentPinBorder).cgColor
+            dots.fillColor = NSColor(Theme.commentPinDots).cgColor
+        }
         let linePath = CGMutablePath(), pinPath = CGMutablePath(), openPath = CGMutablePath(), dotPath = CGMutablePath()
         for comment in shown {
             if comment.line.count > 1 { linePath.addLines(between: comment.line) }
             Self.pinPath(tip: comment.tip, into: comment.id == open ? openPath : pinPath)
-            let r = Self.pinRect(tip: comment.tip)
-            let d = Theme.commentPin / 4
-            dotPath.addEllipse(in: CGRect(x: r.midX - d / 2, y: r.midY - d / 2, width: d, height: d))
+            Self.dotsPath(tip: comment.tip, into: dotPath)
         }
         lines.path = linePath
         pins.path = pinPath

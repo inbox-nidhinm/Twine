@@ -63,12 +63,19 @@ extension EditorController {
 
 /// How long ago, and when, a comment was written.
 enum CommentDates {
-    /// "Just now" under a minute, then "2 minutes ago", "3 hours ago".
+    /// As the design writes it: "Just now" under a minute, then "1 min
+    /// ago", "5 mins ago", "3 hours ago", "2 days ago", and past a week the
+    /// day it was written.
     static func ago(_ date: Date, now: Date = Date()) -> String {
-        if now.timeIntervalSince(date) < 60 { return "Just now" }
-        let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = .full
-        return formatter.localizedString(for: date, relativeTo: now)
+        let seconds = now.timeIntervalSince(date)
+        func count(_ n: Int, _ one: String, _ many: String) -> String { "\(n) \(n == 1 ? one : many) ago" }
+        switch seconds {
+        case ..<60: return "Just now"
+        case ..<3600: return count(Int(seconds / 60), "min", "mins")
+        case ..<86_400: return count(Int(seconds / 3600), "hour", "hours")
+        case ..<(7 * 86_400): return count(Int(seconds / 86_400), "day", "days")
+        default: return written(date, now: now)
+        }
     }
 
     /// "12 Dec, 14:05" for the list, with the year when it is not this one.
@@ -82,10 +89,12 @@ enum CommentDates {
 
 // MARK: The card
 
-/// The card an open pin shows beside it on the canvas: how long ago the
-/// comment was written, Resolve, Delete and Close, and its words, which can
-/// be edited where they are. For a comment being written, a box for its
-/// words with Post and Close: Return posts it, Close and Escape drop it.
+/// The card beside a pin on the canvas (the designer's, 12 December 2026).
+/// Open: a header with Comment, Resolve, Delete and Close over a line, then
+/// the words, editable where they are, and how long ago they were written.
+/// Under the pointer, with no card open: the words and how long ago,
+/// nothing more. Being written: the header with Post and Close, and a box
+/// for the words; Return posts, Close and Escape drop it.
 struct CommentCard: View {
     let controller: EditorController
     @Bindable var editor: EditorModel
@@ -105,6 +114,9 @@ struct CommentCard: View {
             } else if let id = editor.openComment, let comment = controller.project.comments.first(where: { $0.id == id }) {
                 OpenComment(comment: comment, controller: controller, close: close)
                     .id(comment.id)
+            } else if let id = editor.hoveredComment, let comment = controller.project.comments.first(where: { $0.id == id }) {
+                CommentBody(comment: comment) { Text(comment.text) }
+                    .id(comment.id)
             }
         }
         .frame(width: Theme.commentCardWidth)
@@ -112,6 +124,47 @@ struct CommentCard: View {
         .onGeometryChange(for: CGSize.self) { $0.size } action: { _ in
             DispatchQueue.main.async { resized() }
         }
+    }
+}
+
+/// The card's head: Comment, its buttons, and a line under it.
+private struct CommentHeader<Buttons: View>: View {
+    @ViewBuilder var buttons: () -> Buttons
+
+    var body: some View {
+        HStack(spacing: Theme.space2) {
+            Text("Comment")
+                .font(ThemeFont.title)
+                .foregroundStyle(Theme.inkPrimary)
+            Spacer(minLength: Theme.space4)
+            buttons()
+        }
+        .padding(.leading, Theme.panelPad)
+        .padding(.trailing, Theme.popupCloseInset)
+        .frame(height: Theme.cardHeader)
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.borderHairline).frame(height: Theme.hairline) }
+    }
+}
+
+/// The words, and under them how long ago they were written.
+private struct CommentBody<Words: View>: View {
+    let comment: Comment
+    @ViewBuilder var words: () -> Words
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.space6) {
+            words()
+                .font(ThemeFont.comment)
+                .foregroundStyle(Theme.inkPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            TimelineView(.periodic(from: .now, by: 30)) { context in
+                Text(CommentDates.ago(comment.created, now: context.date))
+                    .font(ThemeFont.label)
+                    .foregroundStyle(Theme.inkTertiary)
+                    .help(CommentDates.written(comment.created))
+            }
+        }
+        .padding(Theme.panelPad)
     }
 }
 
@@ -124,24 +177,23 @@ private struct DraftComment: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        HStack(alignment: .top, spacing: Theme.space4) {
+        VStack(spacing: 0) {
+            CommentHeader {
+                IconButton(icon: .arrowUp, help: "Post (Return)", action: post)
+                    .disabled((editor.commentDraft?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                IconButton(icon: .close, help: "Close (Esc)", action: drop)
+            }
             TextField("Add a comment", text: Binding(get: { editor.commentDraft?.text ?? "" },
                                                      set: { editor.commentDraft?.text = $0 }), axis: .vertical)
                 .textFieldStyle(.plain)
-                .font(ThemeFont.label)
+                .font(ThemeFont.comment)
                 .foregroundStyle(Theme.inkPrimary)
                 .lineLimit(1...8)
                 .focused($focused)
-                .padding(.vertical, Theme.space5)
                 .onSubmit(post)
                 .onExitCommand(perform: drop)
-            IconButton(icon: .arrowUp, help: "Post (Return)", action: post)
-                .disabled((editor.commentDraft?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            IconButton(icon: .close, help: "Close (Esc)", action: drop)
+                .padding(Theme.panelPad)
         }
-        .padding(.leading, Theme.space10)
-        .padding(.trailing, Theme.space4)
-        .padding(.vertical, Theme.space4)
         .onAppear { DispatchQueue.main.async { focused = true } }
     }
 }
@@ -156,35 +208,24 @@ private struct OpenComment: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.space4) {
-            HStack(spacing: Theme.space2) {
-                TimelineView(.periodic(from: .now, by: 30)) { context in
-                    Text(CommentDates.ago(comment.created, now: context.date))
-                        .font(ThemeFont.caption)
-                        .foregroundStyle(Theme.inkTertiary)
-                        .help(CommentDates.written(comment.created))
-                }
-                Spacer(minLength: Theme.space4)
+        VStack(spacing: 0) {
+            CommentHeader {
                 IconButton(icon: .check, help: "Resolve") { controller.setCommentResolved(comment.id, true) }
                 IconButton(icon: .trash, help: "Delete") { controller.deleteComment(comment.id) }
                 IconButton(icon: .close, help: "Close (Esc)", action: close)
             }
-            TextField("", text: $draft, axis: .vertical)
-                .textFieldStyle(.plain)
-                .font(ThemeFont.label)
-                .foregroundStyle(Theme.inkPrimary)
-                .lineLimit(1...12)
-                .focused($focused)
-                .onAppear { draft = comment.text }
-                .onChange(of: comment.text) { _, now in if !focused { draft = now } }
-                .onSubmit { controller.setCommentText(comment.id, draft) }
-                .onChange(of: focused) { _, now in if !now { controller.setCommentText(comment.id, draft) } }
-                .onExitCommand(perform: close)
-                .padding(.bottom, Theme.space6)
+            CommentBody(comment: comment) {
+                TextField("", text: $draft, axis: .vertical)
+                    .textFieldStyle(.plain)
+                    .lineLimit(1...12)
+                    .focused($focused)
+                    .onAppear { draft = comment.text }
+                    .onChange(of: comment.text) { _, now in if !focused { draft = now } }
+                    .onSubmit { controller.setCommentText(comment.id, draft) }
+                    .onChange(of: focused) { _, now in if !now { controller.setCommentText(comment.id, draft) } }
+                    .onExitCommand(perform: close)
+            }
         }
-        .padding(.leading, Theme.space10)
-        .padding(.trailing, Theme.space4)
-        .padding(.top, Theme.space4)
         .onDisappear { controller.setCommentText(comment.id, draft) }
     }
 }
