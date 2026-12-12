@@ -4,7 +4,8 @@ import MotionModel
 import Theme
 
 /// The ruler over the tracks: times with dots between, the end of the
-/// composition, and the playhead's pill with the time in it. Click or drag
+/// composition, a dot in the comments' colour along its foot for each
+/// frame with comments, and the playhead's pill with the time in it. Click or drag
 /// anywhere on it to scrub; drag the end line to make the scene longer or
 /// shorter.
 struct TimelineRuler: NSViewRepresentable {
@@ -19,7 +20,7 @@ struct TimelineRuler: NSViewRepresentable {
 
     func updateNSView(_ view: TimelineRulerView, context: Context) {
         _ = (editor.time, editor.showsFrames, editor.viewport.pointsPerSecond, editor.viewport.start,
-             controller.project.composition)
+             controller.project.composition, controller.project.comments, editor.showsComments)
         view.needsDisplay = true
         view.window?.invalidateCursorRects(for: view)
     }
@@ -78,6 +79,14 @@ final class TimelineRulerView: NSView {
         ctx.setFillColor(NSColor(Theme.inkTertiary).cgColor)
         ctx.fill(CGRect(x: ex - 0.5, y: 0, width: 1, height: bounds.height))
 
+        // Comments: a dot for each frame that has some, growing a little
+        // under the pointer.
+        ctx.setFillColor(NSColor(Theme.comment).cgColor)
+        for dot in commentDots() {
+            let side = dot.frame == hoveredDot ? Theme.commentDotHover : Theme.commentDot
+            ctx.fillEllipse(in: CGRect(x: dot.x - side / 2, y: dotY - side / 2, width: side, height: side))
+        }
+
         // The playhead: its line, and a pill carrying the time.
         let px = viewport.x(for: controller.editor.time).rounded() + 0.5
         ctx.setFillColor(NSColor(Theme.inkAccent).cgColor)
@@ -122,6 +131,49 @@ final class TimelineRulerView: NSView {
     static func format(_ t: Double) -> String {
         t >= 60 ? TimeFormat.clock(t) : "\(Int(t.rounded()))s"
     }
+
+    // MARK: Comments
+
+    /// Where the comments' dots sit: along the foot, under the pill.
+    private var dotY: CGFloat { bounds.height - Theme.commentDotHover / 2 - 1 }
+    /// The frame whose dot is under the pointer.
+    private var hoveredDot: Int?
+    /// The press landed on a dot: dragging on from it does not scrub.
+    private var pressedDot = false
+
+    /// One dot per frame with comments not yet resolved, while comments
+    /// show: its frame, where it sits, and its comments' moment.
+    private func commentDots() -> [(frame: Int, x: CGFloat, time: Double)] {
+        guard let controller, controller.editor.showsComments else { return [] }
+        let rate = controller.frameRate
+        var seen = Set<Int>()
+        var dots: [(frame: Int, x: CGFloat, time: Double)] = []
+        for comment in controller.project.comments where !comment.isResolved {
+            let frame = rate.frame(at: comment.time)
+            guard seen.insert(frame).inserted else { continue }
+            let time = rate.time(ofFrame: frame)
+            let x = controller.editor.viewport.x(for: time).rounded() + 0.5
+            if x >= -Theme.commentDotHover, x <= bounds.width + Theme.commentDotHover { dots.append((frame, x, time)) }
+        }
+        return dots
+    }
+
+    /// The dot under a point, if any.
+    private func commentDot(at p: CGPoint) -> (frame: Int, x: CGFloat, time: Double)? {
+        guard abs(p.y - dotY) <= Theme.commentDotHover else { return nil }
+        let reach = Theme.commentDotHover / 2 + 2
+        return commentDots().filter { abs($0.x - p.x) <= reach }.min { abs($0.x - p.x) < abs($1.x - p.x) }
+    }
+
+    private func hoverDot(at p: CGPoint?) {
+        let frame = p.flatMap { commentDot(at: $0)?.frame }
+        if frame != hoveredDot {
+            hoveredDot = frame
+            needsDisplay = true
+        }
+    }
+
+    override func mouseExited(with event: NSEvent) { hoverDot(at: nil) }
 
     // MARK: Scrubbing
 
@@ -169,6 +221,16 @@ final class TimelineRulerView: NSView {
             window?.invalidateCursorRects(for: self)
             return
         }
+        // A comment's dot takes the playhead to its frame, where its pins
+        // show, closed.
+        if let dot = commentDot(at: p) {
+            controller.stop()
+            controller.canvas?.closeCommentCard()
+            controller.editor.showsComments = true
+            controller.seek(to: dot.time)
+            pressedDot = true
+            return
+        }
         controller.stop()
         Cursors.handGrabbed.set()
         defer { window?.invalidateCursorRects(for: self) }
@@ -184,7 +246,7 @@ final class TimelineRulerView: NSView {
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let controller else { return }
+        guard let controller, !pressedDot else { return }
         let x = convert(event.locationInWindow, from: nil).x
         if draggingEnd {
             controller.setDuration(controller.editor.viewport.time(at: x))
@@ -197,6 +259,7 @@ final class TimelineRulerView: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
+        pressedDot = false
         pressX = nil
         grip = nil
         if draggingEnd {
@@ -217,6 +280,7 @@ final class TimelineRulerView: NSView {
         if draggingEnd { return Cursors.resizeHorizontal }
         if grip != nil { return Cursors.handGrabbed }
         if abs(p.x - endX) <= 5 { return Cursors.resizeHorizontal }
+        if commentDot(at: p) != nil { return Cursors.arrow }
         if pillRect.insetBy(dx: -2, dy: -2).contains(p) { return Cursors.hand }
         return Cursors.arrow
     }
@@ -228,7 +292,11 @@ final class TimelineRulerView: NSView {
                                                                .activeInActiveApp, .inVisibleRect], owner: self))
     }
 
-    override func mouseMoved(with event: NSEvent) { cursor(at: convert(event.locationInWindow, from: nil)).set() }
+    override func mouseMoved(with event: NSEvent) {
+        let p = convert(event.locationInWindow, from: nil)
+        hoverDot(at: p)
+        cursor(at: p).set()
+    }
     override func cursorUpdate(with event: NSEvent) { cursor(at: convert(event.locationInWindow, from: nil)).set() }
 
     override func resetCursorRects() {

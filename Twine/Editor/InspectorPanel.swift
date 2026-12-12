@@ -34,10 +34,15 @@ struct InspectorPanel: View {
             PanelDivider()
             ScrollView {
                 VStack(spacing: 0) {
-                    // The two modes never share a control.
-                    switch editor.mode {
-                    case .design: designContent
-                    case .animate: AnimationInspector(controller: controller, editor: editor)
+                    // The Comment tool in hand lists the comments, in either
+                    // mode; otherwise the two modes never share a control.
+                    if editor.tool == .comment {
+                        CommentsPanel(controller: controller, editor: editor)
+                    } else {
+                        switch editor.mode {
+                        case .design: designContent
+                        case .animate: AnimationInspector(controller: controller, editor: editor)
+                        }
                     }
                 }
             }

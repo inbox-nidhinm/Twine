@@ -35,6 +35,11 @@ public enum EditorCommand: Sendable {
     case deleteActions(Set<UUID>)
     /// The timeline's scenes, all of them, as they should be.
     case setScenes([TimelineScene])
+    /// Adds a comment; its id must be new.
+    case addComment(Comment)
+    /// Replaces comments with edited copies, matched by id.
+    case updateComments([Comment])
+    case deleteComments(Set<UUID>)
     /// Several commands applied in order as one undo step, such as grouping,
     /// which takes layers out and puts a group in. If any fails, none apply.
     case batch([EditorCommand], name: String)
@@ -57,6 +62,13 @@ public enum EditorCommand: Sendable {
         case .updateActions: return "Edit Action"
         case .deleteActions(let ids): return ids.count == 1 ? "Delete Action" : "Delete Actions"
         case .setScenes: return "Edit Scenes"
+        case .addComment: return "Add Comment"
+        case .updateComments(let comments):
+            if comments.count == 1, let c = comments.first {
+                return c.isResolved ? "Resolve Comment" : "Edit Comment"
+            }
+            return "Edit Comments"
+        case .deleteComments(let ids): return ids.count == 1 ? "Delete Comment" : "Delete Comments"
         case .batch(_, let name): return name
         }
     }
@@ -108,6 +120,23 @@ public enum EditorCommand: Sendable {
         case .setThumbnailTime(let time):
             if let time, !(time.isFinite && time >= 0) { throw EditorError.invalidValue }
             p.thumbnailTime = time
+
+        case .addComment(let comment):
+            guard !p.comments.contains(where: { $0.id == comment.id }) else { throw EditorError.duplicateID(comment.id) }
+            guard comment.time.isFinite, comment.time >= 0, comment.point.x.isFinite, comment.point.y.isFinite else {
+                throw EditorError.invalidValue
+            }
+            p.comments.append(comment)
+
+        case .updateComments(let comments):
+            for comment in comments {
+                guard let i = p.comments.firstIndex(where: { $0.id == comment.id }) else { throw EditorError.notFound(comment.id) }
+                guard comment.time.isFinite, comment.time >= 0 else { throw EditorError.invalidValue }
+                p.comments[i] = comment
+            }
+
+        case .deleteComments(let ids):
+            p.comments.removeAll { ids.contains($0.id) }
 
         case .insertLayers(let layers, let parentID, let index):
             var at = index

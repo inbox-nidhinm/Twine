@@ -27,7 +27,22 @@ enum ProjectOutline {
                 ["id": .string(scene.id.uuidString), "name": .string(scene.name),
                  "action_ids": .array(scene.actionIDs.map { .string($0.uuidString) })]
             }),
+            "comments": .array(p.commentsNewestFirst.map(comment)),
         ]
+    }
+
+    /// A comment: its words, its moment, where its pin points (in its
+    /// frame's own space, or the composition's when loose) and whether it
+    /// is resolved.
+    static func comment(_ c: Comment) -> JSONValue {
+        var o: [String: JSONValue] = [
+            "id": .string(c.id.uuidString), "text": .string(c.text), "time": number(c.time),
+            "x": number(c.point.x), "y": number(c.point.y), "resolved": .bool(c.isResolved),
+            "written": .string(ISO8601DateFormatter().string(from: c.created)),
+        ]
+        if let frame = c.frameID { o["frame_id"] = .string(frame.uuidString) }
+        if !c.stroke.isEmpty { o["drawn_line"] = .bool(true) }
+        return .object(o)
     }
 
     static func kind(of layer: Layer) -> String {

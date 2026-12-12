@@ -60,8 +60,19 @@ extension TwineAgent {
             patch over its file JSON (get_project with its id shows it). Moving a layer carries its Move actions along.
             """,
                   schema(["updates": array(object("{id, ...changes}"), "One per layer")], required: ["updates"])),
-        AgentTool("delete", "Deletes layers (with their actions and children) and actions, as one undo step.",
-                  schema(["layer_ids": ids("Layers"), "action_ids": ids("Actions")])),
+        AgentTool("delete", "Deletes layers (with their actions and children), actions and comments, as one undo step.",
+                  schema(["layer_ids": ids("Layers"), "action_ids": ids("Actions"), "comment_ids": ids("Comments")])),
+        AgentTool("add_comment", """
+            Leaves a comment on the canvas at a moment: notes for the people making the animation, never exported. x and y are \
+            where its pin points, in the composition at that moment; it sits in the front-most frame there and follows it, or \
+            loose on the composition. get_project lists comments, newest first.
+            """,
+                  schema(["text": string("Its words"), "time": number("Seconds; the playhead when left out"),
+                          "x": number("Where it points, from the left"), "y": number("Where it points, from the top")],
+                         required: ["text", "x", "y"])),
+        AgentTool("update_comment", "Changes a comment's words, or resolves it (resolved comments leave the canvas and the ruler) or opens it again.",
+                  schema(["id": string("The comment"), "text": string("Its new words"), "resolved": boolean("Resolved or not")],
+                         required: ["id"])),
         AgentTool("arrange_layers", """
             Groups, frames, ungroups, moves into another parent, restacks or masks layers, keeping them where they are on screen \
             and carrying their actions. group and frame need layers sharing a parent; use_as_mask makes the back one mask the rest.

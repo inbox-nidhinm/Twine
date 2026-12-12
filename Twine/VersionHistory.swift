@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 382
+    static let pushes = 383
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -58,6 +58,13 @@ enum VersionHistory {
             "A tick in a menu or the font list sits at the row's end, and rows no longer keep an empty space at their start for one.",
             "The shape tools' menu shows each shape's icon before its name, the shape in hand as a selected row with no tick, and each shape's key at the row's end on a small cap, as the Keyboard Shortcuts card shows keys.",
             "Home's header: the order is a round button, Cards or List a switch of two equal halves, and Create new a split pill. Its words make a blank project; its chevron opens Blank file and Start from template.",
+            "Comments. The Comment tool (C) on the tool bar leaves a note on the canvas at the playhead's moment: a click puts a pin there, and a drag draws a line with the pin at its end. A comment inside a frame follows the frame as it moves. Type and press Return to post it; clicking away posts it too, and Escape or the close button drops it.",
+            "A comment's pin opens it with any tool in hand: how long ago it was written, Resolve, Delete and Close, and its words, which can be changed where they are. Resolved comments leave the canvas and the ruler.",
+            "In Animate a comment shows only on its own frame, and never while playing; in Design all of them show. Each frame with comments has an orange dot along the foot of the ruler, which grows under the pointer and takes the playhead there.",
+            "With the Comment tool in hand, the right panel lists every comment, newest first, with its moment on the timeline and when it was written. A click goes to it. A comment whose frame was deleted stays in the list and leaves the canvas.",
+            "Shift-C hides comments from the canvas and the ruler, or shows them again. Picking the Comment tool shows them too.",
+            "The tool bar shows in Animate too, over the canvas just above the timeline, and the tool in hand stays when you switch modes.",
+            "AI apps can read, add, resolve and delete comments.",
         ], fixes: [
             "A click with the Text tool makes an empty text with the caret in it, ready to type, in place of one holding the word Text. Clicking away before typing leaves nothing behind, not even a step to undo, and one undo takes back a new text with its words.",
             "A click with the Text tool starts the text where you clicked, the click halfway up its first line, with the caret there. The click used to be the text's top-left corner, so the words began below and to the right of it. Dragging out a width still starts the box at the drag's corner.",
@@ -67,6 +74,7 @@ enum VersionHistory {
             "A new app icon: Twine's mark in grained deep olive on a grained bright olive tile.",
             "Icons are drawn 16 points across with a 1.3 point line.",
             "Grain is off unless switched on in Settings: the new design's surfaces are flat.",
+            "Projects are saved in file format 15, for comments, which an older Twine cannot open.",
         ]),
         .init(date: "8 December 2026", title: "Project tabs", features: [
             "Several projects open at once, each in a tab. A bar along the top of the window holds the window's buttons, Home as the first tab, a tab for every open project and a plus button. Opening a project, from Home, the Finder, File > Open or an AI app, adds a tab and shows it; one already open shows its tab again. Hover a tab for its close button, and drag tabs sideways to put them in another order; Home stays first. The bar is a little lighter than the canvas, its tabs run its full height with a line between each, and each tab is as wide as its name.",

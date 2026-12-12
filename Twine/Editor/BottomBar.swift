@@ -2,7 +2,9 @@ import SwiftUI
 import MotionModel
 import Theme
 
-/// Design mode's bar: the tools, straight on the floating bar. One hover
+/// The tool bar, in Design and in Animate (where it floats over the canvas,
+/// just above the timeline, since 12 December 2026): the tools, straight
+/// on the floating bar. One hover
 /// highlight slides from tool to tool under the pointer, and the tool in
 /// hand's grey slides to the next tool picked, rather than each lighting
 /// up by itself (the user's choice, 30 September 2026, with the
@@ -34,6 +36,7 @@ struct ToolBar: View {
             }
             tool(.pen)
             tool(.text)
+            tool(.comment)
         }
         .coordinateSpace(.named(Self.space))
         // One highlight for the whole row, moved to the spot under the

@@ -130,6 +130,27 @@ public enum Theme {
     public static let canvasAccent = Color(red: 0x78 / 255, green: 0x8C / 255, blue: 0x15 / 255)
     /// Smart guides and equal-spacing marks while something snaps.
     public static let guide = Color(red: 0xF2 / 255, green: 0x4E / 255, blue: 0x6B / 255)
+    /// Comments (12 December 2026): their pins and brush lines on the
+    /// canvas and their dots on the ruler, in an accent of their own, apart
+    /// from the olive selection and the teal playhead. Over artwork, so one
+    /// colour in both appearances.
+    public static let comment = Color(red: 0xEE / 255, green: 0x84 / 255, blue: 0x2B / 255)
+    /// A comment's pin: the bubble's side, and the white ring round it.
+    public static let commentPin: CGFloat = 24
+    public static let commentPinRing: CGFloat = 1.5
+    /// The pin's soft shadow, over artwork of any colour.
+    public static let commentPinShadow = Color.black.opacity(0.25)
+    public static let commentPinShadowRadius: CGFloat = 3
+    public static let commentPinShadowY: CGFloat = 1
+    /// How far past a pin's box a press still opens it.
+    public static let commentPinReach: CGFloat = 2
+    /// A comment's brush line on the canvas, in screen points at any zoom.
+    public static let commentBrush: CGFloat = 2
+    /// A comment's dot on the ruler, and its size under the pointer.
+    public static let commentDot: CGFloat = 7
+    public static let commentDotHover: CGFloat = 10
+    /// The card a pin opens.
+    public static let commentCardWidth: CGFloat = 264
     /// A timeline bar that is not selected: a little lighter than the
     /// strong highlight it was (the user's request, 11 December 2026),
     /// paler in light and brighter in dark.
