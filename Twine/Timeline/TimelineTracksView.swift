@@ -1171,6 +1171,11 @@ enum EditorKeys {
             controller.toggleMode()
             return true
         }
+        // Shift-C hides comments, on the canvas and the ruler, or shows them.
+        if flags.isEmpty, event.modifierFlags.contains(.shift), event.charactersIgnoringModifiers?.lowercased() == "c" {
+            controller.toggleComments()
+            return true
+        }
         guard controller.editor.mode == .animate else { return false }
         let steps = event.modifierFlags.contains(.shift) ? 10 : 1
         switch event.keyCode {

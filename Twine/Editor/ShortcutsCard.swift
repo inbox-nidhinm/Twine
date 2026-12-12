@@ -113,6 +113,7 @@ struct ShortcutsCard: View {
                     s("Polygon, star", "Y", "S"),
                     s("Pen", "P"),
                     s("Text", "T"),
+                    s("Comment", "C"),
                     s("Put the tool away", "Esc"),
                     s("Type into a text layer", "Return"),
                 ]),
@@ -127,6 +128,12 @@ struct ShortcutsCard: View {
                 Group(title: "Pictures", items: [
                     s("Crop a picture", "double-click"),
                     s("Finish cropping", "Esc", "Return"),
+                ]),
+                Group(title: "Comments", items: [
+                    s("Leave a comment, with a line", "C", "click", "drag"),
+                    s("Post it", "Return"),
+                    s("Close a comment", "Esc"),
+                    s("Hide comments, show them", "⇧C"),
                 ]),
                 Group(title: "View", items: [
                     s("Search", "⌘K"),

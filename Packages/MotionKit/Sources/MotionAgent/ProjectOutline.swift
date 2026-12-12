@@ -93,6 +93,12 @@ enum ProjectOutline {
                         "action_ids": .array(kept.map { .string($0.uuidString) })]
             })
         }
+        // Comments are notes on the whole project, few and short: the whole
+        // project's outline gives them all, and a frame's those pinned in it.
+        if include == nil {
+            let comments = p.commentsNewestFirst.filter { parent == nil || $0.frameID == parent }
+            if parent == nil || !comments.isEmpty { o["comments"] = .array(comments.map(comment)) }
+        }
         return .object(o)
     }
 
@@ -110,6 +116,20 @@ enum ProjectOutline {
             ids.insert(l.id)
             gather(l.children, depth: depth - 1, into: &ids)
         }
+    }
+
+    /// A comment: its words, its moment, where its pin points (in its
+    /// frame's own space, or the composition's when loose) and whether it
+    /// is resolved.
+    static func comment(_ c: Comment) -> JSONValue {
+        var o: [String: JSONValue] = [
+            "id": .string(c.id.uuidString), "text": .string(c.text), "time": number(c.time),
+            "x": number(c.point.x), "y": number(c.point.y), "resolved": .bool(c.isResolved),
+            "written": .string(ISO8601DateFormatter().string(from: c.created)),
+        ]
+        if let frame = c.frameID { o["frame_id"] = .string(frame.uuidString) }
+        if !c.stroke.isEmpty { o["drawn_line"] = .bool(true) }
+        return .object(o)
     }
 
     static func kind(of layer: Layer) -> String {

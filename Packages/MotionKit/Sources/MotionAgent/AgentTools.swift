@@ -28,10 +28,10 @@ extension TwineAgent {
                           "duration": number("Seconds"), "fps": number("Frames a second: 24, 25, 30, 50 or 60"),
                           "background": string("Hex colour"), "template": string("A template kind or name, from describe")])),
         AgentTool("get_project", """
-            The open project. With no arguments, an outline: the composition, every layer (id, type, box, look, children, front first) \
-            and every action (id, layer, kind, start, duration, easing, values). parent_id outlines only what is inside one group or \
-            frame, depth limits how many levels of children are listed (deeper groups give child_count), and include gives only \
-            layers or only actions. A large project's outline is cut short and says so: it lists at most \(ProjectOutline.layerLimit) \
+            The open project. With no arguments, an outline: the composition, every layer (id, type, box, look, children, front first), \
+            every action (id, layer, kind, start, duration, easing, values) and every comment, newest first. parent_id outlines \
+            only what is inside one group or frame (and the comments pinned in it), depth limits how many levels of children are listed (deeper groups give child_count), and include gives only \
+            layers or only actions (no comments). A large project's outline is cut short and says so: it lists at most \(ProjectOutline.layerLimit) \
             layers at the top level, front first (layers_left_out; ask again with offset, the number already listed, for the next), \
             stops at a shallower \
             depth (the reply's depth), and with more than \(ProjectOutline.actionLimit) actions leaves all of them out \
@@ -71,8 +71,19 @@ extension TwineAgent {
             patch over its file JSON (get_project with its id shows it). Moving a layer carries its Move actions along.
             """,
                   schema(["updates": array(object("{id, ...changes}"), "One per layer")], required: ["updates"])),
-        AgentTool("delete", "Deletes layers (with their actions and children) and actions, as one undo step.",
-                  schema(["layer_ids": ids("Layers"), "action_ids": ids("Actions")])),
+        AgentTool("delete", "Deletes layers (with their actions and children), actions and comments, as one undo step.",
+                  schema(["layer_ids": ids("Layers"), "action_ids": ids("Actions"), "comment_ids": ids("Comments")])),
+        AgentTool("add_comment", """
+            Leaves a comment on the canvas at a moment: notes for the people making the animation, never exported. x and y are \
+            where its pin points, in the composition at that moment; it sits in the front-most frame there and follows it, or \
+            loose on the composition. get_project lists comments, newest first.
+            """,
+                  schema(["text": string("Its words"), "time": number("Seconds; the playhead when left out"),
+                          "x": number("Where it points, from the left"), "y": number("Where it points, from the top")],
+                         required: ["text", "x", "y"])),
+        AgentTool("update_comment", "Changes a comment's words, or resolves it (resolved comments leave the canvas and the ruler) or opens it again.",
+                  schema(["id": string("The comment"), "text": string("Its new words"), "resolved": boolean("Resolved or not")],
+                         required: ["id"])),
         AgentTool("arrange_layers", """
             Groups, frames, ungroups, moves into another parent, restacks or masks layers, keeping them where they are on screen \
             and carrying their actions. group and frame need layers sharing a parent; use_as_mask makes the back one mask the rest. \

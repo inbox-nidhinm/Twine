@@ -118,11 +118,8 @@ struct EditorView: View {
             Theme.surfaceGround.grained()
             CanvasView(controller: controller, editor: editor, insets: canvasInsets)
 
-            if editor.mode == .design {
-                ToolBar(editor: editor)
-                    .padding(.bottom, Theme.floatInset)
-                    .transition(.opacity)
-            }
+            ToolBar(editor: editor)
+                .padding(.bottom, Theme.floatInset)
 
             if (editor.exports.isExporting || editor.exports.finished != nil) && !editor.showExport {
                 ExportStatus(session: editor.exports)
@@ -171,7 +168,7 @@ struct EditorView: View {
     /// The panels and the timeline are beside the canvas now, not over it.
     private var canvasInsets: EdgeInsets {
         EdgeInsets(top: 0, leading: 0,
-                   bottom: editor.mode == .design ? Theme.barHeight + Theme.floatInset * 2 : 0,
+                   bottom: Theme.barHeight + Theme.floatInset * 2,
                    trailing: 0)
     }
 }

@@ -64,6 +64,8 @@ public final class TwineAgent {
         case "render_frame": return try await render(a)
         case "import_media": return try await importMedia(a)
         case "export": return try await export(a)
+        case "add_comment": return try addComment(a)
+        case "update_comment": return try updateComment(a)
         default: throw AgentError("There is no tool called \(name)")
         }
     }
@@ -419,19 +421,68 @@ public final class TwineAgent {
 
     private func delete(_ a: Arguments) throws -> ToolOutput {
         let p = try project()
-        let layers = try a.ids("layer_ids"), actions = try a.ids("action_ids")
-        guard !layers.isEmpty || !actions.isEmpty else { throw AgentError("Give layer_ids or action_ids") }
+        let layers = try a.ids("layer_ids"), actions = try a.ids("action_ids"), comments = try a.ids("comment_ids")
+        guard !layers.isEmpty || !actions.isEmpty || !comments.isEmpty else { throw AgentError("Give layer_ids, action_ids or comment_ids") }
         for id in layers where p.layer(withID: id) == nil { throw AgentError("No layer has the id \(id.uuidString)") }
         for id in actions where !p.actions.contains(where: { $0.id == id }) {
             throw AgentError("No action has the id \(id.uuidString)")
         }
+        for id in comments where !p.comments.contains(where: { $0.id == id }) {
+            throw AgentError("No comment has the id \(id.uuidString)")
+        }
         var commands: [EditorCommand] = []
         if !actions.isEmpty { commands.append(.deleteActions(Set(actions))) }
         if !layers.isEmpty { commands.append(.deleteLayers(Set(layers))) }
-        try perform(.batch(commands, name: layers.isEmpty ? "Delete Actions" : "Delete"))
+        if !comments.isEmpty { commands.append(.deleteComments(Set(comments))) }
+        let name = layers.isEmpty && comments.isEmpty ? "Delete Actions" : layers.isEmpty && actions.isEmpty ? "Delete Comments" : "Delete"
+        try perform(.batch(commands, name: name))
         host.selectedLayers.subtract(layers)
         host.selectedActions.subtract(actions)
-        return .json(["deleted_layers": .number(Double(layers.count)), "deleted_actions": .number(Double(actions.count))])
+        return .json(["deleted_layers": .number(Double(layers.count)), "deleted_actions": .number(Double(actions.count)),
+                      "deleted_comments": .number(Double(comments.count))])
+    }
+
+    // MARK: Comments
+
+    private func addComment(_ a: Arguments) throws -> ToolOutput {
+        let p = try project()
+        guard let text = a.string("text")?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else {
+            throw AgentError("text is needed")
+        }
+        guard let x = try a.number("x"), let y = try a.number("y") else { throw AgentError("x and y are needed") }
+        let rate = p.composition.frameRate
+        let time = rate.snapped(min(max(try a.number("time") ?? host.playhead, 0), p.composition.duration))
+        // The front-most frame under the point at that moment, as the
+        // Comment tool finds it on the canvas.
+        let scene = evaluate(p, at: time)
+        var frameID: UUID?
+        var point = Vec2(x, y)
+        for resolved in scene.layers.reversed() where resolved.frame != nil {
+            guard let inverse = scene.worldTransform(of: resolved.id)?.inverted else { continue }
+            let local = inverse.apply(point)
+            if local.x >= 0, local.y >= 0, local.x <= resolved.size.width, local.y <= resolved.size.height {
+                frameID = resolved.id
+                point = local
+                break
+            }
+        }
+        let comment = Comment(text: text, time: time, frameID: frameID, point: point)
+        try perform(.addComment(comment))
+        return .json(ProjectOutline.comment(comment))
+    }
+
+    private func updateComment(_ a: Arguments) throws -> ToolOutput {
+        let id = try a.requiredID("id")
+        guard var comment = try project().comments.first(where: { $0.id == id }) else {
+            throw AgentError("No comment has the id \(id.uuidString)")
+        }
+        if let text = a.string("text")?.trimmingCharacters(in: .whitespacesAndNewlines) {
+            guard !text.isEmpty else { throw AgentError("text cannot be empty; delete the comment instead") }
+            comment.text = text
+        }
+        if let resolved = try a.bool("resolved") { comment.isResolved = resolved }
+        try perform(.updateComments([comment]))
+        return .json(ProjectOutline.comment(comment))
     }
 
     private func arrange(_ a: Arguments) throws -> ToolOutput {

@@ -20,18 +20,24 @@ public struct Project: Codable, Sendable, Equatable {
     /// (10 December 2026): many videos open on an empty frame, and their
     /// pictures could not be told apart. Left out of the file while nil.
     public var thumbnailTime: Double?
+    /// Notes left on the canvas at moments of the animation (12 December
+    /// 2026), in the order they were made. Left out of the file while there
+    /// are none.
+    public var comments: [Comment]
 
     public init(composition: Composition = Composition(), layers: [Layer] = [], actions: [Action] = [],
-                media: [MediaAsset] = [], scenes: [TimelineScene] = [], thumbnailTime: Double? = nil) {
+                media: [MediaAsset] = [], scenes: [TimelineScene] = [], thumbnailTime: Double? = nil,
+                comments: [Comment] = []) {
         self.composition = composition
         self.layers = layers
         self.actions = actions
         self.media = media
         self.scenes = scenes
         self.thumbnailTime = thumbnailTime
+        self.comments = comments
     }
 
-    private enum CodingKeys: String, CodingKey { case composition, layers, actions, media, scenes, thumbnailTime }
+    private enum CodingKeys: String, CodingKey { case composition, layers, actions, media, scenes, thumbnailTime, comments }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -41,6 +47,7 @@ public struct Project: Codable, Sendable, Equatable {
         media = try c.decode([MediaAsset].self, forKey: .media)
         scenes = try c.decodeIfPresent([TimelineScene].self, forKey: .scenes) ?? []
         thumbnailTime = try c.decodeIfPresent(Double.self, forKey: .thumbnailTime)
+        comments = try c.decodeIfPresent([Comment].self, forKey: .comments) ?? []
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -51,6 +58,7 @@ public struct Project: Codable, Sendable, Equatable {
         try c.encode(media, forKey: .media)
         if !scenes.isEmpty { try c.encode(scenes, forKey: .scenes) }
         try c.encodeIfPresent(thumbnailTime, forKey: .thumbnailTime)
+        if !comments.isEmpty { try c.encode(comments, forKey: .comments) }
     }
 
     /// The scene an action is in, if any.

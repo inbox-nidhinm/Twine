@@ -672,6 +672,33 @@ enum SelfTest {
                 if parts[1] == "layers" { controller.editor.showLayers = parts[2] == "on" } else { controller.editor.showInspector = parts[2] == "on" }
             case "mem":
                 log("MEM \(footprint())MB")
+            case "comments":
+                // Every comment (newest first) with its frame, moment and
+                // words, then what shows: the pins with their tips in window
+                // points, the open card and its box, the comment being
+                // written, and whether comments are hidden.
+                let e = controller.editor
+                let h = window.contentView!.bounds.height
+                var line = "COMMENTS shows=\(e.showsComments) open=\(e.openComment.map { String($0.uuidString.prefix(4)) } ?? "-")"
+                line += " draft=\(e.commentDraft.map { "\"\($0.text)\" line=\($0.stroke.count)" } ?? "-") undo=\(controller.store.undoManager.undoActionName)"
+                for c in controller.project.commentsNewestFirst {
+                    let frame = c.frameID.flatMap { controller.project.layer(withID: $0)?.name } ?? (c.frameID == nil ? "loose" : "gone")
+                    line += " | \(c.id.uuidString.prefix(4)) \"\(c.text)\" t=\(String(format: "%.3f", c.time)) in=\(frame)"
+                    line += " at=\(Int(c.point.x)),\(Int(c.point.y)) line=\(c.stroke.count)\(c.isResolved ? " resolved" : "")"
+                }
+                if let canvas = controller.canvas {
+                    line += " pins=" + canvas.shownComments().map { pin -> String in
+                        let v = canvas.convert(pin.tip, to: nil)
+                        return "\(pin.id.uuidString.prefix(4))@\(Int(v.x.rounded())),\(Int((h - v.y).rounded()))"
+                    }.joined(separator: ",")
+                    if let card = canvas.commentCard, !card.isHidden {
+                        let f = card.convert(card.bounds, to: nil)
+                        line += " card=\(Int(f.minX)),\(Int(h - f.maxY)) \(Int(f.width))x\(Int(f.height))"
+                    } else {
+                        line += " card=-"
+                    }
+                }
+                log(line)
             case "kept":
                 // How many layers' drawing the canvas keeps aside (those a
                 // Hide has taken out of the scene) and how many surfaces

@@ -130,6 +130,43 @@ public enum Theme {
     public static let canvasAccent = Color(red: 0x78 / 255, green: 0x8C / 255, blue: 0x15 / 255)
     /// Smart guides and equal-spacing marks while something snaps.
     public static let guide = Color(red: 0xF2 / 255, green: 0x4E / 255, blue: 0x6B / 255)
+    /// Comments (12 December 2026): their pins and brush lines on the
+    /// canvas and their dots on the ruler, in an accent of their own, apart
+    /// from the olive selection and the teal playhead. Over artwork, so one
+    /// colour in both appearances.
+    public static let comment = Color(red: 0xEE / 255, green: 0x84 / 255, blue: 0x2B / 255)
+    /// A comment's pin (the designer's, 12 December 2026): a bubble round
+    /// at its top-left and its right end, with a small corner at its
+    /// bottom-left, which points at the spot, and three equal dots across
+    /// it. In the elevated surface, on a fine line. Narrowed to 27 by 20
+    /// the same day, at the designer's word, then made 1.25 times that.
+    public static let commentPinWidth: CGFloat = 33.75
+    public static let commentPinHeight: CGFloat = 25
+    public static let commentPinTipRadius: CGFloat = 3.125
+    public static let commentPinFill = surfaceElevated
+    public static let commentPinBorder = pair("#d4d3ca", "#4a4a4a")
+    public static let commentPinDots = pair("#acada8", "#555555")
+    public static let commentPinDot: CGFloat = 5.5
+    /// From one dot's middle to the next.
+    public static let commentPinDotStep: CGFloat = 7.8125
+    /// The pin casts the tool bar's shadow, the near one and the soft one
+    /// (`shadow`, `shadowNear...`, `shadowRadius`, `shadowY`; the user's
+    /// choice).
+    /// How far past a pin's box a press still opens it.
+    public static let commentPinReach: CGFloat = 2
+    /// A comment's brush line on the canvas, in screen points at any zoom.
+    public static let commentBrush: CGFloat = 4
+    /// A comment's dot on the ruler, and its size under the pointer, in a
+    /// shade of the olive accent (the user's choice, 12 December 2026; it
+    /// was the comments' orange): between the playhead's pill and its line,
+    /// so it reads as Twine's green without being taken for either. Its
+    /// middle sits `commentDotRise` above the ruler's foot.
+    public static let commentDot: CGFloat = 7
+    public static let commentDotHover: CGFloat = 10
+    public static let commentDotColor = pair("#6b7f0a", "#8fa22c")
+    public static let commentDotRise: CGFloat = 9
+    /// The card a pin opens.
+    public static let commentCardWidth: CGFloat = 258
     /// A timeline bar that is not selected: a little lighter than the
     /// strong highlight it was (the user's request, 11 December 2026),
     /// paler in light and brighter in dark.
@@ -601,6 +638,10 @@ public enum Theme {
     public static let exportFade = Animation.timingCurve(0.5, 0, 0, 1, duration: 0.35)
     /// The tool bar's hover highlight sliding from one tool to the next.
     public static let hoverGlide = Animation.timingCurve(0.5, 0, 0, 1, duration: 0.28)
+    /// A comment's pin growing into its card under the pointer, and back
+    /// when the pointer leaves.
+    public static let commentGrowLength: Double = 0.3
+    public static let commentGrow = Animation.timingCurve(0.5, 0, 0, 1, duration: commentGrowLength)
     /// How long a highlight waits after the pointer leaves one tool before
     /// fading, so passing to the next slides it rather than fading it out and in.
     public static let hoverLinger: Double = 0.06
@@ -631,6 +672,8 @@ public enum ThemeFont {
     public static let title = Font.system(size: 13, weight: .semibold)
     /// A template's name on its tile on Home's New from Template screen.
     public static let tileName = Font.system(size: 13)
+    /// A comment's words on its card.
+    public static let comment = Font.system(size: 13)
     /// The PROD tag beside a project's name on Home.
     public static let tag = Font.system(size: 8.5, weight: .medium)
     /// Tiny numbers on tiles and markers.

@@ -1,5 +1,6 @@
 import AppKit
 import QuartzCore
+import SwiftUI
 import MotionModel
 import MotionEditing
 import MotionEvaluation
@@ -35,6 +36,10 @@ final class CanvasNSView: NSView {
     private let checker = CALayer()
     private let frameEdge = CAShapeLayer()
     let overlay = CanvasOverlay()
+    /// Comments' pins and brush lines (`CanvasComments.swift`), over the
+    /// selection, and the card an open pin shows beside it.
+    let commentMarks = CommentMarks()
+    var commentCard: NSHostingView<CommentCard>?
 
     private(set) var zoom: Double = 1
     /// How far the composition's centre sits from the centre of the visible area.
@@ -151,6 +156,7 @@ final class CanvasNSView: NSView {
         layer?.addSublayer(world)
         layer?.addSublayer(frameEdge)
         layer?.addSublayer(overlay)
+        layer?.addSublayer(commentMarks)
     }
 
     @available(*, unavailable)
@@ -226,6 +232,7 @@ final class CanvasNSView: NSView {
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
         paintFrameEdge()
+        redrawComments()
     }
 
     override func viewDidChangeBackingProperties() {
@@ -340,6 +347,7 @@ final class CanvasNSView: NSView {
         frameEdge.frame = bounds
         frameEdge.path = CGPath(rect: frame.insetBy(dx: -0.5, dy: -0.5), transform: nil)
         overlay.frame = bounds
+        commentMarks.frame = bounds
         CATransaction.commit()
         redrawOverlay()
     }
@@ -656,6 +664,7 @@ final class CanvasNSView: NSView {
         overlay.updatePath(pathSession == nil ? nil : pathMarks())
         overlay.updateCrop(isCropping ? cropMarks() : nil)
         overlay.updateGradient(gradient)
+        redrawComments()
     }
 
     /// The kind of the action the canvas is editing, in Animate.
@@ -1041,6 +1050,10 @@ final class CanvasNSView: NSView {
         // it ends the typing and carries on as a click.
         if textMouseDown(event, at: point) { return }
 
+        // A comment's pin opens its card with any tool; a press elsewhere
+        // closes an open card; the Comment tool leaves a new comment.
+        if commentMouseDown(at: point, viewPoint: viewPoint) { return }
+
         // The pen, and a shape's points while they show, come before layers.
         if pathMouseDown(event, at: point, viewPoint: viewPoint) {
             redrawOverlay()
@@ -1226,7 +1239,7 @@ final class CanvasNSView: NSView {
         // and a click with a shape tool drew a one-pixel shape.
         if !pastDeadZone {
             switch drag {
-            case .create, .move, .resize, .rotate, .resizeMany, .rotateMany, .anchor, .action:
+            case .create, .move, .resize, .rotate, .resizeMany, .rotateMany, .anchor, .action, .comment:
                 guard hypot(viewPoint.x - pressViewPoint.x, viewPoint.y - pressViewPoint.y) > CanvasHandles.clickReach else { return }
             default: break
             }
@@ -1236,6 +1249,9 @@ final class CanvasNSView: NSView {
         switch drag {
         case .pan(let p):
             return continuePan(event, p)
+
+        case .comment(let stroke):
+            return commentMouseDragged(stroke, at: point)
 
         case .create(var create):
             // Held square, the corner follows the square rather than a guide.
@@ -1443,6 +1459,8 @@ final class CanvasNSView: NSView {
             gradientMouseUp(edit, point: viewToComposition(convert(event.locationInWindow, from: nil)))
         case .pan:
             (spaceHeld ? Cursors.hand : Cursors.arrow).set()
+        case .comment(let stroke):
+            commentMouseUp(stroke, dragged: pastDeadZone)
         }
         redrawOverlay()
     }
@@ -1730,7 +1748,7 @@ final class CanvasNSView: NSView {
 
     override func resetCursorRects() {
         discardCursorRects()
-        addCursorRect(bounds, cursor: spaceHeld ? Cursors.hand : tool == .text ? .iBeam : tool.draws ? Cursors.crosshair
+        addCursorRect(bounds, cursor: spaceHeld ? Cursors.hand : tool == .text ? .iBeam : tool.draws || tool == .comment ? Cursors.crosshair
                                       : tool == .pen ? Cursors.pen : Cursors.arrow)
         // While typing, the text being edited takes the I-beam.
         if let id = textSession?.layerID, let corners = scene?.worldCorners(of: id) {
@@ -1748,9 +1766,25 @@ final class CanvasNSView: NSView {
         guard let top = (window as? ChromelessWindow)?.viewUnder(event.locationInWindow),
               top === self || top.isDescendant(of: self) else {
             setHover(nil)
+            hoverComment(nil)
             return
         }
         guard !spaceHeld else { return }
+        // Over a comment's card or pin, nothing on the canvas lights up.
+        if let card = commentCard, !card.isHidden, top.isDescendant(of: card) {
+            setHover(nil)
+            return
+        }
+        if let id = comment(atView: viewPoint) {
+            setHover(nil)
+            hoverComment(id)
+            return Cursors.arrow.set()
+        }
+        hoverComment(nil)
+        if tool == .comment {
+            setHover(nil)
+            return Cursors.crosshair.set()
+        }
         if pathMouseMoved(viewPoint, event: event) { return }
         guard !tool.draws, tool != .text else { return }
         if tool == .select, gradientMouseMoved(viewPoint, event: event) {
@@ -1769,6 +1803,7 @@ final class CanvasNSView: NSView {
     }
 
     override func mouseExited(with event: NSEvent) {
+        hoverComment(nil)
         setHover(nil)
     }
 
@@ -1964,6 +1999,9 @@ final class CanvasNSView: NSView {
         case 53:                                                     // escape
             if dismissTransients() {
                 // An open menu closes first.
+            } else if controller.editor.openComment != nil || controller.editor.commentDraft != nil {
+                // Then an open comment's card.
+                closeCommentCard()
             } else if controller.editor.tool != .select, drag == nil {
                 // A tool in hand goes back to the arrow, as in Figma.
                 controller.editor.tool = .select

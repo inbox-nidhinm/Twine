@@ -35,7 +35,27 @@ final class EditorModel {
     }
     var showLayers = true
     var showInspector = true
-    var tool: Tool = .select
+    var tool: Tool = .select {
+        didSet {
+            // Picking the Comment tool brings hidden comments back.
+            if tool == .comment, oldValue != .comment { showsComments = true }
+        }
+    }
+    /// Comments show on the canvas and the ruler; Shift-C hides them, in
+    /// this window, until it is pressed again or the Comment tool is
+    /// picked.
+    var showsComments = true
+    /// The comment whose card is open on the canvas.
+    var openComment: UUID?
+    /// The comment whose pin is under the pointer, shown in a card of its
+    /// words while no card is open. Kept while the card shrinks back into
+    /// the pin after the pointer leaves.
+    var hoveredComment: UUID?
+    /// Whether that card is grown (the pointer is on it) or shrinking back.
+    var hoverGrown = false
+    /// A comment being written: placed with the Comment tool, with its card
+    /// open, and added to the project once it has words.
+    var commentDraft: Comment?
     /// The shape that the shape slot shows, which is the one used last.
     var lastShape: Tool = .rectangle
     var selection: Set<UUID> = [] {
@@ -276,7 +296,7 @@ final class TimelineViewport {
 }
 
 enum Tool: String, CaseIterable {
-    case select, frame, rectangle, ellipse, line, polygon, star, pen, text
+    case select, frame, rectangle, ellipse, line, polygon, star, pen, text, comment
 
     var title: String {
         switch self {
@@ -289,6 +309,7 @@ enum Tool: String, CaseIterable {
         case .star: return "Star"
         case .pen: return "Pen"
         case .text: return "Text"
+        case .comment: return "Comment"
         }
     }
 
@@ -303,6 +324,7 @@ enum Tool: String, CaseIterable {
         case .star: return .star
         case .pen: return .pen
         case .text: return .text
+        case .comment: return .comment
         }
     }
 
@@ -318,6 +340,7 @@ enum Tool: String, CaseIterable {
         case .star: return "S"
         case .pen: return "P"
         case .text: return "T"
+        case .comment: return "C"
         }
     }
 

@@ -116,17 +116,15 @@ final class EditorController {
 
     /// Design builds the layout and shows it with no animation; Animate adds
     /// actions and shows the playhead's moment. Playback stops on the way
-    /// into Design, and the tool goes back to the arrow on the way into
-    /// Animate, where no bar shows which is in hand (the tools work there
-    /// from their keys).
+    /// into Design. The tool in hand stays: the tool bar shows in both
+    /// modes (12 December 2026; before, Animate had none and the tool went
+    /// back to the arrow).
     func setMode(_ mode: EditorModel.Mode) {
         guard editor.mode != mode else { return }
         if mode == .design {
             stop()
             // The timeline goes away, so the keyboard's edits go back to layers.
             editor.focus = .canvas
-        } else {
-            editor.tool = .select
         }
         editor.mode = mode
     }

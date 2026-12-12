@@ -71,6 +71,13 @@ enum CanvasDrag {
         var clickSelects: UUID? = nil
     }
 
+    /// A comment's brush line as it is drawn, in composition space, and the
+    /// frame the press landed in (nil for none).
+    struct CommentStroke {
+        var points: [Vec2]
+        let frameID: UUID?
+    }
+
     /// Editing the selected action from the canvas, in Animate.
     struct ActionEdit {
         enum Part {
@@ -206,6 +213,9 @@ enum CanvasDrag {
     case path(PathEdit)
     case crop(CropEdit)
     case gradient(GradientDrag)
+    /// The Comment tool pressed: a click leaves a comment there, a drag
+    /// draws a brush line with one at its end.
+    case comment(CommentStroke)
 
     var marqueeRect: CGRect? {
         switch self {

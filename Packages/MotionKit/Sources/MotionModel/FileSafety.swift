@@ -156,6 +156,13 @@ extension Project {
             return m
         }
         p.layers = FileSafety.held(p.layers)
+        p.comments = p.comments.compactMap { comment in
+            var c = comment
+            c.time = FileSafety.time(c.time)
+            guard c.point.x.isFinite, c.point.y.isFinite else { return nil }
+            c.stroke = c.stroke.filter { $0.x.isFinite && $0.y.isFinite }
+            return c
+        }
         return p.withUniqueIDs()
     }
 
