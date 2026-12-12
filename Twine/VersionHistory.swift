@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 376
+    static let pushes = 377
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -60,7 +60,7 @@ enum VersionHistory {
         ], fixes: [
             "A click with the Text tool starts the text where you clicked, the click halfway up its first line, with the caret there. The click used to be the text's top-left corner, so the words began below and to the right of it. Dragging out a width still starts the box at the drag's corner.",
         ], misc: [
-            "A new app icon: Twine's mark in deep olive on a grained olive tile.",
+            "A new app icon: Twine's mark in grained deep olive on a grained bright olive tile.",
             "Icons are drawn 16 points across with a 1.3 point line.",
             "Grain is off unless switched on in Settings: the new design's surfaces are flat.",
         ]),
