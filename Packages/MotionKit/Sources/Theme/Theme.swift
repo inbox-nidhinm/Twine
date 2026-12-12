@@ -137,18 +137,18 @@ public enum Theme {
     public static let comment = Color(red: 0xEE / 255, green: 0x84 / 255, blue: 0x2B / 255)
     /// A comment's pin (the designer's, 12 December 2026): a bubble round
     /// at its top-left and its right end, with a small corner at its
-    /// bottom-left, which points at the spot, and three dots across it, the
-    /// middle one larger. In the elevated surface, on a fine line.
-    public static let commentPinWidth: CGFloat = 35
+    /// bottom-left, which points at the spot, and three equal dots across
+    /// it. In the elevated surface, on a fine line. Narrowed to 27 the same
+    /// day, at the designer's word.
+    public static let commentPinWidth: CGFloat = 27
     public static let commentPinHeight: CGFloat = 20
     public static let commentPinTipRadius: CGFloat = 2.5
     public static let commentPinFill = surfaceElevated
     public static let commentPinBorder = pair("#d4d3ca", "#4a4a4a")
     public static let commentPinDots = pair("#acada8", "#555555")
-    public static let commentPinDot: CGFloat = 4.5
-    public static let commentPinDotLarge: CGFloat = 5.7
+    public static let commentPinDot: CGFloat = 4.4
     /// From one dot's middle to the next.
-    public static let commentPinDotStep: CGFloat = 7
+    public static let commentPinDotStep: CGFloat = 6.25
     /// How far past a pin's box a press still opens it.
     public static let commentPinReach: CGFloat = 2
     /// A comment's brush line on the canvas, in screen points at any zoom.

@@ -289,11 +289,11 @@ nonisolated final class CommentMarks: CALayer {
         path.closeSubpath()
     }
 
-    /// The three dots across a pin, the middle one larger.
+    /// The three dots across a pin.
     static func dotsPath(tip: CGPoint, into path: CGMutablePath) {
-        let r = pinRect(tip: tip)
-        for (i, side) in [Theme.commentPinDot, Theme.commentPinDotLarge, Theme.commentPinDot].enumerated() {
-            let x = r.midX + CGFloat(i - 1) * Theme.commentPinDotStep
+        let r = pinRect(tip: tip), side = Theme.commentPinDot
+        for i in -1...1 {
+            let x = r.midX + CGFloat(i) * Theme.commentPinDotStep
             path.addEllipse(in: CGRect(x: x - side / 2, y: r.midY - side / 2, width: side, height: side))
         }
     }
