@@ -178,7 +178,20 @@ public final class TwineAgent {
         if try a.bool("full") == true {
             return .json(try JSONValue.encoding(p))
         }
-        return .json(ProjectOutline.project(p))
+        let parent = try a.id("parent_id")
+        if let parent, p.layer(withID: parent)?.isGroup != true { throw AgentError("parent_id must be a group or frame") }
+        let include: ProjectOutline.Include?
+        switch a.string("include") {
+        case nil, "all", "both": include = nil
+        case let name?:
+            guard let half = ProjectOutline.Include(rawValue: name) else { throw AgentError("include is layers or actions") }
+            include = half
+        }
+        let depth = try a.int("depth")
+        if let depth, depth < 1 { throw AgentError("depth is 1 or more") }
+        let offset = try a.int("offset") ?? 0
+        if offset < 0 { throw AgentError("offset is 0 or more") }
+        return .json(ProjectOutline.project(p, parent: parent, depth: depth, include: include, offset: offset))
     }
 
     private func describe(_ a: Arguments) throws -> ToolOutput {
@@ -281,7 +294,7 @@ public final class TwineAgent {
         }
         try perform(.batch(commands, name: changed.count == 1 ? "Edit Layer" : "Edit Layers"))
         let now = try project()
-        return .json(["layers": .array(changed.compactMap { now.layer(withID: $0).map(ProjectOutline.layer) })])
+        return .json(["layers": .array(changed.compactMap { now.layer(withID: $0).map { ProjectOutline.layer($0) } })])
     }
 
     /// Size, place, turn and scale, as the inspector's Position and Layout
@@ -428,6 +441,7 @@ public final class TwineAgent {
         guard !ids.isEmpty else { throw AgentError("layer_ids is needed") }
         for id in ids where p.layer(withID: id) == nil { throw AgentError("No layer has the id \(id.uuidString)") }
         var result: [String: JSONValue] = [:]
+        var affected = ids
         switch operation {
         case "group", "frame":
             let asFrame = operation == "frame"
@@ -435,6 +449,7 @@ public final class TwineAgent {
             let (command, id) = try Arrangement.group(ids, in: p, name: name, asFrame: asFrame)
             try perform(command)
             result["id"] = .string(id.uuidString)
+            affected = [id]
         case "ungroup":
             var working = p, commands: [EditorCommand] = [], freed: [UUID] = []
             for id in ids {
@@ -446,6 +461,7 @@ public final class TwineAgent {
             }
             try perform(.batch(commands, name: "Ungroup"))
             result["layer_ids"] = .array(freed.map { .string($0.uuidString) })
+            affected = freed
         case "move":
             let parentID = try a.id("parent_id")
             if let parentID, p.layer(withID: parentID)?.isGroup != true { throw AgentError("parent_id must be a group or frame") }
@@ -479,7 +495,17 @@ public final class TwineAgent {
         default:
             throw AgentError("operation is group, frame, ungroup, move, bring_forward, send_backward, bring_to_front, send_to_back, use_as_mask or remove_mask")
         }
-        result["layers"] = ProjectOutline.project(try project())["layers"]
+        // Only the layers that moved, each with where it now sits: the whole
+        // tree after every restack was thousands of tokens.
+        let now = try project()
+        let depth = operation == "group" || operation == "frame" ? 2 : 1
+        result["layers"] = .array(affected.compactMap { id in
+            guard let layer = now.layer(withID: id), let place = now.location(of: id) else { return nil }
+            guard case .object(var o) = ProjectOutline.layer(layer, depth: depth) else { return nil }
+            o["parent_id"] = place.parentID.map { .string($0.uuidString) } ?? .null
+            o["index"] = .number(Double(place.index))
+            return .object(o)
+        })
         return .json(.object(result))
     }
 
@@ -671,7 +697,7 @@ public final class TwineAgent {
         let pictures = a.strings("pictures").map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath) }
         if !pictures.isEmpty { try await host.fillTemplate(frameID, from: 0, with: pictures) }
         let frame = try project().layer(withID: frameID)
-        return .json(["id": .string(frameID.uuidString), "layer": frame.map(ProjectOutline.layer) ?? .null,
+        return .json(["id": .string(frameID.uuidString), "layer": frame.map { ProjectOutline.layer($0) } ?? .null,
                       "settings": AgentCatalog.templateControls(kind)])
     }
 
@@ -800,7 +826,7 @@ public final class TwineAgent {
         let center = x != nil || y != nil ? Vec2(x ?? 0, y ?? 0) : nil
         let ids = try await host.importFiles(urls, center: center)
         let p = try project()
-        return .json(["layers": .array(ids.compactMap { p.layer(withID: $0).map(ProjectOutline.layer) })])
+        return .json(["layers": .array(ids.compactMap { p.layer(withID: $0).map { ProjectOutline.layer($0) } })])
     }
 
     private func export(_ a: Arguments) async throws -> ToolOutput {

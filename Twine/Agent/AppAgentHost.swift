@@ -55,8 +55,22 @@ final class AppAgentHost: AgentHost {
     func perform(_ command: EditorCommand) throws {
         guard let controller else { throw AgentError("No project is open in Twine") }
         try Self.waitForDrag(in: controller)
-        try controller.store.perform(command)
+        try Self.ownStep(in: controller.store.undoManager) { try controller.store.perform(command) }
         Self.closeUndoGroup()
+    }
+
+    /// Every change from an AI app is its own undo step. The undo manager
+    /// gathers what is recorded in one turn of the event loop into one step,
+    /// and calls an AI app sends back to back (or several at once) can be
+    /// answered in the same turn: three new layers then went with one
+    /// Command-Z. With that gathering off for the change, the store's own
+    /// group is a whole step as soon as it closes. A step the person's own
+    /// click or key press left open in this turn is joined, as before.
+    private static func ownStep(in undo: UndoManager, _ change: () throws -> Void) rethrows {
+        guard undo.groupsByEvent, undo.groupingLevel == 0 else { return try change() }
+        undo.groupsByEvent = false
+        defer { undo.groupsByEvent = true }
+        try change()
     }
 
     /// A change from an AI app never lands in the middle of the person's

@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 382
+    static let pushes = 383
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -41,6 +41,7 @@ enum VersionHistory {
 
     static let builds: [Build] = [
         .init(date: "11 December 2026", title: "New design system", features: [
+            "AI apps read Twine for far fewer tokens. Every tool's reply is sent without the spaces and line breaks that only made it readable to people, about 40% shorter. Reading the project can ask for what is inside one group or frame, for only so many levels of children (deeper groups say how many children they hold) or for only the layers or only the actions; a big project's outline lists at most 300 layers, in pages of 300 when they sit side by side, and leaves out more than 200 actions, saying so, where a 5,000 layer project's whole outline was about a quarter of a million tokens, more than an AI can hold. Arranging layers (to front, into a group, out of one) gives back only the layers it moved and where each now sits, where it gave the whole project's layers every time: on a 200 layer project, 200 bytes where it was 55,000.",
             "A new look, from the re-DS page of the Twine Figma file: warm greys with an olive accent, every line half a point thick, and pill buttons. Type stays SF Pro at its sizes. It comes in light and dark.",
             "Settings > Appearance > Theme: Match the Mac, Light or Dark. Matching the Mac follows it as it changes, and a change shows in the window at once.",
             "Selection and hover are a soft highlight, never blue: in the layers panel, menus, the tool bar, the tab bar and Home. The olive accent marks what is on (a switch, a checkbox), the playhead, the field being typed in, the chosen easing, a selected timeline bar and the selection on the canvas.",
@@ -59,6 +60,7 @@ enum VersionHistory {
             "The shape tools' menu shows each shape's icon before its name, the shape in hand as a selected row with no tick, and each shape's key at the row's end on a small cap, as the Keyboard Shortcuts card shows keys.",
             "Home's header: the order is a round button, Cards or List a switch of two equal halves, and Create new a split pill. Its words make a blank project; its chevron opens Blank file and Start from template.",
         ], fixes: [
+            "Every change an AI app makes is its own undo step. Changes sent one straight after another, or several at once, could be undone together by one Command-Z.",
             "A click with the Text tool makes an empty text with the caret in it, ready to type, in place of one holding the word Text. Clicking away before typing leaves nothing behind, not even a step to undo, and one undo takes back a new text with its words.",
             "A click with the Text tool starts the text where you clicked, the click halfway up its first line, with the caret there. The click used to be the text's top-left corner, so the words began below and to the right of it. Dragging out a width still starts the box at the drag's corner.",
             "Heavy projects answer sooner. Zooming in past 100% no longer draws every shape again at each step of a pinch: the picture is stretched while the zoom moves and drawn sharp once it rests, which took a step from 22 ms to 2 in a project of 25,000 path points. Selecting many layers at once, as a drag round them or Select All does, is three to four times quicker (124 ms to 29 for 300 layers in a project of 2,500), and the layers panel no longer works itself out again at every selection.",
