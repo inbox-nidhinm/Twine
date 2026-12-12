@@ -28,6 +28,8 @@ public final class CoreAnimationRenderer: SceneRenderer {
     /// drawn in its own superlayer.
     private let contentLayer = CALayer()
     private var nodes: [UUID: Node] = [:]
+    /// A layer's drawing, for the tests to look at.
+    func node(for id: UUID) -> Node? { nodes[id] }
     /// Whether the drawing of a layer that leaves the scene is kept aside
     /// (`aside`) for when it comes back. The canvas asks for it: a layer
     /// hidden by a Hide action leaves the scene with everything inside it,
@@ -106,6 +108,18 @@ public final class CoreAnimationRenderer: SceneRenderer {
             for node in nodes.values { node.textAsSurfaces = showsTextAsSurfaces }
             for node in aside.values { node.textAsSurfaces = showsTextAsSurfaces }
             for mask in masks.values { mask.node.textAsSurfaces = showsTextAsSurfaces }
+        }
+    }
+    /// Whether a Page Curl that has only moved on is sent as how far it has
+    /// gone, not as its whole filter again (see `Node.curlsByProgress`).
+    /// The canvas turns it on, as it is the screen that the filter is
+    /// packed up for; an export sets the filter each frame, as it always
+    /// has.
+    public var sendsCurlProgressAlone = false {
+        didSet {
+            for node in nodes.values { node.curlsByProgress = sendsCurlProgressAlone }
+            for node in aside.values { node.curlsByProgress = sendsCurlProgressAlone }
+            for mask in masks.values { mask.node.curlsByProgress = sendsCurlProgressAlone }
         }
     }
 
@@ -560,6 +574,7 @@ public final class CoreAnimationRenderer: SceneRenderer {
                     let made = Node(scale: contentsScale)
                     made.flipsContents = flipsContents
                     made.textAsSurfaces = showsTextAsSurfaces
+                    made.curlsByProgress = sendsCurlProgressAlone
                     made.drawsGlassBehind = drawsGlassBehind
                     nodes[id] = made
                     return made
@@ -633,6 +648,7 @@ public final class CoreAnimationRenderer: SceneRenderer {
                 let m = MaskNode(scale: contentsScale)
                 m.node.flipsContents = flipsContents
                 m.node.textAsSurfaces = showsTextAsSurfaces
+                m.node.curlsByProgress = sendsCurlProgressAlone
                 masks[resolved.id] = m
                 return m
             }()
@@ -740,6 +756,26 @@ final class Node {
     /// Whether texts' pictures are surfaces (`TextImage.contents`). Takes
     /// hold with the next picture drawn.
     var textAsSurfaces = false
+    /// Whether a curl that has only moved on is sent to the screen as its
+    /// progress alone. Core Animation packs a layer's Core Image filter up
+    /// whole each time `filters` is set, and every picture in it as all its
+    /// pixels however it was made: for a curling 1920 by 1080 page that is
+    /// its back, 8 MB (and was 16, with a clear page under it of the same
+    /// size), drawn out and packed on the main thread at every frame of the
+    /// curl (6 ms), into blocks of 4,
+    /// 6 and 10 MB that are let go at once but stay counted against the app
+    /// until the system wants them: half a gigabyte after the three curls
+    /// of the user's Revamp 08 (12 December 2026). So the filter is set
+    /// once, named, and each frame after adds a tiny animation that holds
+    /// its time at the curl's progress (`filters.curl.inputTime`), which is
+    /// a few hundred bytes. Anything else changing (the corner, the size,
+    /// the back, a blur) sets the filter again.
+    var curlsByProgress = false
+    /// The curl's filter is on the container, as `curlBackSent` and the
+    /// corner in `curl` had it.
+    private var curlSent = false
+    private var curlBackSent: CIImage?
+    private static let curlName = "curl"
     var flipsContents = false {
         didSet {
             last = nil
@@ -988,18 +1024,41 @@ final class Node {
         // The curl is cut to the layer's size, so a new size draws it again
         // (resizing a layer while paused mid-curl left the old one).
         if layer.blur != blurRadius || layer.blurRamp != blurRamp || layer.curl != curl || (layer.curl != .none && layer.size != curlSize) {
-            blurRadius = layer.blur
-            blurRamp = layer.blurRamp
-            curl = layer.curl
-            curlSize = layer.size
-            // A progressive blur is worked into the layer's picture instead.
-            var filters: [Any] = layer.blur > 0 && !Self.ramps(layer, ignoresBlend) ? [Blur.filter(amount: layer.blur)] : []
-            if case .curled(let c) = layer.curl {
-                filters += PageCurlFilter.filters(c, size: layer.size.cg, back: back(of: layer))
+            // Only how far the curl has gone is new: its progress alone goes
+            // to the screen (see `curlsByProgress`).
+            if curlsByProgress, curlSent, case .curled(let now) = layer.curl, case .curled(let before) = curl, now.corner == before.corner,
+               layer.blur == blurRadius, layer.blurRamp == blurRamp, layer.size == curlSize, back(of: layer) === curlBackSent {
+                curl = layer.curl
+                let hold = CABasicAnimation(keyPath: "filters.\(Self.curlName).inputTime")
+                hold.fromValue = now.progress
+                hold.toValue = now.progress
+                // Over at once and held, so the screen is not kept drawing.
+                hold.duration = 0.001
+                hold.fillMode = .both
+                hold.isRemovedOnCompletion = false
+                container.add(hold, forKey: Self.curlName)
             } else {
-                curlBack = nil
+                blurRadius = layer.blur
+                blurRamp = layer.blurRamp
+                curl = layer.curl
+                curlSize = layer.size
+                // A progressive blur is worked into the layer's picture instead.
+                var filters: [Any] = layer.blur > 0 && !Self.ramps(layer, ignoresBlend) ? [Blur.filter(amount: layer.blur)] : []
+                if case .curled(let c) = layer.curl {
+                    let back = back(of: layer)
+                    let made = PageCurlFilter.filters(c, size: layer.size.cg, back: back)
+                    (made.first as? CIFilter)?.name = Self.curlName
+                    filters += made
+                    curlSent = !made.isEmpty
+                    curlBackSent = back
+                } else {
+                    curlBack = nil
+                    curlSent = false
+                    curlBackSent = nil
+                }
+                container.removeAnimation(forKey: Self.curlName)
+                container.filters = filters.isEmpty ? nil : filters
             }
-            container.filters = filters.isEmpty ? nil : filters
         }
         updateReveal(layer.reveal, size: layer.size)
         updateShade((layer.hatching != .none && !ignoresBlend) || Self.worked(layer, ignoresBlend))

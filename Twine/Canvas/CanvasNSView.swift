@@ -145,6 +145,7 @@ final class CanvasNSView: NSView {
         renderer.drawsGlassBehind = true
         renderer.keepsHiddenLayers = true
         renderer.showsTextAsSurfaces = true
+        renderer.sendsCurlProgressAlone = true
         world.addSublayer(renderer.rootLayer)
         layer?.addSublayer(checker)
         layer?.addSublayer(world)
