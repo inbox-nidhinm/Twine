@@ -3,9 +3,10 @@ import AppKit
 
 /// Every colour, size, radius and type style in Twine, in one place.
 ///
-/// Colours are the "Twine Colours" collection on the re-DS page of the Twine
-/// Figma file (RRnath7INm7WH7CGLOfLdH, node 516:1283; 11 December 2026),
-/// which has a Light and a Dark mode. Each token here is that collection's
+/// Colours are the "Thread Colours" collection (once "Twine Colours") of the
+/// Twine Figma file (RRnath7INm7WH7CGLOfLdH), drawn on its Thread Design
+/// System page (node 544:5265, the source of truth since 13 December 2026;
+/// it grew from the re-DS page, 516:1283), which has a Light and a Dark mode. Each token here is that collection's
 /// variable of the same name (`surface/ground` is `surfaceGround`) and
 /// carries both values: it resolves to one or the other by the appearance
 /// of whatever draws it, so a view, a layer or a `draw(_:)` never chooses.

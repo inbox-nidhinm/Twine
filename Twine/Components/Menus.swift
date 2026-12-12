@@ -19,7 +19,9 @@ struct MenuEntry: Identifiable {
 
     let id = UUID()
     let kind: Kind
-    /// An item's keys, shown at its end, as a system menu shows them.
+    /// An item's keys, shown at its end on one key cap, as the Keyboard
+    /// Shortcuts card draws them (the user's choice, 13 December 2026: they
+    /// were grey words, as a system menu shows them).
     var shortcut: String? = nil
     /// What cannot easily be undone (Delete, Move to Trash): drawn in the
     /// danger ink, on the danger highlight under the pointer.
@@ -27,10 +29,6 @@ struct MenuEntry: Identifiable {
     /// The choice in force, drawn as a selected row in place of a tick, for
     /// menus that pick one of a few things (the shape tools).
     var current = false
-    /// The shortcut drawn as a key on its own cap, as the Keyboard Shortcuts
-    /// card draws keys, for menus whose shortcut is one plain letter.
-    var shortcutAsKey = false
-
     static func item(_ title: String, icon: Icon? = nil, checked: Bool = false, disabled: Bool = false,
                      shortcut: String? = nil, danger: Bool = false, _ action: @escaping () -> Void) -> MenuEntry {
         MenuEntry(kind: .item(title: title, icon: icon, checked: checked, disabled: disabled, action: action),
@@ -42,7 +40,7 @@ struct MenuEntry: Identifiable {
     static func choice(_ title: String, icon: Icon? = nil, key: String, current: Bool,
                        _ action: @escaping () -> Void) -> MenuEntry {
         MenuEntry(kind: .item(title: title, icon: icon, checked: false, disabled: false, action: action),
-                  shortcut: key, current: current, shortcutAsKey: true)
+                  shortcut: key, current: current)
     }
 
     static let separator = MenuEntry(kind: .separator)
@@ -415,7 +413,7 @@ private struct MenuCard: View {
                 case let .item(title, icon, checked, disabled, action):
                     // One highlight for the pointer and the arrow keys.
                     MenuItemRow(title: title, icon: icon, checked: checked, disabled: disabled, shortcut: entry.shortcut,
-                                current: entry.current, shortcutAsKey: entry.shortcutAsKey,
+                                current: entry.current,
                                 danger: entry.danger, lit: isLit(index), hover: { hover(index, $0) }) {
                         close()
                         action()
@@ -447,7 +445,6 @@ private struct MenuItemRow: View {
     var shortcut: String? = nil
     /// The choice in force: drawn selected, on the strong highlight.
     var current = false
-    var shortcutAsKey = false
     var danger = false
     /// A submenu's row, with a chevron at its end.
     var opensMore = false
@@ -473,14 +470,8 @@ private struct MenuItemRow: View {
                     IconView(.check, size: Theme.iconRow)
                         .foregroundStyle(Theme.inkSecondary)
                 }
-                if let shortcut, shortcutAsKey {
+                if let shortcut {
                     KeyCap(shortcut)
-                } else if let shortcut {
-                    Text(shortcut)
-                        .font(ThemeFont.label)
-                        .foregroundStyle(Theme.inkSecondary)
-                        .lineLimit(1)
-                        .fixedSize()
                 }
                 if opensMore {
                     Spacer(minLength: Theme.space20)
@@ -503,8 +494,10 @@ private struct MenuItemRow: View {
     }
 }
 
-/// One key, or a word for what the mouse does, on a small raised cap: the
-/// Keyboard Shortcuts card's keys, and the shape menu's.
+/// One key, or a whole shortcut, or a word for what the mouse does, on a
+/// small raised cap: the Keyboard Shortcuts card's keys, and every menu
+/// item's shortcut. The key is a step smaller than the row's words (caption,
+/// the user's choice, 13 December 2026).
 struct KeyCap: View {
     let key: String
     init(_ key: String) { self.key = key }
@@ -514,7 +507,9 @@ struct KeyCap: View {
 
     var body: some View {
         Text(key)
-            .font(isGesture ? ThemeFont.caption : ThemeFont.label)
+            .font(ThemeFont.caption)
+            .lineLimit(1)
+            .fixedSize()
             .foregroundStyle(isGesture ? Theme.inkTertiary : Theme.inkPrimary)
             .padding(.horizontal, isGesture ? 0 : 5)
             .frame(minWidth: isGesture ? 0 : 20, minHeight: 20)

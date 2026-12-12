@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 391
+    static let pushes = 392
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -45,7 +45,7 @@ enum VersionHistory {
             "A new look, from the re-DS page of the Twine Figma file: warm greys with an olive accent, every line half a point thick, and pill buttons. Type stays SF Pro at its sizes. It comes in light and dark.",
             "Settings > Appearance > Theme: Match the Mac, Light or Dark. Matching the Mac follows it as it changes, and a change shows in the window at once.",
             "Selection and hover are a soft highlight, never blue: in the layers panel, menus, the tool bar, the tab bar and Home. The olive accent marks what is on (a switch, a checkbox), the playhead, the field being typed in, the chosen easing, a selected timeline bar and the selection on the canvas.",
-            "Controls are the design system's own: fields 28 high and 8 round on a faint line; switches 32 by 20; rows of words or icons as a pill track, every option the same width so nothing moves when the choice changes, the chosen one in white (black in light); menus 12 round with 28-high items, shortcuts in grey and destructive items (Delete, Move to Trash, Delete for Good) in red; pop-ups and dialogs 16 round; buttons as Primary, Outline, Soft, Ghost, Accent and Danger pills.",
+            "Controls are the design system's own: fields 28 high and 8 round on a faint line; switches 32 by 20; rows of words or icons as a pill track, every option the same width so nothing moves when the choice changes, the chosen one in white (black in light); menus 12 round with 28-high items, each item's shortcut on a small key cap at its end, as the Keyboard Shortcuts card shows keys, and destructive items (Delete, Move to Trash, Delete for Good) in red; pop-ups and dialogs 16 round; buttons as Primary, Outline, Soft, Ghost, Accent and Danger pills.",
             "A fill's hex and opacity share one field, as in Figma, and the eye and remove buttons beside a row are 24 square.",
             "Home as the new design draws it. The sidebar's rows are 28 high and 8 round, set in from its sides, the current one a little heavier on the soft highlight. Each project is a card of its own with a fine line and a faint shadow, its picture shown whole in a 16 by 9 box, and the Prod tag is a small pill at the right end of the name's line.",
             "The editor as the new design draws it. The layers panel's rows are Home's sidebar rows: set in from the panel's sides, the selected one a little heavier, with the project's name and Layers further in. The timeline's rows are parted by fine lines, its action names in grey and its play buttons side by side. The inspector's Animate and Design switch is as tall as Export beside it, and Design's tool bar is smaller and rounder.",
@@ -66,6 +66,7 @@ enum VersionHistory {
             "Shift-C hides comments from the canvas and the ruler, or shows them again. Picking the Comment tool shows them too.",
             "The tool bar shows in Animate too, over the canvas just above the timeline, and the tool in hand stays when you switch modes.",
             "AI apps can read, add, resolve and delete comments.",
+            "Keys on their caps, in menus and in Keyboard Shortcuts, are a size smaller than the words beside them.",
         ], fixes: [
             "Every change an AI app makes is its own undo step. Changes sent one straight after another, or several at once, could be undone together by one Command-Z.",
             "A click with the Text tool makes an empty text with the caret in it, ready to type, in place of one holding the word Text. Clicking away before typing leaves nothing behind, not even a step to undo, and one undo takes back a new text with its words.",
@@ -77,6 +78,7 @@ enum VersionHistory {
             "Icons are drawn 16 points across with a 1.3 point line.",
             "Grain is off unless switched on in Settings: the new design's surfaces are flat.",
             "Projects are saved in file format 15, for comments, which an older Twine cannot open.",
+            "The design system is now the Thread Design System page of the Twine Figma file, drawn to match the app in light and dark, with captures of the app itself; it is the reference for changes to the look.",
         ]),
         .init(date: "8 December 2026", title: "Project tabs", features: [
             "Several projects open at once, each in a tab. A bar along the top of the window holds the window's buttons, Home as the first tab, a tab for every open project and a plus button. Opening a project, from Home, the Finder, File > Open or an AI app, adds a tab and shows it; one already open shows its tab again. Hover a tab for its close button, and drag tabs sideways to put them in another order; Home stays first. The bar is a little lighter than the canvas, its tabs run its full height with a line between each, and each tab is as wide as its name.",
