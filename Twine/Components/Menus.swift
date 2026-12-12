@@ -39,8 +39,9 @@ struct MenuEntry: Identifiable {
 
     /// One of a few choices, the one in force lit as a selected row, its
     /// key on a cap at the row's end.
-    static func choice(_ title: String, key: String, current: Bool, _ action: @escaping () -> Void) -> MenuEntry {
-        MenuEntry(kind: .item(title: title, icon: nil, checked: false, disabled: false, action: action),
+    static func choice(_ title: String, icon: Icon? = nil, key: String, current: Bool,
+                       _ action: @escaping () -> Void) -> MenuEntry {
+        MenuEntry(kind: .item(title: title, icon: icon, checked: false, disabled: false, action: action),
                   shortcut: key, current: current, shortcutAsKey: true)
     }
 
