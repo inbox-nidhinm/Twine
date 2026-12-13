@@ -494,10 +494,12 @@ private struct MenuItemRow: View {
     }
 }
 
-/// One key, or a whole shortcut, or a word for what the mouse does, on a
-/// small raised cap: the Keyboard Shortcuts card's keys, and every menu
-/// item's shortcut. The key is a step smaller than the row's words (caption,
-/// the user's choice, 13 December 2026).
+/// One key, or a whole shortcut, or a word for what the mouse does: the
+/// Keyboard Shortcuts card's keys, and every menu item's shortcut. A key sits
+/// on a muted cap, the soft highlight with a hairline round it, its key a
+/// step smaller than the row's words and in the strong grey (the user's
+/// choice, 13 December 2026, from the Thread Design System); a mouse word has
+/// no cap.
 struct KeyCap: View {
     let key: String
     init(_ key: String) { self.key = key }
@@ -506,15 +508,25 @@ struct KeyCap: View {
     private var isGesture: Bool { key.first?.isLowercase == true }
 
     var body: some View {
-        Text(key)
-            .font(ThemeFont.caption)
-            .lineLimit(1)
-            .fixedSize()
-            .foregroundStyle(isGesture ? Theme.inkTertiary : Theme.inkPrimary)
-            .padding(.horizontal, isGesture ? 0 : 5)
-            .frame(minWidth: isGesture ? 0 : 20, minHeight: 20)
-            .background(RoundedRectangle(cornerRadius: Theme.radiusControl)
-                .fill(isGesture ? .clear : Theme.fillHighlightStrong))
+        if isGesture {
+            Text(key)
+                .font(ThemeFont.caption)
+                .foregroundStyle(Theme.inkTertiary)
+                .lineLimit(1)
+                .fixedSize()
+                .frame(minHeight: Theme.keyCap)
+        } else {
+            Text(key)
+                .font(ThemeFont.caption)
+                .foregroundStyle(Theme.inkSecondaryStrong)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, Theme.space6)
+                .frame(minWidth: Theme.keyCap, minHeight: Theme.keyCap)
+                .background(RoundedRectangle(cornerRadius: Theme.radiusKey).fill(Theme.fillHighlight))
+                .overlay(RoundedRectangle(cornerRadius: Theme.radiusKey)
+                    .strokeBorder(Theme.borderHairline, lineWidth: Theme.hairline))
+        }
     }
 }
 

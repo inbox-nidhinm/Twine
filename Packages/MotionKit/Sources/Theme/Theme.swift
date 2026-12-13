@@ -314,6 +314,11 @@ public enum Theme {
     public static let barRow: CGFloat = 40
     /// The box of a check mark.
     public static let checkbox: CGFloat = 14
+    /// A key cap (menus, the shape menu, Keyboard Shortcuts): its height and
+    /// least width, and its corners (the Thread Design System, 13 December
+    /// 2026).
+    public static let keyCap: CGFloat = 22
+    public static let radiusKey: CGFloat = 6
     /// Slider tracks.
     public static let track: CGFloat = 26
     /// A switch: its pill and the knob inside it, 2 in from its ends.

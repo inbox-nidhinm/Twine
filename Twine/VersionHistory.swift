@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 392
+    static let pushes = 393
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -66,7 +66,7 @@ enum VersionHistory {
             "Shift-C hides comments from the canvas and the ruler, or shows them again. Picking the Comment tool shows them too.",
             "The tool bar shows in Animate too, over the canvas just above the timeline, and the tool in hand stays when you switch modes.",
             "AI apps can read, add, resolve and delete comments.",
-            "Keys on their caps, in menus and in Keyboard Shortcuts, are a size smaller than the words beside them.",
+            "Keys sit on muted caps, a soft grey with a fine line round it, in menus and in Keyboard Shortcuts, a size smaller than the words beside them.",
         ], fixes: [
             "Every change an AI app makes is its own undo step. Changes sent one straight after another, or several at once, could be undone together by one Command-Z.",
             "A click with the Text tool makes an empty text with the caret in it, ready to type, in place of one holding the word Text. Clicking away before typing leaves nothing behind, not even a step to undo, and one undo takes back a new text with its words.",
