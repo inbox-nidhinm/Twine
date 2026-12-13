@@ -472,7 +472,9 @@ struct AlignRow: View {
 }
 
 /// One button in a tray of them: raised, lighter under the pointer, and on
-/// `chosen` when it is the choice in force.
+/// when it is the choice in force, drawn as a segmented row's chosen pill
+/// is: the strong highlight inside a hairline (the user's request, 13
+/// December 2026), round at the tray's own radius.
 struct TrayButton: View {
     let icon: Icon
     let help: String
@@ -489,7 +491,15 @@ struct TrayButton: View {
                 .opacity(isEnabled ? 1 : 0.4)
                 .frame(maxWidth: .infinity)
                 .frame(height: Theme.control)
-                .background(isOn ? Theme.fillHighlightStrong : hovering && isEnabled ? Theme.fillHighlight : .clear)
+                .background(hovering && isEnabled && !isOn ? Theme.fillHighlight : .clear)
+                .background {
+                    if isOn {
+                        RoundedRectangle(cornerRadius: Theme.radiusControl)
+                            .fill(Theme.fillHighlightStrong)
+                            .overlay(RoundedRectangle(cornerRadius: Theme.radiusControl)
+                                .strokeBorder(Theme.borderControl, lineWidth: Theme.hairline))
+                    }
+                }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

@@ -57,7 +57,9 @@ struct ProjectInfoCard: View {
 
                 VStack(alignment: .leading, spacing: Theme.readingSectionGap) {
                     thumbnail
-                    if let details { sections(details) }
+                    if let details {
+                        VStack(alignment: .leading, spacing: 0) { sections(details) }
+                    }
                 }
                 .padding(pad)
             }
@@ -92,18 +94,18 @@ struct ProjectInfoCard: View {
             ("Size", ByteCountFormatter.string(fromByteCount: d.bytes, countStyle: .file)),
         ] + (item.folder.map { [("Folder", $0.lastPathComponent)] } ?? []))
         if let c = d.composition {
-            section("Composition", [
+            section("Composition", ruled: true, [
                 ("Size", "\(c.width) × \(c.height)"),
                 ("Length", "\(Self.seconds(c.duration)) · \(c.frameCount) frames"),
                 ("Frame rate", "\(c.frameRate.label) fps"),
             ])
         }
         if let s = d.stats {
-            section("Layers", [("Total", "\(s.layers)")] + [
+            section("Layers", ruled: true, [("Total", "\(s.layers)")] + [
                 ("Shapes", s.shapes), ("Pictures", s.pictures), ("Text", s.texts), ("Videos", s.videos),
                 ("Sounds", s.sounds), ("Groups", s.groups), ("Frames", s.frames),
             ].filter { $0.1 > 0 }.map { ($0.0, "\($0.1)") })
-            section("Timeline", [("Actions", "\(s.actions)")] + [
+            section("Timeline", ruled: true, [("Actions", "\(s.actions)")] + [
                 s.presets > 0 ? ("Presets", "\(s.presets)") : nil,
                 s.switchedOff > 0 ? ("Switched off", "\(s.switchedOff)") : nil,
                 s.scenes > 0 ? ("Scenes", "\(s.scenes)") : nil,
@@ -114,11 +116,20 @@ struct ProjectInfoCard: View {
             Text("This project could not be read.")
                 .font(ThemeFont.label)
                 .foregroundStyle(Theme.inkTertiary)
+                .padding(.top, Theme.readingSectionGap)
         }
     }
 
-    private func section(_ title: String, _ rows: [(String, String)]) -> some View {
+    /// A titled run of rows. Every section after the first is parted from
+    /// the one above by a hairline (the user's request, 13 December 2026).
+    private func section(_ title: String, ruled: Bool = false, _ rows: [(String, String)]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
+            if ruled {
+                Rectangle()
+                    .fill(Theme.borderHairline)
+                    .frame(height: Theme.hairline)
+                    .padding(.vertical, Theme.readingRuleGap)
+            }
             Text(title)
                 .font(ThemeFont.labelStrong)
                 .foregroundStyle(Theme.inkPrimary)

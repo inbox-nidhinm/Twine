@@ -252,7 +252,7 @@ struct LayersPanel: View {
                         renamingFile = true
                     })
             }
-            Text(summary)
+            Text(document.folderName)
                 .font(ThemeFont.caption)
                 .foregroundStyle(Theme.inkSecondary)
                 .lineLimit(1)
@@ -262,11 +262,6 @@ struct LayersPanel: View {
         // buttons and Home now (8 December 2026).
         .padding(.vertical, Theme.space14)
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var summary: String {
-        let c = store.project.composition
-        return "\(c.width) × \(c.height) · \(c.frameRate.label) fps · \(TimeFormat.seconds(c.duration))"
     }
 
     private func commitFileName() {

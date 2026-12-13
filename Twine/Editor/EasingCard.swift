@@ -35,7 +35,8 @@ struct EasingCard: View {
             }
         }
         .frame(width: Theme.cardWidth)
-        .floatingPanel()
+        // The panels' ground, as every card raised from the inspector.
+        .floatingPanel(fill: Theme.surfaceSunken)
     }
 
     // MARK: Tiles
@@ -272,7 +273,7 @@ private struct EasingGraph: View {
                     .padding(CurveBox.pad)
             }
         }
-        .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(Theme.surfaceSunken))
+        .fieldGround()
     }
 }
 
@@ -339,11 +340,11 @@ private struct CurveEditor: View {
                     for p in [p1, p2] {
                         let dot = Path(ellipseIn: CGRect(x: p.x - 5, y: p.y - 5, width: 10, height: 10))
                         context.fill(dot, with: .color(Theme.fillKnob))
-                        context.stroke(dot, with: .color(Theme.surfaceSunken), lineWidth: Theme.line)
+                        context.stroke(dot, with: .color(Theme.surfaceElevated), lineWidth: Theme.line)
                     }
                 }
             }
-            .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(Theme.surfaceSunken))
+            .fieldGround()
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0)
                 .onChanged { g in

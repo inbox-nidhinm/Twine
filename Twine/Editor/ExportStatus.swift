@@ -52,7 +52,8 @@ struct ExportStatus: View {
     }
 }
 
-/// A thin bar filled with the accent up to `value`, from 0 to 1.
+/// A thin bar filled with the accent up to `value`, from 0 to 1: the
+/// accent as a line, pale olive in dark (the designer's, 13 December 2026).
 private struct ProgressTrack: View {
     let value: Double
 
@@ -62,7 +63,7 @@ private struct ProgressTrack: View {
             .overlay(alignment: .leading) {
                 GeometryReader { proxy in
                     Capsule()
-                        .fill(Theme.fillAccent)
+                        .fill(Theme.inkAccent)
                         .frame(width: max(Theme.progressBar, proxy.size.width * min(max(value, 0), 1)))
                 }
             }

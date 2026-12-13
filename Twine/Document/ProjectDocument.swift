@@ -587,6 +587,16 @@ final class ProjectDocument: NSDocument {
         fileURL?.deletingPathExtension().lastPathComponent ?? displayName
     }
 
+    /// The folder the project is kept in, as the layers panel shows it under
+    /// the name (the user's request, 13 December 2026): a Home folder's
+    /// name, or All Projects for one loose in the projects folder or not yet
+    /// saved. A project kept somewhere else names its Finder folder.
+    var folderName: String {
+        guard let parent = fileURL?.deletingLastPathComponent().standardizedFileURL,
+              parent.path != Creations.folder.standardizedFileURL.path else { return "All Projects" }
+        return parent.lastPathComponent
+    }
+
     /// Renames the package on disk. The document follows its file, so the
     /// window, the recent list and autosave all carry on under the new name.
     /// The move finishes a moment later (a few seconds when it saves

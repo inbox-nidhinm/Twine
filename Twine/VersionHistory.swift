@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 393
+    static let pushes = 394
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -67,6 +67,11 @@ enum VersionHistory {
             "The tool bar shows in Animate too, over the canvas just above the timeline, and the tool in hand stays when you switch modes.",
             "AI apps can read, add, resolve and delete comments.",
             "Keys sit on muted caps, a soft grey with a fine line round it, in menus and in Keyboard Shortcuts, a size smaller than the words beside them.",
+            "The cards raised from the inspector (text settings, colour, easing, stroke, font, anchor and the rest) sit on the panels' own dark ground, so they read as part of the inspector.",
+            "The chosen text alignment has a fine line round it, as the chosen option of a switch row does.",
+            "Home's Info card parts File, Composition, Layers and Timeline with fine lines.",
+            "Under the project's name in the layers panel is the folder it is kept in, or All Projects for one in no folder, in place of its size, frame rate and length.",
+            "An export's progress bar is the lighter olive, and an open comment's pin is ringed in the selection's olive rather than orange.",
         ], fixes: [
             "Every change an AI app makes is its own undo step. Changes sent one straight after another, or several at once, could be undone together by one Command-Z.",
             "A click with the Text tool makes an empty text with the caret in it, ready to type, in place of one holding the word Text. Clicking away before typing leaves nothing behind, not even a step to undo, and one undo takes back a new text with its words.",

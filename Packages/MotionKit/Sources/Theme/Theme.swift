@@ -44,11 +44,12 @@ public enum Theme {
     /// The window and the page: Home's body, the canvas's surround, the tab
     /// that is showing.
     public static let surfaceGround = pair("#f7f7f2", "#292929")
-    /// Panels, the tab bar, the timeline, the tracks of switches.
+    /// Panels and the cards raised from them, the tab bar, the timeline,
+    /// the tracks of switches.
     public static let surfaceSunken = pair("#f2f2ec", "#212121")
     /// Cards raised on the ground.
     public static let surfaceRaised = pair("#ffffff", "#313130")
-    /// Menus, pop-ups, dialogs, fields and project cards.
+    /// Menus, dialogs, fields and project cards.
     public static let surfaceElevated = pair("#ffffff", "#363635")
     /// Tooltips, dark in both appearances.
     public static let surfaceTooltip = pair("#363635", "#363635")
@@ -230,6 +231,9 @@ public enum Theme {
     public static let readingSectionGap: CGFloat = 22
     public static let readingTitleGap: CGFloat = 14
     public static let readingBlockGap: CGFloat = 44
+    /// Above and below the hairline that parts one section of a reading
+    /// card from the next (the project Info card's).
+    public static let readingRuleGap: CGFloat = 14
     /// How much of the window's height a card for reading takes (the
     /// version history).
     public static let readingCardHeight: CGFloat = 0.88

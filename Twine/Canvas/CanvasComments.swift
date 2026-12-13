@@ -301,8 +301,9 @@ nonisolated final class CommentMarks: CALayer {
         pinsFar.shadowOpacity = 1
         pinsFar.shadowRadius = Theme.shadowRadius
         pinsFar.shadowOffset = CGSize(width: 0, height: Theme.shadowY)
-        // The open comment's pin is ringed in the comments' colour.
-        openPin.strokeColor = NSColor(Theme.comment).cgColor
+        // The open comment's pin is ringed in the selection's olive (the
+        // designer's, 13 December 2026; it was the comments' orange).
+        openPin.strokeColor = NSColor(Theme.canvasAccent).cgColor
         openPin.lineWidth = Theme.line
     }
 
