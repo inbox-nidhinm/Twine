@@ -87,6 +87,7 @@ final class Library {
         var shown = showsTrash ? trashed : selectedFolder.map { folder in items.filter { $0.folder == folder } } ?? items
         let wanted = filter.trimmingCharacters(in: .whitespaces)
         if !wanted.isEmpty { shown = shown.filter { $0.name.localizedCaseInsensitiveContains(wanted) } }
+        if onlyProduction && !showsTrash { shown = shown.filter(isLatest) }
         switch order {
         case .edited:
             // `items` is newest first already.
@@ -119,6 +120,14 @@ final class Library {
             case .name: "Name"
             }
         }
+    }
+
+    /// Only the projects tagged Production, in every folder and All
+    /// Projects but not the Trash (the user's request, 14 December 2026),
+    /// kept between launches (`homeOnlyProduction`). Picked in the order
+    /// menu, beside the order, which still applies.
+    var onlyProduction = UserDefaults.standard.bool(forKey: "homeOnlyProduction") {
+        didSet { UserDefaults.standard.set(onlyProduction, forKey: "homeOnlyProduction") }
     }
 
     /// Home as a list rather than cards, kept between launches.

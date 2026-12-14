@@ -362,11 +362,18 @@ struct HomeView: View {
                 // 2026): the field that narrowed the shelf went with it.
                 // The order, as an icon whose menu ticks the one in force
                 // (9 December 2026: it was a field naming it).
+                // Production only sits under the orders, and lights the
+                // button while it narrows the shelf.
                 HeaderMenuButton(icon: .swap,
-                                 help: "The order the projects are shown in: \(library.order.title)") {
+                                 help: "The order the projects are shown in: \(library.order.title)"
+                                    + (library.onlyProduction ? ", only those tagged Production" : ""),
+                                 isOn: library.onlyProduction && !library.showsTrash) {
                     Library.Order.allCases.map { order in
                         .item(order.title, checked: library.order == order) { library.order = order }
-                    }
+                    } + [
+                        .separator,
+                        .item("Production only", checked: library.onlyProduction) { library.onlyProduction.toggle() },
+                    ]
                 }
                 // Cards or a list, beside the order: a switch whose chosen
                 // side names itself.
@@ -402,6 +409,11 @@ struct HomeView: View {
 
             if library.showsTrash && library.shownItems.isEmpty {
                 Text(library.filter.isEmpty ? "Trash is empty" : "Nothing in the Trash by that name")
+                    .font(ThemeFont.label)
+                    .foregroundStyle(Theme.inkTertiary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if library.onlyProduction && library.shownItems.isEmpty {
+                Text("No projects tagged Production")
                     .font(ThemeFont.label)
                     .foregroundStyle(Theme.inkTertiary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -702,6 +714,8 @@ struct ProjectThumbnail: View {
 private struct HeaderMenuButton: View {
     let icon: Icon
     let help: String
+    /// Something picked in the menu narrows the shelf: the button stays lit.
+    var isOn = false
     let entries: () -> [MenuEntry]
 
     @Environment(MenuHost.self) private var menus
@@ -714,9 +728,9 @@ private struct HeaderMenuButton: View {
             menus.show(entries(), at: CGPoint(x: frame.minX, y: frame.maxY + Theme.space4))
         } label: {
             IconView(icon, size: Theme.iconRow)
-                .foregroundStyle(hovering ? Theme.inkPrimary : Theme.inkSecondary)
+                .foregroundStyle(hovering || isOn ? Theme.inkPrimary : Theme.inkSecondary)
                 .frame(width: Theme.button, height: Theme.button)
-                .background(Circle().fill(hovering ? Theme.fillHighlight : .clear))
+                .background(Circle().fill(isOn ? Theme.fillHighlightStrong : hovering ? Theme.fillHighlight : .clear))
                 .overlay(Circle().strokeBorder(Theme.borderControl, lineWidth: Theme.hairline))
                 .contentShape(Circle())
         }

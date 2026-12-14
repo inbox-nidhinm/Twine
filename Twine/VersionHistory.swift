@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 395
+    static let pushes = 396
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -73,6 +73,7 @@ enum VersionHistory {
             "Under the project's name in the layers panel is the folder it is kept in, or All Projects for one in no folder, in place of its size, frame rate and length.",
             "An export's progress bar is the lighter olive, and an open comment's pin is ringed in the selection's olive rather than orange.",
             "The Comment tool's icon in the tool bar is a round speech bubble.",
+            "Home's order menu has Production only, which shows just the projects tagged Production, in All Projects and in each folder. The order button stays lit while it is on.",
         ], fixes: [
             "Every change an AI app makes is its own undo step. Changes sent one straight after another, or several at once, could be undone together by one Command-Z.",
             "A click with the Text tool makes an empty text with the caret in it, ready to type, in place of one holding the word Text. Clicking away before typing leaves nothing behind, not even a step to undo, and one undo takes back a new text with its words.",
