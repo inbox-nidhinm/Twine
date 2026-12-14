@@ -392,7 +392,6 @@ private struct CommentRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { hovering = $0 }
         .overlay(alignment: .topTrailing) {
             if hovering {
                 HStack(spacing: 0) {
@@ -406,5 +405,10 @@ private struct CommentRow: View {
                 .padding(.top, Theme.space4)
             }
         }
+        // Over the row and its buttons together: on the row alone, the
+        // buttons lying over it took the pointer away from it, so they went
+        // the moment the pointer reached them (the user's report, 14
+        // December 2026).
+        .onHover { hovering = $0 }
     }
 }

@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 397
+    static let pushes = 398
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -76,6 +76,7 @@ enum VersionHistory {
             "The Comment tool's icon in the tool bar is a round speech bubble.",
             "Home's order menu has Production only, which shows just the projects tagged Production, in All Projects and in each folder. The order button stays lit while it is on.",
         ], fixes: [
+            "In the comments list, a comment's Resolve and Delete buttons stay while the pointer is on them. They showed while it was anywhere else on the row and went the moment it reached them.",
             "Every change an AI app makes is its own undo step. Changes sent one straight after another, or several at once, could be undone together by one Command-Z.",
             "A click with the Text tool makes an empty text with the caret in it, ready to type, in place of one holding the word Text. Clicking away before typing leaves nothing behind, not even a step to undo, and one undo takes back a new text with its words.",
             "A click with the Text tool starts the text where you clicked, the click halfway up its first line, with the caret there. The click used to be the text's top-left corner, so the words began below and to the right of it. Dragging out a width still starts the box at the drag's corner.",
