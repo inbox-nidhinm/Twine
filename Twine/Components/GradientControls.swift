@@ -43,7 +43,7 @@ struct GradientStopsEditor<BarButton: View, FirstRowButton: View>: View {
                         edit.commit(GradientEditing.moving(picked, in: gradient, to: v / 100))
                     }
                     .frame(width: Theme.stopField)
-                    .tip("Stop position")
+                    .accessibilityLabel("Stop position")
                 }
             }
             .rowButton(barButton)
@@ -87,7 +87,7 @@ struct GradientStopsEditor<BarButton: View, FirstRowButton: View>: View {
                 edit.commit(recoloured(c))
             }
             .frame(width: Theme.labelWidth)
-            .tip("Stop opacity")
+            .accessibilityLabel("Stop opacity")
         }
     }
 }

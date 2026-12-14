@@ -44,7 +44,7 @@ struct TextSection: View {
                         edit { $0.fontSize = v }
                     }
                     .frame(width: Theme.textSideColumn)
-                    .tip("Type size")
+                    .accessibilityLabel("Type size")
                 }
                 HStack(spacing: Theme.space8) {
                     alignmentTray

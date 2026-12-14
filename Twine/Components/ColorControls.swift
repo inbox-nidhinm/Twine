@@ -80,7 +80,7 @@ struct HexField: View {
 
     var body: some View {
         HStack(spacing: Theme.space2) {
-            if showsHash { FieldIdentifier(letters: "#", name: "Hex colour") }
+            if showsHash { FieldIdentifier(letters: "#", name: "Hex colour", tips: false) }
             TextField("", text: $text)
                 .textFieldStyle(.plain)
                 .font(ThemeFont.label)

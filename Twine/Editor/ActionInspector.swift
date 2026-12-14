@@ -590,16 +590,16 @@ private struct ValueFields: View {
     @ViewBuilder private func move(_ m: MoveAction) -> some View {
         let from = inherited?.position ?? .zero
         StackedRow(label: "From", accessory: { clearButton(m.initial != nil) { editMove("Starting Value") { m, _ in m.initial = nil } } }) {
-            OptionalField(unit: "X", value: moves { $0.initial?.x } ? nil : m.initial?.x, placeholder: from.x, mixed: moves { $0.initial?.x }) { v in
+            OptionalField(unit: "X", name: "X position", value: moves { $0.initial?.x } ? nil : m.initial?.x, placeholder: from.x, mixed: moves { $0.initial?.x }) { v in
                 editMove("Starting Value") { m, s in m.initial = v.map { Vec2($0, (m.initial ?? s.position).y) } }
             }
-            OptionalField(unit: "Y", value: moves { $0.initial?.y } ? nil : m.initial?.y, placeholder: from.y, mixed: moves { $0.initial?.y }) { v in
+            OptionalField(unit: "Y", name: "Y position", value: moves { $0.initial?.y } ? nil : m.initial?.y, placeholder: from.y, mixed: moves { $0.initial?.y }) { v in
                 editMove("Starting Value") { m, s in m.initial = v.map { Vec2((m.initial ?? s.position).x, $0) } }
             }
         }
         StackedRow(label: m.mode == .to ? "To" : "By", menu: modeEntries(m.mode), swap: swap) {
-            UnitField(unit: "X", value: m.end.x, mixed: moves { $0.end.x }) { v in editMove("Move") { m, _ in m.end.x = v } }
-            UnitField(unit: "Y", value: m.end.y, mixed: moves { $0.end.y }) { v in editMove("Move") { m, _ in m.end.y = v } }
+            UnitField(unit: "X", name: "X position", value: m.end.x, mixed: moves { $0.end.x }) { v in editMove("Move") { m, _ in m.end.x = v } }
+            UnitField(unit: "Y", name: "Y position", value: m.end.y, mixed: moves { $0.end.y }) { v in editMove("Move") { m, _ in m.end.y = v } }
         }
         HStack {
             Text("Curved path")
@@ -709,16 +709,16 @@ private struct ValueFields: View {
     @ViewBuilder private func skew(_ k: SkewAction) -> some View {
         let from = inherited?.skew ?? .zero
         StackedRow(label: "From", accessory: { clearButton(k.initial != nil) { editSkew("Starting Value") { k, _ in k.initial = nil } } }) {
-            OptionalField(unit: "X", value: k.initial?.x, placeholder: from.x, decimals: 1, suffix: "°") { v in
+            OptionalField(unit: "X", name: "Skew X", value: k.initial?.x, placeholder: from.x, decimals: 1, suffix: "°") { v in
                 editSkew("Starting Value") { k, s in k.initial = v.map { Vec2($0, (k.initial ?? s.skew).y) } }
             }
-            OptionalField(unit: "Y", value: k.initial?.y, placeholder: from.y, decimals: 1, suffix: "°") { v in
+            OptionalField(unit: "Y", name: "Skew Y", value: k.initial?.y, placeholder: from.y, decimals: 1, suffix: "°") { v in
                 editSkew("Starting Value") { k, s in k.initial = v.map { Vec2((k.initial ?? s.skew).x, $0) } }
             }
         }
         StackedRow(label: k.mode == .to ? "To" : "By", menu: modeEntries(k.mode), swap: swap) {
-            UnitField(unit: "X", value: k.end.x, decimals: 1, suffix: "°") { v in editSkew("Skew") { k, _ in k.end.x = v } }
-            UnitField(unit: "Y", value: k.end.y, decimals: 1, suffix: "°") { v in editSkew("Skew") { k, _ in k.end.y = v } }
+            UnitField(unit: "X", name: "Skew X", value: k.end.x, decimals: 1, suffix: "°") { v in editSkew("Skew") { k, _ in k.end.x = v } }
+            UnitField(unit: "Y", name: "Skew Y", value: k.end.y, decimals: 1, suffix: "°") { v in editSkew("Skew") { k, _ in k.end.y = v } }
         }
     }
 
@@ -735,21 +735,21 @@ private struct ValueFields: View {
     @ViewBuilder private func tilt(_ t: TiltAction) -> some View {
         let from = inherited?.tilt ?? .none
         StackedRow(label: "From", accessory: { clearButton(t.initial != nil) { editTilt("Starting Value") { t, _ in t.initial = nil } } }) {
-            OptionalField(unit: "X", value: t.initial?.x, placeholder: from.x, decimals: 1, suffix: "°") { v in
+            OptionalField(unit: "X", name: "Tilt X", value: t.initial?.x, placeholder: from.x, decimals: 1, suffix: "°") { v in
                 editTilt("Starting Value") { t, s in t.initial = v.map { Tilt(x: $0, y: (t.initial ?? s.tilt).y, depth: t.end.depth) } }
             }
-            OptionalField(unit: "Y", value: t.initial?.y, placeholder: from.y, decimals: 1, suffix: "°") { v in
+            OptionalField(unit: "Y", name: "Tilt Y", value: t.initial?.y, placeholder: from.y, decimals: 1, suffix: "°") { v in
                 editTilt("Starting Value") { t, s in t.initial = v.map { Tilt(x: (t.initial ?? s.tilt).x, y: $0, depth: t.end.depth) } }
             }
         }
         StackedRow(label: t.mode == .to ? "To" : "By", menu: modeEntries(t.mode), swap: swap) {
-            UnitField(unit: "X", value: t.end.x, decimals: 1, suffix: "°") { v in editTilt("Tilt") { t, _ in t.end.x = v } }
-            UnitField(unit: "Y", value: t.end.y, decimals: 1, suffix: "°") { v in editTilt("Tilt") { t, _ in t.end.y = v } }
+            UnitField(unit: "X", name: "Tilt X", value: t.end.x, decimals: 1, suffix: "°") { v in editTilt("Tilt") { t, _ in t.end.x = v } }
+            UnitField(unit: "Y", name: "Tilt Y", value: t.end.y, decimals: 1, suffix: "°") { v in editTilt("Tilt") { t, _ in t.end.y = v } }
         }
         // In a frame in 3D its camera sets the perspective.
         if controller.project.space3D(holding: action.targetLayerID) == nil {
         StackedRow(label: "Depth") {
-            UnitField(value: t.end.depth, decimals: 0, suffix: "px", accepts: { $0 > 1 }) { v in
+            UnitField(name: "Depth", value: t.end.depth, decimals: 0, suffix: "px", accepts: { $0 > 1 }) { v in
                 editTilt("Depth") { t, _ in
                     t.end.depth = v
                     t.initial?.depth = v
@@ -842,16 +842,16 @@ private struct ValueFields: View {
     @ViewBuilder private func bend(_ b: BendAction) -> some View {
         let from = inherited?.bend ?? .zero
         StackedRow(label: "From", accessory: { clearButton(b.initial != nil) { editBend("Starting Value") { b, _ in b.initial = nil } } }) {
-            OptionalField(unit: "X", value: b.initial?.x, placeholder: from.x, decimals: 1, suffix: "°") { v in
+            OptionalField(unit: "X", name: "Bend X", value: b.initial?.x, placeholder: from.x, decimals: 1, suffix: "°") { v in
                 editBend("Starting Value") { b, s in b.initial = v.map { Vec2($0, (b.initial ?? s.bend).y) } }
             }
-            OptionalField(unit: "Y", value: b.initial?.y, placeholder: from.y, decimals: 1, suffix: "°") { v in
+            OptionalField(unit: "Y", name: "Bend Y", value: b.initial?.y, placeholder: from.y, decimals: 1, suffix: "°") { v in
                 editBend("Starting Value") { b, s in b.initial = v.map { Vec2((b.initial ?? s.bend).x, $0) } }
             }
         }
         StackedRow(label: b.mode == .to ? "To" : "By", menu: modeEntries(b.mode), swap: swap) {
-            UnitField(unit: "X", value: b.end.x, decimals: 1, suffix: "°") { v in editBend("Bend") { b, _ in b.end.x = v } }
-            UnitField(unit: "Y", value: b.end.y, decimals: 1, suffix: "°") { v in editBend("Bend") { b, _ in b.end.y = v } }
+            UnitField(unit: "X", name: "Bend X", value: b.end.x, decimals: 1, suffix: "°") { v in editBend("Bend") { b, _ in b.end.x = v } }
+            UnitField(unit: "Y", name: "Bend Y", value: b.end.y, decimals: 1, suffix: "°") { v in editBend("Bend") { b, _ in b.end.y = v } }
         }
     }
 
@@ -867,12 +867,12 @@ private struct ValueFields: View {
 
     @ViewBuilder private func depth(_ d: DepthAction) -> some View {
         StackedRow(label: "From", accessory: { clearButton(d.initial != nil) { editDepth("Starting Value") { $0.initial = nil } } }) {
-            OptionalField(unit: "Z", value: d.initial, placeholder: inherited?.z ?? 0, decimals: 1, suffix: "px") { v in
+            OptionalField(unit: "Z", name: "Z position", value: d.initial, placeholder: inherited?.z ?? 0, decimals: 1, suffix: "px") { v in
                 editDepth("Starting Value") { $0.initial = v }
             }
         }
         StackedRow(label: d.mode == .to ? "To" : "By", menu: modeEntries(d.mode), swap: swap) {
-            UnitField(unit: "Z", value: d.end, decimals: 1, suffix: "px") { v in editDepth("Depth") { $0.end = v } }
+            UnitField(unit: "Z", name: "Z position", value: d.end, decimals: 1, suffix: "px") { v in editDepth("Depth") { $0.end = v } }
         }
     }
 
@@ -1054,7 +1054,7 @@ private struct ValueFields: View {
 
     private func zIndex(_ z: ZIndexAction) -> some View {
         StackedRow(label: "Z-Index") {
-            UnitField(value: Double(z.index), decimals: 0, step: 1) { v in
+            UnitField(name: "Z-Index", value: Double(z.index), decimals: 0, step: 1) { v in
                 controller.editActions("Z-Index") { a in
                     guard case .zIndex(var z) = a.spec else { return }
                     z.index = Int(v.rounded())

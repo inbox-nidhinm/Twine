@@ -70,7 +70,7 @@ struct ColorRow: View {
                 edit.commit(c)
             }
             .frame(width: Theme.labelWidth)
-            .tip("Opacity")
+            .accessibilityLabel("Opacity")
         }
     }
 }

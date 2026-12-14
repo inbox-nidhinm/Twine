@@ -96,7 +96,7 @@ struct SelectionColorsSection: View {
                 set(places, to: c)
             }
             .frame(width: Theme.labelWidth)
-            .tip("Opacity")
+            .accessibilityLabel("Opacity")
         }
         .tip(usedIn(places))
     }

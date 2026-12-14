@@ -383,6 +383,9 @@ struct UnitField: View {
     /// What the letters or the icon stand for: their tooltip, and what
     /// VoiceOver calls the field.
     var name: String = ""
+    /// False for a field that keeps its name for VoiceOver and shows no
+    /// tooltip (the user's choice, field by field, 14 December 2026).
+    var tips = true
     /// Square inside a `JoinedFields`, which rounds the whole.
     var corner: CGFloat = Theme.radiusControl
     let value: Double
@@ -413,7 +416,7 @@ struct UnitField: View {
 
     var body: some View {
         HStack(spacing: Theme.space2) {
-            if identified { FieldIdentifier(letters: unit, icon: icon, name: saidName, lit: overIdentifier && !focused) }
+            if identified { FieldIdentifier(letters: unit, icon: icon, name: saidName, tips: tips, lit: overIdentifier && !focused) }
             TextField("", text: $text)
                 .textFieldStyle(.plain)
                 .font(ThemeFont.label)
@@ -459,7 +462,7 @@ struct UnitField: View {
             if !focused {
                 ScrubSurface(start: { value }, step: step ?? ScrubSurface.step(for: suffix), accepts: accepts,
                              commit: commit, focus: { ScrubSurface.focus { focused = true } }, scrubbing: scrubbing,
-                             identifier: identified ? saidName : nil, name: saidName, over: { overIdentifier = $0 })
+                             identifier: identified ? saidName : nil, name: tips ? saidName : "", over: { overIdentifier = $0 })
             }
         }
     }
@@ -587,6 +590,8 @@ struct OptionalField: View {
     var icon: Icon? = nil
     /// The identifier's tooltip, as in `UnitField`.
     var name: String = ""
+    /// False for no tooltip, as in `UnitField`.
+    var tips = true
     let value: Double?
     let placeholder: Double
     var decimals: Int = 0
@@ -610,7 +615,7 @@ struct OptionalField: View {
 
     var body: some View {
         HStack(spacing: Theme.space2) {
-            if identified { FieldIdentifier(letters: unit, icon: icon, name: saidName, lit: overIdentifier && !focused) }
+            if identified { FieldIdentifier(letters: unit, icon: icon, name: saidName, tips: tips, lit: overIdentifier && !focused) }
             TextField("", text: $text, prompt: Text(mixed ? UnitField.mixedText : format(placeholder)).foregroundStyle(Theme.inkTertiary))
                 .textFieldStyle(.plain)
                 .font(ThemeFont.label)
@@ -648,7 +653,7 @@ struct OptionalField: View {
                 ScrubSurface(start: { value ?? placeholder }, step: step ?? ScrubSurface.step(for: suffix),
                              accepts: accepts, commit: { commit($0) },
                              focus: { ScrubSurface.focus { focused = true } }, scrubbing: scrubbing,
-                             identifier: identified ? saidName : nil, name: saidName, over: { overIdentifier = $0 })
+                             identifier: identified ? saidName : nil, name: tips ? saidName : "", over: { overIdentifier = $0 })
             }
         }
     }
@@ -1127,6 +1132,8 @@ struct FieldIdentifier: View {
     var letters = ""
     var icon: Icon? = nil
     var name = ""
+    /// False for a name VoiceOver reads and no tooltip shows.
+    var tips = true
     /// The pointer is over it.
     var lit = false
 
@@ -1145,7 +1152,7 @@ struct FieldIdentifier: View {
         .frame(width: Theme.control, height: Theme.control)
         // While the field is typed in. Otherwise the drag surface lies over
         // it, and shows the same words itself (`ScrubView`).
-        .tip(name)
+        .tip(tips ? name : "")
         .accessibilityLabel(name)
     }
 

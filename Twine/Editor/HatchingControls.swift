@@ -26,7 +26,7 @@ struct HatchingRows<Eye: View>: View {
                     HatchingEdit.commit(controller, ids, index) { $0.amount = v / 100 }
                 }
                 .frame(width: Theme.labelWidth)
-                .tip("Amount")
+                .accessibilityLabel("Amount")
             }
             .rowButton(eye)
             HStack(spacing: Theme.space8) {

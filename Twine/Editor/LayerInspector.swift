@@ -281,7 +281,7 @@ struct LayerInspector: View {
                             setRadii(radii)
                         }
                     }
-                    .tip("Corner smoothing")
+                    .accessibilityLabel("Corner smoothing")
                 }
             }
         case .polygon(let sides, let corner):
@@ -347,7 +347,7 @@ struct LayerInspector: View {
             radii = [r.topLeft, r.topRight, r.bottomRight, r.bottomLeft]
         }
         let shared = radii.allSatisfy { $0 == radii.first } ? radii.first : nil
-        return OptionalField(icon: .cornerTopLeft, name: "Corner radius", value: shared, placeholder: radii.max() ?? 0, decimals: 1,
+        return OptionalField(icon: .cornerTopLeft, name: "Corner radius", tips: false, value: shared, placeholder: radii.max() ?? 0, decimals: 1,
                              accepts: { $0 >= 0 }) { v in
             guard let v else { return }
             if CornerEditing.hasCorners(layer) {
@@ -359,7 +359,7 @@ struct LayerInspector: View {
     }
 
     private func corner(_ icon: Icon, _ value: Double, _ set: @escaping (inout CornerRadii, Double) -> Void) -> some View {
-        UnitField(icon: icon, name: Self.cornerName(icon), value: value, decimals: 1, accepts: { $0 >= 0 }) { v in
+        UnitField(icon: icon, name: Self.cornerName(icon), tips: false, value: value, decimals: 1, accepts: { $0 >= 0 }) { v in
             guard case .rectangle(let radii) = layer.shapeGeometry else { return }
             var r = radii
             set(&r, v)
@@ -812,14 +812,14 @@ struct PictureFields: View {
                     UnitField(value: paint.tileScale * 100, decimals: 1, suffix: "%", accepts: { $0 > 0 }) { v in
                         edit("Tile Scale") { $0.tileScale = v / 100 }
                     }
-                    .tip("Tile size")
+                    .accessibilityLabel("Tile size")
                 }
             }
             LabeledRow(label: "Opacity") {
                 UnitField(value: paint.opacity * 100, decimals: 0, suffix: "%", accepts: { $0 >= 0 && $0 <= 100 }) { v in
                     edit("Image Opacity") { $0.opacity = v / 100 }
                 }
-                .tip("Opacity")
+                .accessibilityLabel("Opacity")
             }
         }
     }
@@ -1215,7 +1215,7 @@ struct PaintEditor: View {
                 controller.perform(.updateLayers(change(make(c))))
             }
             .frame(width: 58)
-            .tip("Opacity")
+            .accessibilityLabel("Opacity")
         }
     }
 }
@@ -1802,7 +1802,7 @@ struct EffectsSection: View {
                 editNoise(index) { set(&$0, next) }
             }
             .frame(width: Theme.labelWidth)
-            .tip("Opacity")
+            .accessibilityLabel("Opacity")
         }
     }
 

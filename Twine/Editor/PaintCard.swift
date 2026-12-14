@@ -83,14 +83,14 @@ struct PaintRow: View {
         if case .solid(let color) = paint {
             JoinedFields {
                 HexField(color: color, corner: 0, showsHash: false) { commit(.solid($0)) }
-                    .tip("Hex colour")
+                    .accessibilityLabel("Hex colour")
                 UnitField(corner: 0, value: color.a * 100, decimals: 0, suffix: "%", accepts: { $0 >= 0 && $0 <= 100 }) { v in
                     var c = color
                     c.a = v / 100
                     commit(.solid(c))
                 }
                 .frame(width: Theme.paintOpacity)
-                .tip("Opacity")
+                .accessibilityLabel("Opacity")
             }
         } else if let picture = paint.imagePaint {
             JoinedFields {
@@ -102,7 +102,7 @@ struct PaintRow: View {
                     controller.perform(.batch([.updateLayers([edited])], name: "Image Opacity"))
                 }
                 .frame(width: Theme.paintOpacity)
-                .tip("Opacity")
+                .accessibilityLabel("Opacity")
             }
         } else {
             kindButton
@@ -243,7 +243,7 @@ struct PaintCard: View {
                     setGradient { GradientEditing.moving(picked, in: $0, to: v / 100) }
                 }
                 .frame(width: Theme.stopField)
-                .tip("Stop position")
+                .accessibilityLabel("Stop position")
                 IconButton(icon: .minus, help: "Remove stop") {
                     guard let now = current?.paint.gradient, let fewer = GradientEditing.removing(picked, from: now) else { return }
                     pick(nil)

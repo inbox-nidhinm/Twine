@@ -94,7 +94,7 @@ struct StyleValueFields: View {
             }
         })
         StackedRow(label: "From", accessory: { clearButton(t.initial != nil) { editing("Starting Trim", Self.trim { a, _ in a.initial = nil }) } }) {
-            OptionalField(value: t.initial.map { $0.amount * 100 }, placeholder: from.amount * 100,
+            OptionalField(name: "Trim", value: t.initial.map { $0.amount * 100 }, placeholder: from.amount * 100,
                           decimals: 1, suffix: "%", accepts: Self.percent) { v in
                 editing("Starting Trim", Self.trim { a, _ in
                     a.initial = v.map { TrimRange(direction: a.end.direction, amount: $0 / 100) }
@@ -102,7 +102,7 @@ struct StyleValueFields: View {
             }
         }
         StackedRow(label: "To", swap: swap) {
-            UnitField(value: t.end.amount * 100, decimals: 1, suffix: "%", accepts: Self.percent) { v in
+            UnitField(name: "Trim", value: t.end.amount * 100, decimals: 1, suffix: "%", accepts: Self.percent) { v in
                 editing("Trim", Self.trim { a, _ in a.end.amount = v / 100 })
             }
         }
@@ -112,7 +112,7 @@ struct StyleValueFields: View {
 
     @ViewBuilder private func dash(_ d: DashAction) -> some View {
         LabeledRow(label: "Speed") {
-            UnitField(value: d.speed, decimals: 0, suffix: "px/s", accepts: { $0 >= 0 && $0 <= 100_000 }) { v in
+            UnitField(name: "Dash speed", value: d.speed, decimals: 0, suffix: "px/s", accepts: { $0 >= 0 && $0 <= 100_000 }) { v in
                 editing("Dash Speed", Self.dash { a, _ in a.speed = v })
             }
         }
@@ -249,13 +249,13 @@ struct StyleValueFields: View {
     @ViewBuilder private func backgroundBlur(_ b: BackgroundBlurAction) -> some View {
         let from = inherited?.backgroundBlur ?? BackgroundBlur.noBlur
         StackedRow(label: "From", accessory: { clearButton(b.initial != nil) { editing("Starting Blur", Self.backgroundBlur { a, _ in a.initial = nil }) } }) {
-            OptionalField(value: b.initial?.radius, placeholder: from.radius, decimals: 1, suffix: "px",
+            OptionalField(name: "Blur", value: b.initial?.radius, placeholder: from.radius, decimals: 1, suffix: "px",
                           accepts: { $0 >= 0 }) { v in
                 editing("Starting Blur", Self.backgroundBlur { a, st in
                     a.initial = v.map { BackgroundBlur(radius: $0, blend: (a.initial ?? st?.backgroundBlur ?? BackgroundBlur.noBlur).blend) }
                 })
             }
-            OptionalField(value: b.initial.map { $0.blend * 100 }, placeholder: from.blend * 100, suffix: "%",
+            OptionalField(name: "Blend", value: b.initial.map { $0.blend * 100 }, placeholder: from.blend * 100, suffix: "%",
                           accepts: Self.percent) { v in
                 editing("Starting Blur", Self.backgroundBlur { a, st in
                     a.initial = v.map { BackgroundBlur(radius: (a.initial ?? st?.backgroundBlur ?? BackgroundBlur.noBlur).radius, blend: $0 / 100) }
@@ -264,7 +264,7 @@ struct StyleValueFields: View {
         }
         // Blur in px, then blend in %: no room for their names beside the button.
         StackedRow(label: "To", swap: swap) {
-            UnitField(value: b.end.radius, decimals: 1, suffix: "px", accepts: { $0 >= 0 }) { v in
+            UnitField(name: "Blur", value: b.end.radius, decimals: 1, suffix: "px", accepts: { $0 >= 0 }) { v in
                 editing("Background Blur", Self.backgroundBlur { a, _ in a.end.radius = v })
             }
             UnitField(value: b.end.blend * 100, suffix: "%", accepts: Self.percent) { v in
@@ -299,24 +299,24 @@ struct StyleValueFields: View {
 
     @ViewBuilder private func letterSpacing(_ v: LetterSpacingAction) -> some View {
         StackedRow(label: "From", accessory: { clearButton(v.initial != nil) { editing("Starting Spacing", Self.letterSpacing { a, _ in a.initial = nil }) } }) {
-            OptionalField(value: v.initial, placeholder: inherited?.letterSpacing ?? 0, decimals: 1, suffix: "px") { x in
+            OptionalField(name: "Letter spacing", value: v.initial, placeholder: inherited?.letterSpacing ?? 0, decimals: 1, suffix: "px") { x in
                 editing("Starting Spacing", Self.letterSpacing { a, _ in a.initial = x })
             }
         }
         StackedRow(label: "To", swap: swap) {
-            UnitField(value: v.end, decimals: 1, suffix: "px") { x in editing("Letter Spacing", Self.letterSpacing { a, _ in a.end = x }) }
+            UnitField(name: "Letter spacing", value: v.end, decimals: 1, suffix: "px") { x in editing("Letter Spacing", Self.letterSpacing { a, _ in a.end = x }) }
         }
     }
 
     @ViewBuilder private func lineHeight(_ v: LineHeightAction) -> some View {
         StackedRow(label: "From", accessory: { clearButton(v.initial != nil) { editing("Starting Line Height", Self.lineHeight { a, _ in a.initial = nil }) } }) {
-            OptionalField(value: v.initial, placeholder: inherited?.lineHeight ?? 0, decimals: 1, suffix: "px",
+            OptionalField(name: "Line height", value: v.initial, placeholder: inherited?.lineHeight ?? 0, decimals: 1, suffix: "px",
                           accepts: { $0 > 0 }) { x in
                 editing("Starting Line Height", Self.lineHeight { a, _ in a.initial = x })
             }
         }
         StackedRow(label: "To", swap: swap) {
-            UnitField(value: v.end, decimals: 1, suffix: "px", accepts: { $0 > 0 }) { x in
+            UnitField(name: "Line height", value: v.end, decimals: 1, suffix: "px", accepts: { $0 > 0 }) { x in
                 editing("Line Height", Self.lineHeight { a, _ in a.end = x })
             }
         }
@@ -325,15 +325,15 @@ struct StyleValueFields: View {
     @ViewBuilder private func counter(_ c: CounterAction) -> some View {
         let found = NumberFormat.read(inherited?.text?.text ?? "")?.value ?? 0
         StackedRow(label: "From", accessory: { clearButton(c.from != nil) { editing("Counter", Self.counter { a, _ in a.from = nil }) } }) {
-            OptionalField(value: c.from, placeholder: found, decimals: 4) { x in
+            OptionalField(name: "Counter", value: c.from, placeholder: found, decimals: 4) { x in
                 editing("Counter", Self.counter { a, _ in a.from = x })
             }
         }
         StackedRow(label: "To", swap: swap) {
-            UnitField(value: c.to, decimals: 4) { x in editing("Counter", Self.counter { a, _ in a.to = x }) }
+            UnitField(name: "Counter", value: c.to, decimals: 4) { x in editing("Counter", Self.counter { a, _ in a.to = x }) }
         }
         StackedRow(label: "Step") {
-            UnitField(value: c.step, decimals: 4, accepts: { $0 > 0 }) { x in editing("Counter", Self.counter { a, _ in a.step = x }) }
+            UnitField(name: "Step", value: c.step, decimals: 4, accepts: { $0 > 0 }) { x in editing("Counter", Self.counter { a, _ in a.step = x }) }
         }
         SegmentRow(selection: c.transition, options: [.none, .fade, .slide], title: Self.transitionTitle) { t in
             editing("Counter", Self.counter { a, _ in a.transition = t })
@@ -491,7 +491,7 @@ struct StyleValueFields: View {
     @ViewBuilder private func play(_ p: PlayAction) -> some View {
         let length = controller.asset(ofLayer: action.targetLayerID)?.duration
         StackedRow(label: "Trim") {
-            UnitField(value: p.trimStart, decimals: 2, suffix: "s", accepts: { v in v >= 0 && (length.map { v < $0 } ?? true) }) { v in
+            UnitField(name: "Trim start", value: p.trimStart, decimals: 2, suffix: "s", accepts: { v in v >= 0 && (length.map { v < $0 } ?? true) }) { v in
                 controller.editActions("Trim") { a in
                     guard case .play(var play) = a.spec else { return }
                     play.trimStart = v
