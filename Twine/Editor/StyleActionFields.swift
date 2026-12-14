@@ -609,20 +609,17 @@ struct StyleValueFields: View {
     }
 
     /// A name over controls below it, with any button for them in the
-    /// button column. The swap button takes the column when nothing else
-    /// does, and otherwise sits just inside it.
+    /// button column. The swap button sits just after the name.
     private func sectionLabel<Accessory: View>(_ title: String, swap: (() -> Void)? = nil,
                                                @ViewBuilder accessory: () -> Accessory) -> some View {
-        HStack(spacing: Theme.space8) {
+        HStack(spacing: Theme.space2) {
             Text(title)
                 .font(ThemeFont.label)
                 .foregroundStyle(Theme.inkSecondary)
+            if let swap { SwapButton(action: swap) }
             Spacer(minLength: 0)
-            if let swap, Accessory.self != EmptyView.self { SwapButton(action: swap) }
         }
-        .rowButton {
-            if let swap, Accessory.self == EmptyView.self { SwapButton(action: swap) } else { accessory() }
-        }
+        .rowButton { accessory() }
         .frame(height: Theme.panelRow)
     }
 

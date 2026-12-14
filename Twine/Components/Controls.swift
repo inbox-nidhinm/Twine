@@ -752,8 +752,7 @@ struct StackedRow<Accessory: View, Content: View>: View {
     let label: String
     /// When set, the name is a menu of these, such as To or By.
     var menu: [MenuEntry]? = nil
-    /// Swaps an action's From and To: a button in the button column level
-    /// with the name, between the two rows.
+    /// Swaps an action's From and To: a button just after the name.
     var swap: (() -> Void)? = nil
     /// A button that acts on the fields, such as emptying them or linking
     /// them, in the button column level with them.
@@ -771,7 +770,7 @@ struct StackedRow<Accessory: View, Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.space6) {
-            HStack(spacing: Theme.space4) {
+            HStack(spacing: Theme.space2) {
                 if let menu {
                     MenuLabel(title: label, entries: menu)
                 } else {
@@ -780,9 +779,9 @@ struct StackedRow<Accessory: View, Content: View>: View {
                         .foregroundStyle(Theme.inkSecondary)
                         .lineLimit(1)
                 }
+                if let swap { SwapButton(action: swap) }
                 Spacer(minLength: 0)
             }
-            .rowButton { if let swap { SwapButton(action: swap) } }
             .frame(height: 14)
             if Accessory.self == EmptyView.self {
                 fields
