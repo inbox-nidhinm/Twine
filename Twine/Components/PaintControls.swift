@@ -93,14 +93,14 @@ struct ShadowControls: View {
                 .help("Shadow opacity")
             }
             HStack(spacing: Theme.space8) {
-                UnitField(unit: "X", value: shadow.offset.x, decimals: 1) { v in edit.commit(with { $0.offset.x = v }) }
-                UnitField(unit: "Y", value: shadow.offset.y, decimals: 1) { v in edit.commit(with { $0.offset.y = v }) }
+                UnitField(unit: "X", name: "Shadow offset X", value: shadow.offset.x, decimals: 1) { v in edit.commit(with { $0.offset.x = v }) }
+                UnitField(unit: "Y", name: "Shadow offset Y", value: shadow.offset.y, decimals: 1) { v in edit.commit(with { $0.offset.y = v }) }
             }
             HStack(spacing: Theme.space8) {
-                UnitField(unit: "Blur", value: shadow.blur, decimals: 1, accepts: { $0 >= 0 }) { v in
+                UnitField(icon: .layerBlur, name: "Blur", value: shadow.blur, decimals: 1, accepts: { $0 >= 0 }) { v in
                     edit.commit(with { $0.blur = v })
                 }
-                UnitField(unit: "Spread", value: shadow.spread, decimals: 1) { v in edit.commit(with { $0.spread = v }) }
+                UnitField(icon: .spread, name: "Spread", value: shadow.spread, decimals: 1) { v in edit.commit(with { $0.spread = v }) }
                     .help("Grows the shadow past the shape before it is blurred, or shrinks it with a negative number. Shapes only.")
             }
         }

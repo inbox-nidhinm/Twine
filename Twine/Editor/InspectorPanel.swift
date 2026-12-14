@@ -179,7 +179,7 @@ struct InspectorPanel: View {
                     .help("Scale down")
                 }
                 HStack(spacing: Theme.space8) {
-                    SharedField(unit: "R", layers: layers, controller: controller, suffix: "°",
+                    SharedField(icon: .angle, name: "Rotation", layers: layers, controller: controller, suffix: "°",
                                 get: { $0.transform.rotation }) { l, v in l.transform.rotation = v }
                         .help("Rotation in degrees, clockwise")
                     if cornered {
@@ -231,7 +231,9 @@ struct InspectorPanel: View {
 /// layer; a change typed with a sign first (`+10`, `*2`) goes to each from
 /// its own number.
 private struct SharedField: View {
-    let unit: String
+    var unit = ""
+    var icon: Icon? = nil
+    var name = ""
     let layers: [Layer]
     let controller: EditorController
     var suffix = ""
@@ -242,7 +244,7 @@ private struct SharedField: View {
     var body: some View {
         let values = layers.map(get)
         let alike = values.allSatisfy { abs($0 - values[0]) < 1e-9 }
-        UnitField(unit: unit, value: values[0], decimals: 1, suffix: suffix, accepts: accepts, mixed: !alike,
+        UnitField(unit: unit, icon: icon, name: name, value: values[0], decimals: 1, suffix: suffix, accepts: accepts, mixed: !alike,
                   commitEach: { change in
                       edit { l in
                           let v = change(get(l))
@@ -274,7 +276,7 @@ private struct SharedRadiusField: View {
     var body: some View {
         let values = layers.map(Self.radius)
         let alike = values.allSatisfy { abs($0 - values[0]) < 1e-9 }
-        UnitField(icon: .cornerTopLeft, value: values[0], decimals: 1, accepts: { $0 >= 0 }, mixed: !alike,
+        UnitField(icon: .cornerTopLeft, name: "Corner radius", value: values[0], decimals: 1, accepts: { $0 >= 0 }, mixed: !alike,
                   commitEach: { change in set { max(change(Self.radius($0)), 0) } }) { v in
             set { _ in v }
         }
@@ -340,14 +342,14 @@ struct CompositionSection: View {
                     MenuRow(label: "Frame rate", value: "\(composition.frameRate.label) fps", entries: rateEntries)
 
                     if customRate || !FrameRate.presets.contains(composition.frameRate) {
-                        UnitField(unit: "Custom", value: composition.frameRate.perSecond, decimals: 3, suffix: "fps",
+                        UnitField(icon: .frameRate, name: "Frame rate", value: composition.frameRate.perSecond, decimals: 3, suffix: "fps",
                                   accepts: { $0 >= 0.001 && $0 <= 1000 }) { v in
                             edit { $0.frameRate = Self.rate(from: v) }
                         }
                         .help("Frames a second")
                     }
 
-                    UnitField(unit: "Duration", value: composition.duration, decimals: 3, suffix: "s",
+                    UnitField(icon: .stopwatch, name: "Duration", value: composition.duration, decimals: 3, suffix: "s",
                               accepts: { $0 > 0 && $0 <= Composition.longest }) { v in
                         edit { $0.duration = v }
                     }

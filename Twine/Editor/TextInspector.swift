@@ -547,7 +547,7 @@ struct TextStrokeSection: View {
                             }
                         }, height: Theme.control)
                         .help("Whether the stroke sits centred on the letters' edges, inside them, or outside them")
-                        UnitField(value: stroke.width, decimals: 1, suffix: "px", accepts: { $0 >= 0 }) { v in
+                        UnitField(icon: .stroke, name: "Stroke width", value: stroke.width, decimals: 1, suffix: "px", accepts: { $0 >= 0 }) { v in
                             edit { $0.stroke?.width = v }
                         }
                         .help("Stroke width")

@@ -368,16 +368,21 @@ private struct Segment: View {
     }
 }
 
-/// A number with its name inside the box, such as `W 1920`.
+/// A number with what it is said at its start, such as `W 1920`: one or two
+/// letters or an icon (`FieldIdentifier`), never a word.
 ///
 /// Values arrive as a plain number and leave through `commit`, so every edit
 /// reaches the document as a command. The field never clamps to a slider's
 /// range: anything `accepts` allows is taken. A suffix such as `s` or `%` is
 /// shown after the number and may be typed or left off.
 struct UnitField: View {
+    /// One or two letters at its start, such as `W` or `SX`.
     var unit: String = ""
-    /// Drawn in place of the name, such as the arc on a joined arc field.
+    /// Drawn in place of the letters, such as the angle on a rotation.
     var icon: Icon? = nil
+    /// What the letters or the icon stand for: their tooltip, and what
+    /// VoiceOver calls the field.
+    var name: String = ""
     /// Square inside a `JoinedFields`, which rounds the whole.
     var corner: CGFloat = Theme.radiusControl
     let value: Double
@@ -399,21 +404,15 @@ struct UnitField: View {
     @State private var text = ""
     /// Counts commits, so the field can read the value back after each.
     @State private var commits = 0
+    /// The pointer is over the identifier's square, which then reads a
+    /// step darker.
+    @State private var overIdentifier = false
     @FocusState private var focused: Bool
     @Environment(\.scrubbing) private var scrubbing
 
     var body: some View {
-        HStack(spacing: Theme.space6) {
-            if let icon {
-                IconView(icon, size: Theme.iconRow)
-                    .foregroundStyle(Theme.inkTertiary)
-            } else if !unit.isEmpty {
-                // Never cut short: the number gives way first.
-                Text(unit)
-                    .font(ThemeFont.unit)
-                    .foregroundStyle(Theme.inkTertiary)
-                    .fixedSize()
-            }
+        HStack(spacing: Theme.space2) {
+            if identified { FieldIdentifier(letters: unit, icon: icon, name: saidName, lit: overIdentifier && !focused) }
             TextField("", text: $text)
                 .textFieldStyle(.plain)
                 .font(ThemeFont.label)
@@ -448,7 +447,7 @@ struct UnitField: View {
             // The unit stays put at the end, typed or not.
             if !suffix.isEmpty { UnitSuffix(suffix) }
         }
-        .modifier(FieldInsets(trailingPart: true))
+        .modifier(FieldInsets(identified: identified))
         .frame(height: Theme.control)
         .frame(maxWidth: .infinity)
         .fieldGround(corner: corner)
@@ -458,10 +457,14 @@ struct UnitField: View {
         .overlay {
             if !focused {
                 ScrubSurface(start: { value }, step: step ?? ScrubSurface.step(for: suffix), accepts: accepts,
-                             commit: commit, focus: { ScrubSurface.focus { focused = true } }, scrubbing: scrubbing)
+                             commit: commit, focus: { ScrubSurface.focus { focused = true } }, scrubbing: scrubbing,
+                             identifier: identified ? saidName : nil, over: { overIdentifier = $0 })
             }
         }
     }
+
+    private var identified: Bool { icon != nil || !unit.isEmpty }
+    private var saidName: String { name.isEmpty ? FieldIdentifier.usualName(of: unit) : name }
 
     /// The number alone: its unit is drawn beside it.
     private func format(_ v: Double) -> String {
@@ -575,8 +578,10 @@ struct UnitField: View {
 /// number empties it again.
 struct OptionalField: View {
     var unit: String = ""
-    /// Drawn in place of the name, as in `UnitField`.
+    /// Drawn in place of the letters, as in `UnitField`.
     var icon: Icon? = nil
+    /// The identifier's tooltip, as in `UnitField`.
+    var name: String = ""
     let value: Double?
     let placeholder: Double
     var decimals: Int = 0
@@ -591,21 +596,15 @@ struct OptionalField: View {
 
     @State private var text = ""
     @State private var commits = 0
+    /// The pointer is over the identifier's square, which then reads a
+    /// step darker.
+    @State private var overIdentifier = false
     @FocusState private var focused: Bool
     @Environment(\.scrubbing) private var scrubbing
 
     var body: some View {
-        HStack(spacing: Theme.space6) {
-            if let icon {
-                IconView(icon, size: Theme.iconRow)
-                    .foregroundStyle(Theme.inkTertiary)
-            } else if !unit.isEmpty {
-                // Never cut short: the number gives way first.
-                Text(unit)
-                    .font(ThemeFont.unit)
-                    .foregroundStyle(Theme.inkTertiary)
-                    .fixedSize()
-            }
+        HStack(spacing: Theme.space2) {
+            if identified { FieldIdentifier(letters: unit, icon: icon, name: saidName, lit: overIdentifier && !focused) }
             TextField("", text: $text, prompt: Text(mixed ? UnitField.mixedText : format(placeholder)).foregroundStyle(Theme.inkTertiary))
                 .textFieldStyle(.plain)
                 .font(ThemeFont.label)
@@ -631,8 +630,7 @@ struct OptionalField: View {
                 }
             if !suffix.isEmpty { UnitSuffix(suffix) }
         }
-        .padding(.leading, Theme.space10)
-        .padding(.trailing, Theme.space8)
+        .modifier(FieldInsets(identified: identified))
         .frame(height: Theme.control)
         .frame(maxWidth: .infinity)
         .fieldGround()
@@ -643,10 +641,14 @@ struct OptionalField: View {
             if !focused {
                 ScrubSurface(start: { value ?? placeholder }, step: step ?? ScrubSurface.step(for: suffix),
                              accepts: accepts, commit: { commit($0) },
-                             focus: { ScrubSurface.focus { focused = true } }, scrubbing: scrubbing)
+                             focus: { ScrubSurface.focus { focused = true } }, scrubbing: scrubbing,
+                             identifier: identified ? saidName : nil, over: { overIdentifier = $0 })
             }
         }
     }
+
+    private var identified: Bool { icon != nil || !unit.isEmpty }
+    private var saidName: String { name.isEmpty ? FieldIdentifier.usualName(of: unit) : name }
 
     private func format(_ v: Double) -> String {
         decimals == 0 ? String(Int(saturating: v.rounded())) : UnitField.trimmed(v, decimals)
@@ -1027,12 +1029,25 @@ extension View {
 
 /// Several fields joined into one box, as Figma's fill row holds a colour's
 /// hex and its opacity in one field. The fields inside draw no box of their
-/// own (`fieldGround` reads `joinedField`), so give them `corner: 0`.
+/// own (`fieldGround` reads `joinedField`), so give them `corner: 0`. A short
+/// faint line stands between one part and the next, so their numbers read
+/// apart (the user's request, 14 December 2026).
 struct JoinedFields<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        HStack(spacing: 0) { content() }
+        HStack(spacing: 0) {
+            Group(subviews: content()) { parts in
+                ForEach(Array(parts.enumerated()), id: \.element.id) { place, part in
+                    if place > 0 {
+                        RoundedRectangle(cornerRadius: Theme.hairline)
+                            .fill(Theme.borderHairline)
+                            .frame(width: Theme.hairline * 2, height: Theme.fieldDivider)
+                    }
+                    part
+                }
+            }
+        }
             .environment(\.joinedField, true)
             .fieldGround()
             .clipShape(RoundedRectangle(cornerRadius: Theme.radiusControl))
@@ -1044,7 +1059,8 @@ extension EnvironmentValues {
     @Entry var joinedField = false
 }
 
-/// A number field's unit, such as px or %, fixed at its end.
+/// A number field's unit, such as px or %, fixed at its end, the size of
+/// the number before it.
 struct UnitSuffix: View {
     let text: String
 
@@ -1052,7 +1068,7 @@ struct UnitSuffix: View {
 
     var body: some View {
         Text(text)
-            .font(ThemeFont.unit)
+            .font(ThemeFont.label)
             .foregroundStyle(Theme.inkTertiary)
             .lineLimit(1)
             .fixedSize()
@@ -1090,17 +1106,62 @@ private struct FieldGround: ViewModifier {
     }
 }
 
-/// A field's insets: 10 before its words and 8 after, as Figma's field
-/// has. Inside a `JoinedFields` the fields after the first sit closer, as
-/// the trailing part of one field (a fill's opacity after its hex).
+/// What a field is, said at its start: an icon, or one or two letters the
+/// size of the number, in a square as wide as the field is high. Whatever
+/// is in the square, the number after it starts at the same point, so a
+/// column of fields reads down one line (the user's request, 14 December
+/// 2026: names used to be words of any length in a smaller size). `name` is
+/// the tooltip over the square.
+struct FieldIdentifier: View {
+    var letters = ""
+    var icon: Icon? = nil
+    var name = ""
+    /// The pointer is over it.
+    var lit = false
+
+    var body: some View {
+        Group {
+            if let icon {
+                IconView(icon, size: Theme.iconField)
+            } else {
+                // Never cut short: the number gives way first.
+                Text(letters)
+                    .font(ThemeFont.label)
+                    .fixedSize()
+            }
+        }
+        .foregroundStyle(lit ? Theme.inkSecondary : Theme.inkTertiary)
+        .frame(width: Theme.control, height: Theme.control)
+        // While the field is typed in. Otherwise the drag surface lies over
+        // it, and shows the same words itself (`ScrubView`).
+        .help(name)
+        .accessibilityLabel(name)
+    }
+
+    /// What letters that mean one thing everywhere stand for, where a field
+    /// gives no name of its own. X, Y, Z and R mean different things from
+    /// row to row, so they have none.
+    static func usualName(of letters: String) -> String {
+        switch letters {
+        case "W": "Width"
+        case "H": "Height"
+        case "SX": "Horizontal scale"
+        case "SY": "Vertical scale"
+        default: ""
+        }
+    }
+}
+
+/// A field's insets: its identifier's square sits flush with the start of
+/// the box, a field without one starts 10 in, and both end 8 from the end,
+/// as the parts of a `JoinedFields` do too.
 struct FieldInsets: ViewModifier {
-    var trailingPart = false
-    @Environment(\.joinedField) private var joined
+    var identified = false
 
     func body(content: Content) -> some View {
         content
-            .padding(.leading, joined ? (trailingPart ? Theme.space6 : Theme.space10) : Theme.space10)
-            .padding(.trailing, joined && !trailingPart ? 0 : Theme.space8)
+            .padding(.leading, identified ? 0 : Theme.space10)
+            .padding(.trailing, Theme.space8)
     }
 }
 
@@ -1146,6 +1207,11 @@ struct ScrubSurface: NSViewRepresentable {
     let commit: (Double) -> Void
     let focus: () -> Void
     let scrubbing: Scrubbing?
+    /// The name of the field's identifier, when it has one: the tooltip
+    /// over its square, the first `Theme.control` of the field.
+    var identifier: String? = nil
+    /// Told as the pointer comes onto the identifier's square and leaves it.
+    var over: ((Bool) -> Void)? = nil
 
     /// Seconds move by hundredths a point; everything else by whole units:
     /// pixels, degrees, percent.
@@ -1197,7 +1263,14 @@ final class ClickToTypeView: NSView {
 }
 
 final class ScrubView: NSView {
-    var surface: ScrubSurface?
+    var surface: ScrubSurface? {
+        didSet { if surface?.identifier != oldValue?.identifier { setIdentifierTip() } }
+    }
+
+    /// The tooltip over the identifier's square.
+    private var tip: NSView.ToolTipTag?
+    private var tipWidth: CGFloat = 0
+    private var isOverIdentifier = false
 
     private var pressX: CGFloat = 0
     private var lastX: CGFloat = 0
@@ -1216,14 +1289,52 @@ final class ScrubView: NSView {
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         trackingAreas.forEach(removeTrackingArea)
-        addTrackingArea(NSTrackingArea(rect: .zero, options: [.cursorUpdate, .mouseMoved, .activeInKeyWindow, .inVisibleRect],
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.cursorUpdate, .mouseMoved, .mouseEnteredAndExited,
+                                                              .activeInKeyWindow, .inVisibleRect],
                                        owner: self))
     }
 
     // SwiftUI puts its arrow back as the pointer moves, so the pointer is set
     // on every move, not only by a cursor rect.
     override func cursorUpdate(with event: NSEvent) { Cursors.resizeHorizontal.set() }
-    override func mouseMoved(with event: NSEvent) { Cursors.resizeHorizontal.set() }
+    override func mouseMoved(with event: NSEvent) {
+        Cursors.resizeHorizontal.set()
+        followIdentifier(event)
+    }
+
+    override func mouseEntered(with event: NSEvent) { followIdentifier(event) }
+    override func mouseExited(with event: NSEvent) { setOverIdentifier(false) }
+
+    /// The identifier's square: the start of the field, as wide as it is
+    /// high.
+    private var identifierSquare: NSRect {
+        NSRect(x: 0, y: 0, width: min(Theme.control, bounds.width), height: bounds.height)
+    }
+
+    private func followIdentifier(_ event: NSEvent) {
+        setOverIdentifier(surface?.identifier != nil && identifierSquare.contains(convert(event.locationInWindow, from: nil)))
+    }
+
+    private func setOverIdentifier(_ now: Bool) {
+        guard now != isOverIdentifier else { return }
+        isOverIdentifier = now
+        surface?.over?(now)
+    }
+
+    /// The identifier's name as the tooltip over its square only, so the
+    /// rest of the field keeps the tooltip that explains it.
+    private func setIdentifierTip() {
+        if let tip { removeToolTip(tip) }
+        tip = nil
+        tipWidth = bounds.width
+        guard let name = surface?.identifier, !name.isEmpty, bounds.width > 0 else { return }
+        tip = addToolTip(identifierSquare, owner: name as NSString, userData: nil)
+    }
+
+    override func layout() {
+        super.layout()
+        if bounds.width != tipWidth { setIdentifierTip() }
+    }
 
     override func mouseDown(with event: NSEvent) {
         pressX = event.locationInWindow.x

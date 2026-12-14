@@ -23,7 +23,7 @@ struct PosterizeRateFields: View {
         }
         .help("How many times a second the layer moves while this runs. Each of these holds every pose for the same number of the project's frames.")
         if custom || !isEven {
-            UnitField(unit: "Custom", value: posterize.rate, decimals: 3, suffix: "fps",
+            UnitField(icon: .frameRate, name: "Frame rate", value: posterize.rate, decimals: 3, suffix: "fps",
                       accepts: { PosterizeTime.rates.contains($0) }) { v in
                 set(v)
             }

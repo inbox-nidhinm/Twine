@@ -426,7 +426,7 @@ private struct TimingFields: View {
         // Each on a row of its own with its name inside, as Design's fields
         // have theirs: side by side, the names cut the numbers short.
         VStack(spacing: Theme.space8) {
-            UnitField(unit: "Start", value: frames ? Double(rate.frame(at: first.start)) : first.start,
+            UnitField(icon: .spanStart, name: "Start", value: frames ? Double(rate.frame(at: first.start)) : first.start,
                       decimals: frames ? 0 : 2, suffix: frames ? "f" : "s", accepts: { $0 >= 0 },
                       mixed: actions.shared(\.start) == nil) { v in
                 let t = rate.snapped(frames ? rate.time(ofFrame: Int(v.rounded())) : v)
@@ -434,7 +434,7 @@ private struct TimingFields: View {
             }
             .help("When it starts, from the beginning of the animation.")
             if !first.spec.kind.isAlwaysInstant {
-                UnitField(unit: "Duration", value: frames ? Double(rate.frame(at: first.duration)) : first.duration,
+                UnitField(icon: .stopwatch, name: "Duration", value: frames ? Double(rate.frame(at: first.duration)) : first.duration,
                           decimals: frames ? 0 : 2, suffix: frames ? "f" : "s", accepts: { $0 >= 0 },
                           mixed: actions.shared(\.duration) == nil) { v in
                     let d = rate.snapped(frames ? rate.time(ofFrame: Int(v.rounded())) : v)
@@ -695,14 +695,14 @@ private struct ValueFields: View {
         let from = inherited?.scale ?? .one
         StackedRow(label: "From", accessory: { clearButton(s.initial != nil) { editScale("Starting Value") { s, _ in s.initial = nil } } }) {
             if s.isLinked {
-                OptionalField(unit: "S", value: scales { $0.initial?.x } ? nil : s.initial.map { $0.x * 100 }, placeholder: from.x * 100, decimals: 1, suffix: "%", mixed: scales { $0.initial?.x }) { v in
+                OptionalField(icon: .scale, name: "Scale", value: scales { $0.initial?.x } ? nil : s.initial.map { $0.x * 100 }, placeholder: from.x * 100, decimals: 1, suffix: "%", mixed: scales { $0.initial?.x }) { v in
                     editScale("Starting Value") { s, _ in s.initial = v.map { Vec2($0 / 100, $0 / 100) } }
                 }
             } else {
-                OptionalField(unit: "X", value: scales { $0.initial?.x } ? nil : s.initial.map { $0.x * 100 }, placeholder: from.x * 100, decimals: 1, suffix: "%", mixed: scales { $0.initial?.x }) { v in
+                OptionalField(unit: "SX", value: scales { $0.initial?.x } ? nil : s.initial.map { $0.x * 100 }, placeholder: from.x * 100, decimals: 1, suffix: "%", mixed: scales { $0.initial?.x }) { v in
                     editScale("Starting Value") { s, st in s.initial = v.map { Vec2($0 / 100, (s.initial ?? st.scale).y) } }
                 }
-                OptionalField(unit: "Y", value: scales { $0.initial?.y } ? nil : s.initial.map { $0.y * 100 }, placeholder: from.y * 100, decimals: 1, suffix: "%", mixed: scales { $0.initial?.y }) { v in
+                OptionalField(unit: "SY", value: scales { $0.initial?.y } ? nil : s.initial.map { $0.y * 100 }, placeholder: from.y * 100, decimals: 1, suffix: "%", mixed: scales { $0.initial?.y }) { v in
                     editScale("Starting Value") { s, st in s.initial = v.map { Vec2((s.initial ?? st.scale).x, $0 / 100) } }
                 }
             }
@@ -717,12 +717,12 @@ private struct ValueFields: View {
             }
         }) {
             if s.isLinked {
-                UnitField(unit: "S", value: s.end.x * 100, decimals: 1, suffix: "%", mixed: scales { $0.end.x }) { v in
+                UnitField(icon: .scale, name: "Scale", value: s.end.x * 100, decimals: 1, suffix: "%", mixed: scales { $0.end.x }) { v in
                     editScale("Scale") { s, _ in s.end = Vec2(v / 100, v / 100) }
                 }
             } else {
-                UnitField(unit: "X", value: s.end.x * 100, decimals: 1, suffix: "%", mixed: scales { $0.end.x }) { v in editScale("Scale") { s, _ in s.end.x = v / 100 } }
-                UnitField(unit: "Y", value: s.end.y * 100, decimals: 1, suffix: "%", mixed: scales { $0.end.y }) { v in editScale("Scale") { s, _ in s.end.y = v / 100 } }
+                UnitField(unit: "SX", value: s.end.x * 100, decimals: 1, suffix: "%", mixed: scales { $0.end.x }) { v in editScale("Scale") { s, _ in s.end.x = v / 100 } }
+                UnitField(unit: "SY", value: s.end.y * 100, decimals: 1, suffix: "%", mixed: scales { $0.end.y }) { v in editScale("Scale") { s, _ in s.end.y = v / 100 } }
             }
         }
         .help(s.mode == .to ? "The scale it ends at." : "What it multiplies the starting scale by.")
@@ -740,13 +740,13 @@ private struct ValueFields: View {
 
     @ViewBuilder private func rotate(_ r: RotateAction) -> some View {
         StackedRow(label: "From", accessory: { clearButton(r.initial != nil) { editRotate("Starting Value") { $0.initial = nil } } }) {
-            OptionalField(unit: "R", value: rotates { $0.initial } ? nil : r.initial, placeholder: inherited?.rotation ?? 0, decimals: 1, suffix: "°", mixed: rotates { $0.initial }) { v in
+            OptionalField(icon: .angle, name: "Rotation", value: rotates { $0.initial } ? nil : r.initial, placeholder: inherited?.rotation ?? 0, decimals: 1, suffix: "°", mixed: rotates { $0.initial }) { v in
                 editRotate("Starting Value") { $0.initial = v }
             }
         }
         .help("The angle it starts at. Empty starts from the layer's angle when the action begins.")
         StackedRow(label: r.mode == .to ? "To" : "By", menu: modeEntries(r.mode), swap: swap) {
-            UnitField(unit: "R", value: r.end, decimals: 1, suffix: "°", mixed: rotates { $0.end }) { v in editRotate("Rotate") { $0.end = v } }
+            UnitField(icon: .angle, name: "Rotation", value: r.end, decimals: 1, suffix: "°", mixed: rotates { $0.end }) { v in editRotate("Rotate") { $0.end = v } }
         }
         .help(r.mode == .to ? "The angle it ends at. 720° spins twice." : "How far it turns. Negative turns anticlockwise.")
     }
@@ -994,41 +994,41 @@ private struct ValueFields: View {
                 Text("Isometric").font(ThemeFont.label).foregroundStyle(Theme.inkSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                OptionalField(unit: "Distance", value: space?.distance, placeholder: placeholder.distance, decimals: 0,
+                OptionalField(icon: .camera, name: "Camera distance", value: space?.distance, placeholder: placeholder.distance, decimals: 0,
                               suffix: "px", accepts: { $0 >= 1 }) { v in set { $0.distance = v ?? placeholder.distance } }
                     .help("How far in front of the frame the camera is. Nearer makes the perspective stronger.")
             }
         } else {
             if !isometric {
             HStack(spacing: Theme.space8) {
-                OptionalField(unit: "X", value: space.map { $0.vanishingPoint.x * 100 }, placeholder: placeholder.vanishingPoint.x * 100,
+                OptionalField(unit: "X", name: "Vanishing point X", value: space.map { $0.vanishingPoint.x * 100 }, placeholder: placeholder.vanishingPoint.x * 100,
                               decimals: 0, suffix: "%") { v in set { $0.vanishingPoint.x = (v ?? placeholder.vanishingPoint.x * 100) / 100 } }
                     .help("Where across the frame the camera looks straight at")
-                OptionalField(unit: "Y", value: space.map { $0.vanishingPoint.y * 100 }, placeholder: placeholder.vanishingPoint.y * 100,
+                OptionalField(unit: "Y", name: "Vanishing point Y", value: space.map { $0.vanishingPoint.y * 100 }, placeholder: placeholder.vanishingPoint.y * 100,
                               decimals: 0, suffix: "%") { v in set { $0.vanishingPoint.y = (v ?? placeholder.vanishingPoint.y * 100) / 100 } }
                     .help("Where down the frame the camera looks straight at")
             }
             }
             HStack(spacing: Theme.space8) {
-                OptionalField(unit: "Orbit X", value: space?.orbit.x, placeholder: placeholder.orbit.x, decimals: 1,
+                OptionalField(unit: "X", name: "Orbit X", value: space?.orbit.x, placeholder: placeholder.orbit.x, decimals: 1,
                               suffix: "°") { v in set { $0.orbit.x = v ?? placeholder.orbit.x } }
                     .help("Tips the whole space about the frame's middle")
-                OptionalField(unit: "Y", value: space?.orbit.y, placeholder: placeholder.orbit.y, decimals: 1,
+                OptionalField(unit: "Y", name: "Orbit Y", value: space?.orbit.y, placeholder: placeholder.orbit.y, decimals: 1,
                               suffix: "°") { v in set { $0.orbit.y = v ?? placeholder.orbit.y } }
                     .help("Turns the whole space about the frame's middle: 360° spins a ring once")
             }
             HStack(spacing: Theme.space8) {
-                OptionalField(unit: "Fade", value: space.map { $0.depthFade * 100 }, placeholder: placeholder.depthFade * 100,
+                OptionalField(icon: .opacity, name: "Depth fade", value: space.map { $0.depthFade * 100 }, placeholder: placeholder.depthFade * 100,
                               decimals: 0, suffix: "%", accepts: { $0 >= 0 && $0 <= 100 }) { v in
                     set { $0.depthFade = (v ?? placeholder.depthFade * 100) / 100 }
                 }
                 .help("Depth fade: how much fainter layers grow behind the frame")
-                OptionalField(unit: "Blur", value: space?.depthBlur, placeholder: placeholder.depthBlur, decimals: 1,
+                OptionalField(icon: .layerBlur, name: "Depth blur", value: space?.depthBlur, placeholder: placeholder.depthBlur, decimals: 1,
                               suffix: "px", accepts: { $0 >= 0 }) { v in set { $0.depthBlur = v ?? placeholder.depthBlur } }
                     .help("Depth blur: how much blurrier layers grow behind the frame")
             }
             HStack(spacing: Theme.space8) {
-                OptionalField(unit: "Backs", value: space.map { $0.backOpacity * 100 }, placeholder: placeholder.backOpacity * 100,
+                OptionalField(icon: .flipHorizontal, name: "Backs", value: space.map { $0.backOpacity * 100 }, placeholder: placeholder.backOpacity * 100,
                               decimals: 0, suffix: "%", accepts: { $0 >= 0 && $0 <= 100 }) { v in
                     set { $0.backOpacity = (v ?? placeholder.backOpacity * 100) / 100 }
                 }

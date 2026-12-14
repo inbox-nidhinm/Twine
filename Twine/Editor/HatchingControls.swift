@@ -19,7 +19,7 @@ struct HatchingRows<Eye: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.space8) {
             HStack(spacing: Theme.space8) {
-                UnitField(unit: "Gap", value: hatching.gap, decimals: 1, step: 0.1) { v in
+                UnitField(icon: .gap, name: "Line gap", value: hatching.gap, decimals: 1, step: 0.1) { v in
                     HatchingEdit.commit(controller, ids, index) { $0.gap = HatchingEdit.held(v, \.gap) }
                 }
                 .help("Line gap: pixels from one line to the next, the same on every layer whatever its size")

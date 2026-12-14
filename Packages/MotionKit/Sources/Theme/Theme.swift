@@ -503,6 +503,11 @@ public enum Theme {
     /// for ticks and chevrons.
     public static let iconRow: CGFloat = 16
     public static let iconSmall: CGFloat = 13
+    /// The icon in a field's identifier square, the height of the letters
+    /// it stands beside.
+    public static let iconField: CGFloat = 12
+    /// The short line between the parts of a joined field: half its height.
+    public static let fieldDivider: CGFloat = 14
     /// The small swatches a closed Selection colours section shows in its
     /// header, as Figma's do.
     public static let swatchPeek: CGFloat = 16

@@ -51,7 +51,7 @@ struct TemplateSection: View {
         }
         .help("The cards' shape: Auto takes each picture's own.")
         HStack(spacing: Theme.space8) {
-            UnitField(unit: "Radius", value: setup.cornerRadius * 100, decimals: 0, suffix: "%", accepts: { $0 >= 0 && $0 <= 50 }) { v in
+            UnitField(icon: .cornerTopLeft, name: "Corner radius", value: setup.cornerRadius * 100, decimals: 0, suffix: "%", accepts: { $0 >= 0 && $0 <= 50 }) { v in
                 controller.editTemplate(layer.id) { $0.cornerRadius = v / 100 }
             }
             .help("How round the cards' corners are, as a share of their shorter side.")

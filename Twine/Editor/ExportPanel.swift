@@ -144,7 +144,7 @@ struct ExportPanel: View {
                 MenuField(value: sizeTitle, entries: sizeEntries)
             }
             if typesSize && !settings.format.isLottie {
-                UnitField(unit: "Scale", value: shownPercent, decimals: 1, suffix: "%",
+                UnitField(icon: .scale, name: "Export scale", value: shownPercent, decimals: 1, suffix: "%",
                           accepts: { $0 >= ExportSettings.minScale * 100 && $0 <= largestPercent + 1e-9 }) { v in
                     session.settings.scale = v / 100
                 }
@@ -173,13 +173,13 @@ struct ExportPanel: View {
             MenuRow(label: "Range", value: session.range == nil ? "Whole animation" : "Part of the animation", entries: rangeEntries)
             if let range = session.range {
                 HStack(spacing: Theme.space8) {
-                    UnitField(unit: "From", value: range.lowerBound, decimals: 2, suffix: "s",
+                    UnitField(icon: .spanStart, name: "From", value: range.lowerBound, decimals: 2, suffix: "s",
                               accepts: { $0 >= 0 && $0 < range.upperBound }) { v in
                         // Snapping to a frame can round up to the end.
                         let from = snapped(v)
                         if from < range.upperBound { session.range = from...range.upperBound }
                     }
-                    UnitField(unit: "To", value: range.upperBound, decimals: 2, suffix: "s",
+                    UnitField(icon: .spanEnd, name: "To", value: range.upperBound, decimals: 2, suffix: "s",
                               accepts: { $0 > range.lowerBound }) { v in
                         let to = min(snapped(v), composition.duration)
                         if to > range.lowerBound { session.range = range.lowerBound...to }

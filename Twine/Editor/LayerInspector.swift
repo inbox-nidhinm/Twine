@@ -190,7 +190,7 @@ struct LayerInspector: View {
     }
 
     private var rotationField: some View {
-        UnitField(unit: "R", value: t.rotation, decimals: 1, suffix: "°") { v in
+        UnitField(icon: .angle, name: "Rotation", value: t.rotation, decimals: 1, suffix: "°") { v in
             controller.edit(layer.id) { l in l.transform.rotation = v }
         }
         .help("Rotation in degrees, clockwise")
@@ -294,7 +294,7 @@ struct LayerInspector: View {
         case .polygon(let sides, let corner):
             VStack(alignment: .leading, spacing: Theme.space8) {
                 rotationAndRadius
-                UnitField(unit: "Sides", value: Double(sides), step: 0.2, accepts: { $0 >= 3 && $0 <= 60 }) { v in
+                UnitField(icon: .polygon, name: "Sides", value: Double(sides), step: 0.2, accepts: { $0 >= 3 && $0 <= 60 }) { v in
                     setGeometry(.polygon(sides: Int(v.rounded()), cornerRadius: corner))
                 }
                 .help("How many sides, from 3 to 60")
@@ -303,11 +303,11 @@ struct LayerInspector: View {
             VStack(alignment: .leading, spacing: Theme.space8) {
                 rotationAndRadius
                 HStack(spacing: Theme.space8) {
-                    UnitField(unit: "Points", value: Double(points), step: 0.2, accepts: { $0 >= 3 && $0 <= 60 }) { v in
+                    UnitField(icon: .star, name: "Points", value: Double(points), step: 0.2, accepts: { $0 >= 3 && $0 <= 60 }) { v in
                         setGeometry(.star(points: Int(v.rounded()), innerRadius: inner, cornerRadius: corner))
                     }
                     .help("How many points, from 3 to 60")
-                    UnitField(unit: "Inner", value: inner * 100, decimals: 1, suffix: "%", accepts: { $0 >= 0 }) { v in
+                    UnitField(icon: .innerRadius, name: "Inner radius", value: inner * 100, decimals: 1, suffix: "%", accepts: { $0 >= 0 }) { v in
                         setGeometry(.star(points: points, innerRadius: v / 100, cornerRadius: corner))
                     }
                     .help("How far in the inner points sit, as a share of the outer ones")
@@ -318,7 +318,7 @@ struct LayerInspector: View {
             // One joined field, as Figma has it: where the slice starts, how
             // much of a full turn it sweeps, and the hole in the middle.
             JoinedFields {
-                UnitField(icon: .arc, corner: 0, value: arc.start, decimals: 1, suffix: "°") { v in
+                UnitField(icon: .arc, name: "Arc start", corner: 0, value: arc.start, decimals: 1, suffix: "°") { v in
                     setGeometry(.ellipse(arc: EllipseArc(start: v, end: v + (arc.end - arc.start), innerRadius: arc.innerRadius)))
                 }
                 .help("Start: where the slice begins, in degrees clockwise from three o'clock")
@@ -358,7 +358,7 @@ struct LayerInspector: View {
             radii = [r.topLeft, r.topRight, r.bottomRight, r.bottomLeft]
         }
         let shared = radii.allSatisfy { $0 == radii.first } ? radii.first : nil
-        return OptionalField(icon: .cornerTopLeft, value: shared, placeholder: radii.max() ?? 0, decimals: 1,
+        return OptionalField(icon: .cornerTopLeft, name: "Corner radius", value: shared, placeholder: radii.max() ?? 0, decimals: 1,
                              accepts: { $0 >= 0 }) { v in
             guard let v else { return }
             if CornerEditing.hasCorners(layer) {
@@ -371,11 +371,20 @@ struct LayerInspector: View {
     }
 
     private func corner(_ icon: Icon, _ value: Double, _ set: @escaping (inout CornerRadii, Double) -> Void) -> some View {
-        UnitField(icon: icon, value: value, decimals: 1, accepts: { $0 >= 0 }) { v in
+        UnitField(icon: icon, name: Self.cornerName(icon), value: value, decimals: 1, accepts: { $0 >= 0 }) { v in
             guard case .rectangle(let radii) = layer.shapeGeometry else { return }
             var r = radii
             set(&r, v)
             setRadii(r)
+        }
+    }
+
+    private static func cornerName(_ icon: Icon) -> String {
+        switch icon {
+        case .cornerTopLeft: "Top left corner"
+        case .cornerTopRight: "Top right corner"
+        case .cornerBottomLeft: "Bottom left corner"
+        default: "Bottom right corner"
         }
     }
 
@@ -977,7 +986,7 @@ struct StrokeSection: View {
                             }, height: Theme.control)
                             .help("Whether the stroke sits centred on the edge, inside it, or outside it")
                         }
-                        UnitField(value: stroke.width, decimals: 1, suffix: "px", accepts: { $0 >= 0 }) { v in
+                        UnitField(icon: .stroke, name: "Stroke width", value: stroke.width, decimals: 1, suffix: "px", accepts: { $0 >= 0 }) { v in
                             editShape { s in if s.strokes.indices.contains(i) { s.strokes[i].width = v } }
                         }
                         .help("Stroke width")
@@ -1046,8 +1055,8 @@ enum StrokeLine: CaseIterable {
 extension StrokeSettings {
     /// One side's width. Sides that differ make a solid border of its own
     /// widths; set them alike again and it is one stroke as before.
-    fileprivate func side(_ unit: String, _ value: Double, _ name: String, _ path: WritableKeyPath<StrokeSides, Double>) -> some View {
-        UnitField(unit: unit, value: value, decimals: 1, accepts: { $0 >= 0 }) { v in
+    fileprivate func side(_ icon: Icon, _ value: Double, _ name: String, _ path: WritableKeyPath<StrokeSides, Double>) -> some View {
+        UnitField(icon: icon, name: name, value: value, decimals: 1, accepts: { $0 >= 0 }) { v in
             edit { s in
                 var sides = s.sides ?? StrokeSides(all: s.width)
                 sides[keyPath: path] = v
@@ -1091,12 +1100,12 @@ private struct StrokeSettings: View {
                 titled("Sides") {
                     VStack(spacing: Theme.space8) {
                         HStack(spacing: Theme.space8) {
-                            side("T", sides.top, "Top", \.top)
-                            side("R", sides.right, "Right", \.right)
+                            side(.sideTop, sides.top, "Top", \.top)
+                            side(.sideRight, sides.right, "Right", \.right)
                         }
                         HStack(spacing: Theme.space8) {
-                            side("B", sides.bottom, "Bottom", \.bottom)
-                            side("L", sides.left, "Left", \.left)
+                            side(.sideBottom, sides.bottom, "Bottom", \.bottom)
+                            side(.sideLeft, sides.left, "Left", \.left)
                         }
                     }
                 }
@@ -1132,16 +1141,16 @@ private struct StrokeSettings: View {
             switch StrokeLine.of(stroke) {
             case .dashed:
                 HStack(spacing: Theme.space8) {
-                    UnitField(unit: "Dash", value: stroke.dashPattern.first ?? 0, decimals: 1, accepts: { $0 > 0 }) { v in
+                    UnitField(icon: .dash, name: "Dash", value: stroke.dashPattern.first ?? 0, decimals: 1, accepts: { $0 > 0 }) { v in
                         edit { s in s.dashPattern = [v, s.gap] }
                     }
-                    UnitField(unit: "Gap", value: stroke.gap, decimals: 1, accepts: { $0 >= 0 }) { v in
+                    UnitField(icon: .gap, name: "Gap", value: stroke.gap, decimals: 1, accepts: { $0 >= 0 }) { v in
                         edit { s in s.dashPattern = [s.dashPattern.first ?? v, v] }
                     }
                 }
                 .help("Dash and gap lengths in pixels")
             case .dotted:
-                UnitField(unit: "Gap", value: stroke.gap, decimals: 1, accepts: { $0 >= 0 }) { v in
+                UnitField(icon: .gap, name: "Gap", value: stroke.gap, decimals: 1, accepts: { $0 >= 0 }) { v in
                     edit { s in s.dashPattern = [0, v] }
                 }
                 .help("The space between dots, in pixels")
@@ -1343,7 +1352,7 @@ private struct SpaceRows: View {
             .help("Perspective: nearer is larger. Isometric: seen from infinitely far, nothing grows or shrinks with depth.")
             if !space.isIsometric {
                 HStack(spacing: Theme.space8) {
-                    UnitField(unit: "Distance", value: space.distance, decimals: 0, suffix: "px", accepts: { $0 >= 1 }) { v in
+                    UnitField(icon: .camera, name: "Camera distance", value: space.distance, decimals: 0, suffix: "px", accepts: { $0 >= 1 }) { v in
                         edit { $0.distance = v }
                     }
                     .help("How far in front of the frame the camera is. Nearer makes the perspective stronger.")
@@ -1369,18 +1378,18 @@ private struct SpaceRows: View {
                     .help("Turns the whole space about the frame's middle, the right going away, as if the camera went round it")
             }
             HStack(spacing: Theme.space8) {
-                UnitField(unit: "Fade", value: space.depthFade * 100, decimals: 0, suffix: "%",
+                UnitField(icon: .opacity, name: "Depth fade", value: space.depthFade * 100, decimals: 0, suffix: "%",
                           accepts: { $0 >= 0 && $0 <= 100 }) { v in
                     edit { $0.depthFade = v / 100 }
                 }
                 .help("Depth fade: how much fainter layers grow behind the frame, all of it a frame's length back")
-                UnitField(unit: "Blur", value: space.depthBlur, decimals: 1, suffix: "px", accepts: { $0 >= 0 }) { v in
+                UnitField(icon: .layerBlur, name: "Depth blur", value: space.depthBlur, decimals: 1, suffix: "px", accepts: { $0 >= 0 }) { v in
                     edit { $0.depthBlur = v }
                 }
                 .help("Depth blur: how much blurrier layers grow behind the frame, all of it a frame's length back")
             }
             HStack(spacing: Theme.space8) {
-                UnitField(unit: "Backs", value: space.backOpacity * 100, decimals: 0, suffix: "%",
+                UnitField(icon: .flipHorizontal, name: "Backs", value: space.backOpacity * 100, decimals: 0, suffix: "%",
                           accepts: { $0 >= 0 && $0 <= 100 }) { v in
                     edit { $0.backOpacity = v / 100 }
                 }
@@ -1636,7 +1645,7 @@ struct EffectsSection: View {
             // Depth only matters once it is tilted, and not in a frame in
             // 3D, whose camera it is seen through.
             if t.tilt.isTilted, controller.project.space3D(holding: layer.id) == nil {
-                UnitField(unit: "Depth", value: t.tilt.depth, decimals: 0, suffix: "px", accepts: { $0 > 1 }) { v in
+                UnitField(icon: .depth, name: "Depth", value: t.tilt.depth, decimals: 0, suffix: "px", accepts: { $0 > 1 }) { v in
                     controller.edit(layer.id) { l in l.transform.tilt.depth = v }
                 }
                 .help("How far away it is seen from. Nearer makes the perspective stronger.")
@@ -1668,16 +1677,16 @@ struct EffectsSection: View {
                 }
                 .rowButton { eyeButton(effect, index) }
                 HStack(spacing: Theme.space8) {
-                    field(index, "X", s.offset.x) { sh, v in
+                    field(index, "X", name: "Shadow offset X", s.offset.x) { sh, v in
                         sh.offset = Vec2(v, sh.offset.y)
                     }
-                    field(index, "Y", s.offset.y) { sh, v in
+                    field(index, "Y", name: "Shadow offset Y", s.offset.y) { sh, v in
                         sh.offset = Vec2(sh.offset.x, v)
                     }
                 }
                 HStack(spacing: Theme.space8) {
-                    field(index, "Blur", s.blur, min: 0) { sh, v in sh.blur = v }
-                    field(index, "Spread", s.spread) { sh, v in sh.spread = v }
+                    field(index, icon: .layerBlur, name: "Blur", s.blur, min: 0) { sh, v in sh.blur = v }
+                    field(index, icon: .spread, name: "Spread", s.spread) { sh, v in sh.spread = v }
                         .help("Grows the shadow past the shape before it is blurred, or shrinks it with a negative number. Shapes only.")
                 }
             case .layerBlur(let b):
@@ -1702,7 +1711,7 @@ struct EffectsSection: View {
                 }
             case .backgroundBlur(let b):
                 HStack(spacing: Theme.space8) {
-                    UnitField(unit: "Blur", value: b.radius, decimals: 1, accepts: { $0 >= 0 }) { v in
+                    UnitField(icon: .layerBlur, name: "Blur", value: b.radius, decimals: 1, accepts: { $0 >= 0 }) { v in
                         editBackgroundBlur(index) { $0.radius = v }
                     }
                     .help("How much the background behind the layer is blurred. It shows through where the fill is see-through.")
@@ -1729,7 +1738,7 @@ struct EffectsSection: View {
                     noiseColor(index, n.second, "Second Colour") { $0.second = $1 }
                 }
                 HStack(spacing: Theme.space8) {
-                    UnitField(unit: "Size", value: n.size, decimals: 1, step: 0.1, accepts: { $0 >= 0.25 && $0 <= 64 }) { v in
+                    UnitField(icon: .grain, name: "Grain size", value: n.size, decimals: 1, step: 0.1, accepts: { $0 >= 0.25 && $0 <= 64 }) { v in
                         editNoise(index) { $0.size = v }
                     }
                     .help("How big each grain is, in pixels")
@@ -1746,11 +1755,11 @@ struct EffectsSection: View {
                 }
             case .texture(let t):
                 HStack(spacing: Theme.space8) {
-                    UnitField(unit: "Size", value: t.size, decimals: 1, accepts: { $0 >= 0.5 && $0 <= 256 }) { v in
+                    UnitField(icon: .grain, name: "Grain size", value: t.size, decimals: 1, accepts: { $0 >= 0.5 && $0 <= 256 }) { v in
                         editTexture(index) { $0.size = v }
                     }
                     .help("The grain of the roughness: small is gritty, large is wavy")
-                    UnitField(unit: "Radius", value: t.radius, decimals: 1, accepts: { $0 >= 0 && $0 <= 200 }) { v in
+                    UnitField(icon: .spread, name: "Radius", value: t.radius, decimals: 1, accepts: { $0 >= 0 && $0 <= 200 }) { v in
                         editTexture(index) { $0.radius = v }
                     }
                     .help("How far the layer's insides, and its edges when they are rough, are pushed about, in pixels")
@@ -1777,7 +1786,7 @@ struct EffectsSection: View {
         .help("Uniform blurs the whole layer alike. Progressive grows from one blur to another across it.")
         if let ramp {
             HStack(spacing: Theme.space8) {
-                UnitField(unit: "Start", value: ramp.startRadius, decimals: 1, accepts: { $0 >= 0 }) { v in
+                UnitField(icon: .layerBlur, name: "Start blur", value: ramp.startRadius, decimals: 1, accepts: { $0 >= 0 }) { v in
                     var next = ramp
                     next.startRadius = v
                     set(next)
@@ -1813,9 +1822,9 @@ struct EffectsSection: View {
         }
     }
 
-    private func field(_ index: Int, _ unit: String, _ value: Double, min: Double? = nil,
+    private func field(_ index: Int, _ unit: String = "", icon: Icon? = nil, name: String, _ value: Double, min: Double? = nil,
                        _ set: @escaping (inout DropShadow, Double) -> Void) -> some View {
-        UnitField(unit: unit, value: value, decimals: 1, accepts: { v in min.map { v >= $0 } ?? true }) { v in
+        UnitField(unit: unit, icon: icon, name: name, value: value, decimals: 1, accepts: { v in min.map { v >= $0 } ?? true }) { v in
             controller.perform(.updateLayers(withShadows(index) { set(&$0, v) }))
         }
     }

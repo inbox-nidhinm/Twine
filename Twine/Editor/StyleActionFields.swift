@@ -61,7 +61,7 @@ struct StyleValueFields: View {
     @ViewBuilder private func stroke(_ s: StrokeAction) -> some View {
         let from = inherited?.stroke ?? s.end
         StackedRow(label: "From", accessory: { clearButton(s.initial != nil) { editing("Starting Stroke", Self.stroke { a, _ in a.initial = nil }) } }) {
-            OptionalField(unit: "W", value: s.initial?.width, placeholder: from.width, decimals: 1, suffix: "px",
+            OptionalField(icon: .stroke, name: "Stroke width", value: s.initial?.width, placeholder: from.width, decimals: 1, suffix: "px",
                           accepts: { $0 >= 0 }) { v in
                 editing("Starting Stroke", Self.stroke { a, st in
                     a.initial = v.map { StrokeLook(width: $0, paint: (a.initial ?? st?.stroke ?? a.end).paint) }
@@ -74,7 +74,7 @@ struct StyleValueFields: View {
                           edit: callbacks("Starting Stroke", Self.stroke) { a, p in a.initial?.paint = p })
         }
         StackedRow(label: "To", swap: swap) {
-            UnitField(unit: "W", value: s.end.width, decimals: 1, suffix: "px", accepts: { $0 >= 0 }) { v in
+            UnitField(icon: .stroke, name: "Stroke width", value: s.end.width, decimals: 1, suffix: "px", accepts: { $0 >= 0 }) { v in
                 editing("Stroke", Self.stroke { a, _ in a.end.width = v })
             }
         }
@@ -144,13 +144,13 @@ struct StyleValueFields: View {
         let from = inherited?.cornerRadii ?? .zero
         if r.isLinked {
             StackedRow(label: "From", accessory: { clearButton(r.initial != nil) { editing("Starting Corners", Self.corners { a, _ in a.initial = nil }) } }) {
-                OptionalField(unit: "R", value: r.initial?.topLeft, placeholder: from.topLeft, accepts: { $0 >= 0 }) { v in
+                OptionalField(icon: .cornerTopLeft, name: "Corner radius", value: r.initial?.topLeft, placeholder: from.topLeft, accepts: { $0 >= 0 }) { v in
                     editing("Starting Corners", Self.corners { a, _ in a.initial = v.map { CornerRadii(all: $0) } })
                 }
             }
             .help("The radius it starts at. Empty starts from the layer's corners when the action begins.")
             StackedRow(label: "To", swap: swap, accessory: { linkButton(r) }) {
-                UnitField(unit: "R", value: r.end.topLeft, accepts: { $0 >= 0 }) { v in
+                UnitField(icon: .cornerTopLeft, name: "Corner radius", value: r.end.topLeft, accepts: { $0 >= 0 }) { v in
                     editing("Corner Radius", Self.corners { a, _ in a.end = CornerRadii(all: v) })
                 }
             }
@@ -246,14 +246,14 @@ struct StyleValueFields: View {
 
     @ViewBuilder private func layerBlur(_ b: LayerBlurAction) -> some View {
         StackedRow(label: "From", accessory: { clearButton(b.initial != nil) { editing("Starting Blur", Self.layerBlur { a, _ in a.initial = nil }) } }) {
-            OptionalField(unit: "Blur", value: b.initial, placeholder: inherited?.layerBlur ?? 0, decimals: 1,
+            OptionalField(icon: .layerBlur, name: "Blur", value: b.initial, placeholder: inherited?.layerBlur ?? 0, decimals: 1,
                           accepts: { $0 >= 0 }) { v in
                 editing("Starting Blur", Self.layerBlur { a, _ in a.initial = v })
             }
         }
         .help("The blur it starts at. Empty starts from the layer's blur when the action begins, or from none.")
         StackedRow(label: "To", swap: swap) {
-            UnitField(unit: "Blur", value: b.end, decimals: 1, accepts: { $0 >= 0 }) { v in
+            UnitField(icon: .layerBlur, name: "Blur", value: b.end, decimals: 1, accepts: { $0 >= 0 }) { v in
                 editing("Layer Blur", Self.layerBlur { a, _ in a.end = v })
             }
         }
@@ -397,14 +397,14 @@ struct StyleValueFields: View {
             clearButton(v.initial != nil) { editing("Starting Arc", Self.arc { a, _ in a.initial = nil }) }
         }
         HStack(spacing: Theme.space8) {
-            OptionalField(unit: "Start", value: v.initial?.start, placeholder: from.start, decimals: 1, suffix: "°") { x in
+            OptionalField(icon: .arc, name: "Arc start", value: v.initial?.start, placeholder: from.start, decimals: 1, suffix: "°") { x in
                 editing("Starting Arc", Self.arc { a, st in
                     guard let x else { a.initial = nil; return }
                     let base = a.initial ?? st?.arc ?? .full
                     a.initial = EllipseArc(start: x, end: x + base.end - base.start, innerRadius: base.innerRadius)
                 })
             }
-            OptionalField(unit: "Sweep", value: v.initial.map { $0.end - $0.start }, placeholder: from.end - from.start,
+            OptionalField(icon: .sweep, name: "Sweep", value: v.initial.map { $0.end - $0.start }, placeholder: from.end - from.start,
                           decimals: 1, suffix: "°") { x in
                 editing("Starting Arc", Self.arc { a, st in
                     guard let x else { a.initial = nil; return }
@@ -413,7 +413,7 @@ struct StyleValueFields: View {
                 })
             }
         }
-        OptionalField(unit: "Ratio", value: v.initial.map { $0.innerRadius * 100 }, placeholder: from.innerRadius * 100,
+        OptionalField(icon: .innerRadius, name: "Inner radius", value: v.initial.map { $0.innerRadius * 100 }, placeholder: from.innerRadius * 100,
                       decimals: 1, suffix: "%", accepts: { $0 >= 0 && $0 < 100 }) { x in
             editing("Starting Arc", Self.arc { a, st in
                 guard let x else { a.initial = nil; return }
@@ -425,19 +425,19 @@ struct StyleValueFields: View {
         .help("The slice it starts as. Empty starts from the ellipse's own.")
         sectionLabel("To", swap: swap)
         HStack(spacing: Theme.space8) {
-            UnitField(unit: "Start", value: v.end.start, decimals: 1, suffix: "°") { x in
+            UnitField(icon: .arc, name: "Arc start", value: v.end.start, decimals: 1, suffix: "°") { x in
                 editing("Arc", Self.arc { a, _ in
                     let sweep = a.end.end - a.end.start
                     a.end.start = x
                     a.end.end = x + sweep
                 })
             }
-            UnitField(unit: "Sweep", value: v.end.end - v.end.start, decimals: 1, suffix: "°") { x in
+            UnitField(icon: .sweep, name: "Sweep", value: v.end.end - v.end.start, decimals: 1, suffix: "°") { x in
                 editing("Arc", Self.arc { a, _ in a.end.end = a.end.start + x })
             }
         }
         .help("Where the slice ends up: its start, in degrees clockwise from three o'clock, and how far round it goes.")
-        UnitField(unit: "Ratio", value: v.end.innerRadius * 100, decimals: 1, suffix: "%", accepts: { $0 >= 0 && $0 < 100 }) { x in
+        UnitField(icon: .innerRadius, name: "Inner radius", value: v.end.innerRadius * 100, decimals: 1, suffix: "%", accepts: { $0 >= 0 && $0 < 100 }) { x in
             editing("Arc", Self.arc { a, _ in a.end.innerRadius = x / 100 })
         }
         .help("The hole in the middle, as a share of the ellipse")
@@ -467,7 +467,7 @@ struct StyleValueFields: View {
             clearButton(v.initial != nil) { editing("Starting Star", Self.star { a, _ in a.initial = nil }) }
         }
         HStack(spacing: Theme.space8) {
-            OptionalField(unit: "Points", value: v.initial.map { Double($0.points) }, placeholder: Double(from.points),
+            OptionalField(icon: .star, name: "Points", value: v.initial.map { Double($0.points) }, placeholder: Double(from.points),
                           accepts: { $0 >= 3 && $0 <= 60 }) { x in
                 editing("Starting Star", Self.star { a, st in
                     guard let x else { a.initial = nil; return }
@@ -476,7 +476,7 @@ struct StyleValueFields: View {
                     a.initial = base
                 })
             }
-            OptionalField(unit: "Inner", value: v.initial.map { $0.innerRadius * 100 }, placeholder: from.innerRadius * 100,
+            OptionalField(icon: .innerRadius, name: "Inner radius", value: v.initial.map { $0.innerRadius * 100 }, placeholder: from.innerRadius * 100,
                           decimals: 1, suffix: "%", accepts: { $0 >= 0 }) { x in
                 editing("Starting Star", Self.star { a, st in
                     guard let x else { a.initial = nil; return }
@@ -486,7 +486,7 @@ struct StyleValueFields: View {
                 })
             }
         }
-        OptionalField(unit: "Radius", value: v.initial?.cornerRadius, placeholder: from.cornerRadius, decimals: 1,
+        OptionalField(icon: .cornerTopLeft, name: "Corner radius", value: v.initial?.cornerRadius, placeholder: from.cornerRadius, decimals: 1,
                       accepts: { $0 >= 0 }) { x in
             editing("Starting Star", Self.star { a, st in
                 guard let x else { a.initial = nil; return }
@@ -498,16 +498,16 @@ struct StyleValueFields: View {
         .help("The star it starts as. Empty starts from the star's own shape.")
         sectionLabel("To", swap: swap)
         HStack(spacing: Theme.space8) {
-            UnitField(unit: "Points", value: Double(v.end.points), accepts: { $0 >= 3 && $0 <= 60 }) { x in
+            UnitField(icon: .star, name: "Points", value: Double(v.end.points), accepts: { $0 >= 3 && $0 <= 60 }) { x in
                 editing("Star", Self.star { a, _ in a.end.points = Int(x.rounded()) })
             }
             .help("Points change a whole point at a time.")
-            UnitField(unit: "Inner", value: v.end.innerRadius * 100, decimals: 1, suffix: "%", accepts: { $0 >= 0 }) { x in
+            UnitField(icon: .innerRadius, name: "Inner radius", value: v.end.innerRadius * 100, decimals: 1, suffix: "%", accepts: { $0 >= 0 }) { x in
                 editing("Star", Self.star { a, _ in a.end.innerRadius = x / 100 })
             }
             .help("How far in the inner points sit, as a share of the outer ones")
         }
-        UnitField(unit: "Radius", value: v.end.cornerRadius, decimals: 1, accepts: { $0 >= 0 }) { x in
+        UnitField(icon: .cornerTopLeft, name: "Corner radius", value: v.end.cornerRadius, decimals: 1, accepts: { $0 >= 0 }) { x in
             editing("Star", Self.star { a, _ in a.end.cornerRadius = x })
         }
         .help("Rounds every point, in pixels")
