@@ -509,9 +509,11 @@ public enum Theme {
     /// The short line between the parts of a joined field: half its height.
     public static let fieldDivider: CGFloat = 14
     /// The tooltip (the Thread DS file's "Thread / Tooltip, small"): it
-    /// shows a second after the pointer comes onto a control, 2 from it,
+    /// shows half a second after the pointer comes onto a control (at once
+    /// when the pointer left a showing one under `tipCarry` ago), 2 from it,
     /// 6 round, with a pointer 10 wide and 5 high in its edge.
-    public static let tipDelay: TimeInterval = 1
+    public static let tipDelay: TimeInterval = 0.5
+    public static let tipCarry: TimeInterval = 0.5
     public static let tipFade: TimeInterval = 0.12
     public static let tipGap: CGFloat = 2
     public static let radiusTip: CGFloat = 6

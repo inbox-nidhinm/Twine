@@ -5,7 +5,8 @@ import Theme
 // Twine's own tooltip (14 December 2026, the user's design: "Thread /
 // Tooltip, small" on the Thread DS file's Fields page). A dark box with a
 // small pointer towards the control, saying what the control is in one or
-// two words, a second after the pointer comes onto it. Every tooltip in the
+// two words, half a second after the pointer comes onto it, and at once when
+// the pointer comes from a control whose tooltip was showing. Every tooltip in the
 // app is this one: `.tip("Easing")` where `.help` stood before, and a number
 // field shows its name through its drag surface (`ScrubView`).
 
@@ -108,6 +109,9 @@ final class Tips {
     /// The control whose tooltip a press, a key or a scroll put away: it
     /// stays away until the pointer has left the control and come back.
     private var spent: ObjectIdentifier?
+    /// Until when the next tooltip shows at once: one was showing as the
+    /// pointer left its control, and the pointer is on its way to another.
+    private var carriesUntil: Date?
     private var wait: DispatchWorkItem?
     private var panel: NSPanel?
     private var host: NSHostingView<TipBubble>?
@@ -155,6 +159,7 @@ final class Tips {
     func dismiss() {
         guard let current else { return }
         spent = current
+        carriesUntil = nil
         wait?.cancel()
         hide()
     }
@@ -166,12 +171,15 @@ final class Tips {
         entries = [:]
         current = nil
         spent = nil
+        carriesUntil = nil
         wait?.cancel()
         hide()
         unwatch()
     }
 
     /// Picks whose tooltip it is now and, when that changed, starts its wait.
+    /// Once a tooltip has shown, the next control's shows at once, as long as
+    /// the pointer reaches it within `Theme.tipCarry` of leaving the last.
     private func settle(restart: Bool = false) {
         entries = entries.filter { $0.value.view?.window != nil }
         let top = entries.max { a, b in
@@ -181,14 +189,17 @@ final class Tips {
         guard top != current || restart else { return }
         current = top
         wait?.cancel()
+        if panel?.isVisible == true { carriesUntil = Date().addingTimeInterval(Theme.tipCarry) }
         hide()
         guard let top, top != spent else { return }
-        let work = DispatchWorkItem { [weak self] in self?.show(top) }
+        let carried = carriesUntil.map { $0 > Date() } ?? false
+        let work = DispatchWorkItem { [weak self] in self?.show(top, atOnce: carried) }
         wait = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + Theme.tipDelay, execute: work)
+        // Never from inside the update that brought the pointer's news.
+        DispatchQueue.main.asyncAfter(deadline: .now() + (carried ? 0 : Theme.tipDelay), execute: work)
     }
 
-    private func show(_ id: ObjectIdentifier) {
+    private func show(_ id: ObjectIdentifier, atOnce: Bool = false) {
         guard current == id, let entry = entries[id], let view = entry.view, let window = view.window,
               NSApp.isActive || Tips.showsWithoutPointer else { return }
         // Where the control is on screen, and the part the pointer points at.
@@ -225,8 +236,10 @@ final class Tips {
 
         host.rootView = TipBubble(text: entry.text, pointerX: pointerX, above: above)
         panel.setFrame(NSRect(x: x.rounded(), y: y.rounded(), width: size.width, height: size.height), display: true)
-        panel.alphaValue = 0
+        // One carried over from another control is there at once, unfaded.
+        panel.alphaValue = atOnce ? 1 : 0
         panel.orderFront(nil)
+        guard !atOnce else { return }
         NSAnimationContext.runAnimationGroup { context in
             context.duration = Theme.tipFade
             panel.animator().alphaValue = 1
