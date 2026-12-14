@@ -369,10 +369,10 @@ final class TimelineTracksView: NSView {
         ctx.setFillColor(NSColor(Theme.borderHairline).cgColor)
         ctx.fill(CGRect(x: gutter - Theme.hairline, y: 0, width: Theme.hairline, height: bounds.height))
 
-        let px = x(for: controller.editor.time).rounded() + 0.5
+        let px = x(for: controller.editor.time).rounded() + Theme.playheadLine / 2
         if px >= gutter {
             ctx.setFillColor(NSColor(Theme.inkAccent).cgColor)
-            ctx.fill(CGRect(x: px - 0.5, y: 0, width: 1, height: bounds.height))
+            ctx.fill(CGRect(x: px - Theme.playheadLine / 2, y: 0, width: Theme.playheadLine, height: bounds.height))
         }
 
         // The snap guide: from the bar it met to the one being dragged, or

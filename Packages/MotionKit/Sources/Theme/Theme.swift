@@ -493,6 +493,9 @@ public enum Theme {
     /// handles), `lineHeavy` for marks and rings, `lineShade` for the dark
     /// line under a gradient's.
     public static let line: CGFloat = 1.5
+    /// The playhead's line, down the ruler, across the line under it and
+    /// through the tracks: a whole point, on whole points.
+    public static let playheadLine: CGFloat = 1
     public static let lineHeavy: CGFloat = 2
     public static let lineShade: CGFloat = 3
 

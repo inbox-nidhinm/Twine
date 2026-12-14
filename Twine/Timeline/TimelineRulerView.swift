@@ -88,9 +88,9 @@ final class TimelineRulerView: NSView {
         }
 
         // The playhead: its line, and a pill carrying the time.
-        let px = viewport.x(for: controller.editor.time).rounded() + 0.5
+        let px = viewport.x(for: controller.editor.time).rounded() + Theme.playheadLine / 2
         ctx.setFillColor(NSColor(Theme.inkAccent).cgColor)
-        ctx.fill(CGRect(x: px - 0.5, y: mid, width: 1, height: bounds.height - mid))
+        ctx.fill(CGRect(x: px - Theme.playheadLine / 2, y: mid, width: Theme.playheadLine, height: bounds.height - mid))
         let time = (controller.editor.showsFrames ? "\(rate.frame(at: controller.editor.time))"
                                                    : Self.pillFormat(controller.editor.time)) as NSString
         let pillText: [NSAttributedString.Key: Any] = [

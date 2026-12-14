@@ -15,15 +15,41 @@ struct TimelinePanel: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
+                // The controls and their line are as wide as the tracks'
+                // labels, so the ruler starts where the tracks' times do and
+                // the playhead's line is one line from the pill down (it was
+                // half a point further left in the ruler).
                 TransportBar(controller: controller, editor: editor)
-                    .frame(width: TimelineRow.labelWidth - 1)
+                    .frame(width: TimelineRow.labelWidth - Theme.hairline)
                 Rectangle().fill(Theme.borderHairline).frame(width: Theme.hairline)
                 TimelineRuler(controller: controller, editor: editor)
             }
             .frame(height: Self.headerHeight)
             PanelDivider()
+                .overlay { PlayheadAcrossDivider(editor: editor) }
             ActionTimeline(controller: controller, editor: editor)
         }
+    }
+}
+
+/// The playhead's line over the hairline between the ruler and the tracks,
+/// so nothing cuts it between the pill and the tracks (the user's request,
+/// 14 December 2026). Placed as the ruler and the tracks place theirs. Its
+/// own view, so only it follows the time.
+private struct PlayheadAcrossDivider: View {
+    let editor: EditorModel
+
+    var body: some View {
+        let x = editor.viewport.x(for: editor.time).rounded()
+        GeometryReader { geo in
+            if x >= 0, x < geo.size.width - TimelineRow.labelWidth {
+                Rectangle()
+                    .fill(Theme.inkAccent)
+                    .frame(width: Theme.playheadLine, height: geo.size.height)
+                    .offset(x: TimelineRow.labelWidth + x)
+            }
+        }
+        .allowsHitTesting(false)
     }
 }
 
