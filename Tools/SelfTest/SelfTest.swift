@@ -699,6 +699,19 @@ enum SelfTest {
                     }
                 }
                 log(line)
+            case "menuicons":
+                // Every menu command the ⌘K card can list, and whether it has
+                // an icon of its own (the rest take their menu's).
+                var missing: [String] = [], count = 0
+                for top in NSApp.mainMenu?.items ?? [] {
+                    guard let menu = top.submenu, menu !== NSApp.windowsMenu else { continue }
+                    for entry in menu.items {
+                        guard let action = entry.action, entry.submenu == nil, !entry.isSeparatorItem else { continue }
+                        count += 1
+                        if !MainMenu.hasOwnIcon(action) { missing.append("\(menu.title)/\(entry.title)") }
+                    }
+                }
+                log("MENUICONS commands=\(count) withoutOwn=\(missing)")
             case "kept":
                 // How many layers' drawing the canvas keeps aside (those a
                 // Hide has taken out of the scene) and how many surfaces

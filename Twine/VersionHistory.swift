@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 402
+    static let pushes = 403
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -79,6 +79,8 @@ enum VersionHistory {
             "The Comment tool has a cursor of its own, a small speech bubble, wherever a new comment would go. Over a comment's pin or card the pointer is the app's arrow.",
             "A text cursor of Twine's own, an I-beam in the style of the other cursors, for the Text tool, typing on the canvas and every text field, in place of the Mac's, which stood half as tall again as the rest.",
             "Every cursor is a fifth larger.",
+            "Every ⌘K result has an icon: each menu command (Save, Undo, Zoom In, Bring to Front and the rest), the timeline's commands and a project's own on Home, from 32 new Hugeicons and the app's own.",
+            "The ⌘K search keeps its group names while you type: what matches sits under Actions, Presets, Layers, Edit and so on, the group with the best match first.",
         ], fixes: [
             "The ⌘K search shows each result's icon in a small box of its own, as the design draws it, with more room under each group's name, and no longer repeats the group at the end of every row: only a shortcut shows there.",
             "In the comments list, Resolve and Delete light up a step brighter than the row under the pointer, where they were darker than it.",

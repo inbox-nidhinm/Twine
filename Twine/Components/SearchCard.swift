@@ -161,7 +161,9 @@ struct SearchCard: View {
 
     /// What shows, under headings: with nothing typed, Recent and then each
     /// section; with something typed, what it asks for directly and then
-    /// the matches, best first.
+    /// the matches under their sections' names (14 December 2026, as Thread
+    /// DS draws it), the section holding the best match first and each
+    /// best first within, so the top result is still the first row.
     private var groups: [(title: String?, items: [SearchItem])] {
         let items: [SearchItem]
         switch steps.last {
@@ -193,7 +195,21 @@ struct SearchCard: View {
         .prefix(Self.shown)
         .map(\.0)
         let typed = steps.isEmpty ? source.typed(q) : []
-        return [(nil, typed), (nil, Array(matches))].filter { !$0.1.isEmpty }
+        // A project's own commands (Tab on it) have no sections.
+        guard steps.isEmpty else { return [(nil, typed), (nil, Array(matches))].filter { !$0.1.isEmpty } }
+        var sectionOf: [String: String] = [:]
+        for section in source.sections {
+            for item in section.items where sectionOf[item.id] == nil { sectionOf[item.id] = section.title }
+        }
+        var order: [String] = []
+        var grouped: [String: [SearchItem]] = [:]
+        for item in matches {
+            let title = sectionOf[item.id] ?? ""
+            if grouped[title] == nil { order.append(title) }
+            grouped[title, default: []].append(item)
+        }
+        return ([(nil, typed)] + order.map { (title: $0.isEmpty ? nil : $0, items: grouped[$0] ?? []) })
+            .filter { !$0.1.isEmpty }
     }
 
     private var choices: [SearchItem] { groups.flatMap(\.items) }
@@ -414,7 +430,8 @@ extension MainMenu {
                 let title = renamed["\(menu.title)/\(parts[0])"] ?? parts[0]
                 let written = parts.count > 1 ? parts[1].trimmingCharacters(in: .whitespaces) : nil
                 return SearchItem(id: "menu.\(menu.title).\(NSStringFromSelector(action)).\(entry.tag)",
-                                  title: title, kind: menu.title, shortcut: written ?? shortcut(of: entry),
+                                  title: title, kind: menu.title, icon: icon(for: action, tag: entry.tag, in: menu.title),
+                                  shortcut: written ?? shortcut(of: entry),
                                   isOn: entry.state == .on, keywords: keywords[parts[0]] ?? [], run: { [weak entry] in
                     guard let entry else { return }
                     NSApp.sendAction(action, to: entry.target, from: entry)
@@ -426,6 +443,110 @@ extension MainMenu {
         let order = ["Edit", "Arrange", "View", "Playback", "File", "Help", "Twine"]
         return sections.sorted { (order.firstIndex(of: $0.title) ?? order.count) < (order.firstIndex(of: $1.title) ?? order.count) }
     }
+
+    /// The icon a menu command shows in the ⌘K card (14 December 2026, the
+    /// user's request: every result has one). By the command's action, so a
+    /// title that changes (Hide Layers, Show Layers) keeps its icon; the
+    /// alignments by their edge; anything not named here takes its menu's.
+    @MainActor
+    private static func icon(for action: Selector, tag: Int, in menu: String) -> Icon {
+        if action == #selector(EditorWindowController.alignLayers(_:)), Alignment.Edge.allCases.indices.contains(tag) {
+            return Alignment.Edge.allCases[tag].icon
+        }
+        if let icon = icons[action] { return icon }
+        switch menu {
+        case "File": return .folder
+        case "Edit": return .edit
+        case "Arrange": return .alignLeft
+        case "View": return .eye
+        case "Playback": return .play
+        case "Help": return .help
+        default: return .settings
+        }
+    }
+
+    /// Whether a command has an icon of its own here, not its menu's.
+    @MainActor
+    static func hasOwnIcon(_ action: Selector) -> Bool {
+        icons[action] != nil || action == #selector(EditorWindowController.alignLayers(_:))
+    }
+
+    @MainActor
+    private static let icons: [Selector: Icon] = [
+        // Twine
+        #selector(AppDelegate.showVersionHistory(_:)): .history,
+        #selector(AppDelegate.showSettings(_:)): .settings,
+        // File
+        #selector(NSDocumentController.newDocument(_:)): .fileAdd,
+        #selector(NSDocumentController.openDocument(_:)): .folderOpen,
+        #selector(AppDelegate.showNewTabMenu(_:)): .plus,
+        #selector(AppDelegate.showHome(_:)): .home,
+        #selector(EditorWindowController.importMedia(_:)): .fileImport,
+        #selector(AppDelegate.closeProjectOrWindow(_:)): .close,
+        #selector(NSDocument.save(_:)): .save,
+        #selector(NSDocument.duplicate(_:)): .copy,
+        #selector(NSDocument.rename(_:)): .edit,
+        #selector(NSDocument.move(_:)): .folder,
+        #selector(NSDocument.browseVersions(_:)): .history,
+        #selector(EditorWindowController.exportFile(_:)): .export,
+        #selector(EditorWindowController.exportFrame(_:)): .image,
+        #selector(NSDocument.showInFinder(_:)): .folderOpen,
+        // Edit
+        NSSelectorFromString("undo:"): .undo,
+        NSSelectorFromString("redo:"): .redo,
+        #selector(NSText.cut(_:)): .cut,
+        #selector(NSText.copy(_:)): .copy,
+        #selector(NSText.paste(_:)): .paste,
+        #selector(NSText.delete(_:)): .trash,
+        #selector(NSText.selectAll(_:)): .select,
+        #selector(EditorWindowController.duplicateLayers(_:)): .copy,
+        #selector(EditorWindowController.renameLayer(_:)): .edit,
+        #selector(EditorWindowController.staggerActions(_:)): .stagger,
+        #selector(EditorWindowController.copyStyle(_:)): .style,
+        #selector(EditorWindowController.pasteStyle(_:)): .style,
+        #selector(EditorWindowController.copyEasing(_:)): .easing,
+        #selector(EditorWindowController.pasteEasing(_:)): .easing,
+        #selector(EditorWindowController.groupLayers(_:)): .group,
+        #selector(EditorWindowController.ungroupLayers(_:)): .ungroup,
+        #selector(EditorWindowController.frameLayers(_:)): .frame,
+        #selector(EditorWindowController.useAsMask(_:)): .mask,
+        #selector(EditorWindowController.toggleLock(_:)): .lock,
+        #selector(EditorWindowController.toggleHide(_:)): .eye,
+        #selector(EditorWindowController.bringForward(_:)): .bringForward,
+        #selector(EditorWindowController.sendBackward(_:)): .sendBackward,
+        #selector(EditorWindowController.bringToFront(_:)): .bringToFront,
+        #selector(EditorWindowController.sendToBack(_:)): .sendToBack,
+        // Arrange
+        #selector(EditorWindowController.distributeHorizontally(_:)): .distributeH,
+        #selector(EditorWindowController.distributeVertically(_:)): .distributeV,
+        #selector(EditorWindowController.flipHorizontal(_:)): .flipHorizontal,
+        #selector(EditorWindowController.flipVertical(_:)): .flipVertical,
+        // View
+        #selector(EditorWindowController.switchToAnimateMode(_:)): .keyframe,
+        #selector(EditorWindowController.switchToDesignMode(_:)): .frame,
+        #selector(EditorWindowController.toggleMode(_:)): .swap,
+        #selector(EditorWindowController.toggleSnapping(_:)): .magnet,
+        #selector(EditorWindowController.toggleLayersPanel(_:)): .sidebarLeft,
+        #selector(EditorWindowController.toggleInspectorPanel(_:)): .sidebarRight,
+        #selector(EditorWindowController.zoomIn(_:)): .zoomIn,
+        #selector(EditorWindowController.zoomOut(_:)): .zoomOut,
+        #selector(EditorWindowController.zoomToFit(_:)): .fitToScreen,
+        #selector(EditorWindowController.zoomToActualSize(_:)): .search,
+        #selector(EditorWindowController.zoomToSelection(_:)): .zoomToSelection,
+        #selector(NSWindow.toggleFullScreen(_:)): .fullScreen,
+        // Playback
+        #selector(EditorWindowController.togglePlayback(_:)): .play,
+        #selector(EditorWindowController.previousFrame(_:)): .stepBack,
+        #selector(EditorWindowController.nextFrame(_:)): .stepForward,
+        #selector(EditorWindowController.previousEdge(_:)): .keyframePrev,
+        #selector(EditorWindowController.nextEdge(_:)): .keyframeNext,
+        #selector(EditorWindowController.goToStart(_:)): .jumpStart,
+        #selector(EditorWindowController.goToEnd(_:)): .jumpEnd,
+        #selector(EditorWindowController.toggleLoop(_:)): .loop,
+        // Help
+        #selector(EditorWindowController.toggleShortcuts(_:)): .keyboard,
+        #selector(AppDelegate.showOnboarding(_:)): .help,
+    ]
 
     /// Menu items whose name only reads plainly in their menu.
     private static let renamed: [String: String] = [

@@ -47,12 +47,12 @@ extension Library {
     private func projectCommands(_ item: Item) -> [SearchItem] {
         let key = "project.\(item.url.path)"
         var commands = [
-            SearchItem(id: "\(key).open", title: "Open", kind: "Project", run: { [weak self] in self?.open(item) }),
-            SearchItem(id: "\(key).rename", title: "Rename", kind: "Project",
+            SearchItem(id: "\(key).open", title: "Open", kind: "Project", icon: .folderOpen, run: { [weak self] in self?.open(item) }),
+            SearchItem(id: "\(key).rename", title: "Rename", kind: "Project", icon: .edit,
                        naming: ("Rename", item.name, { [weak self] name in self?.rename(item, to: name) })),
-            SearchItem(id: "\(key).duplicate", title: "Duplicate", kind: "Project", run: { [weak self] in self?.duplicate(item) }),
-            SearchItem(id: "\(key).finder", title: "Show in Finder", kind: "Project", run: { [weak self] in self?.reveal(item) }),
-            SearchItem(id: "\(key).info", title: "Info", kind: "Project", run: { [weak self] in self?.info = item }),
+            SearchItem(id: "\(key).duplicate", title: "Duplicate", kind: "Project", icon: .copy, run: { [weak self] in self?.duplicate(item) }),
+            SearchItem(id: "\(key).finder", title: "Show in Finder", kind: "Project", icon: .folderOpen, run: { [weak self] in self?.reveal(item) }),
+            SearchItem(id: "\(key).info", title: "Info", kind: "Project", icon: .info, run: { [weak self] in self?.info = item }),
         ]
         commands += folders.filter { $0.url != item.folder }.map { folder in
             SearchItem(id: "\(key).move.\(folder.url.path)", title: "Move to \(folder.name)", kind: "Project", icon: .folder,

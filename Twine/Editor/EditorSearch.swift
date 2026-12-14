@@ -69,20 +69,20 @@ extension EditorController {
     private func timelineItems() -> [SearchItem] {
         guard editor.mode == .animate else { return [] }
         var items: [SearchItem] = []
-        func add(_ title: String, icon: Icon? = nil, isOn: Bool = false, keywords: [String] = [], _ run: @escaping (EditorController) -> Void) {
+        func add(_ title: String, icon: Icon, isOn: Bool = false, keywords: [String] = [], _ run: @escaping (EditorController) -> Void) {
             items.append(SearchItem(id: "timeline.\(title)", title: title, kind: "Timeline", icon: icon, isOn: isOn,
                                     keywords: keywords + ["timeline"], run: { [weak self] in if let self { run(self) } }))
         }
         if !selectedActions.isEmpty { add("Group into Scene", icon: .group) { $0.groupSelectedActionsIntoScene() } }
-        if selectionHasScenes { add("Ungroup Scene") { $0.ungroupSelectedScenes() } }
+        if selectionHasScenes { add("Ungroup Scene", icon: .ungroup) { $0.ungroupSelectedScenes() } }
         if canSplitPresets { add("Split into Actions", icon: .preset) { $0.splitSelectedPresets() } }
         if !project.actions.isEmpty {
             add("Fold All Layers", icon: .chevronUp) { $0.editor.foldedLayers = Set($0.project.actions.map(\.targetLayerID)) }
         }
         if !editor.foldedLayers.isEmpty { add("Unfold All Layers", icon: .chevronDown) { $0.editor.foldedLayers = [] } }
-        add("Show Only Selected Layers", isOn: editor.timelineOnlySelected) { $0.editor.timelineOnlySelected.toggle() }
-        add("Show Times as Frames", isOn: editor.showsFrames, keywords: ["seconds"]) { $0.editor.showsFrames.toggle() }
-        add("Show Sound at the Bottom", isOn: editor.soundAtBottom, keywords: ["audio"]) { $0.editor.soundAtBottom.toggle() }
+        add("Show Only Selected Layers", icon: .filterList, isOn: editor.timelineOnlySelected) { $0.editor.timelineOnlySelected.toggle() }
+        add("Show Times as Frames", icon: .stopwatch, isOn: editor.showsFrames, keywords: ["seconds"]) { $0.editor.showsFrames.toggle() }
+        add("Show Sound at the Bottom", icon: .audio, isOn: editor.soundAtBottom, keywords: ["audio"]) { $0.editor.soundAtBottom.toggle() }
         return items
     }
 
