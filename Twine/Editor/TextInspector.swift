@@ -38,7 +38,7 @@ struct TextSection: View {
                 fontButton
                 HStack(spacing: Theme.space8) {
                     MenuField(value: weight.map(Self.weightName) ?? UnitField.mixedText, entries: weightEntries, height: Theme.control)
-                        .tip("Weight")
+                        .accessibilityHint(Text("Weight"))
                     UnitField(value: text.fontSize, decimals: 1, suffix: "px", accepts: { $0 >= 1 && $0 <= 2000 },
                               mixed: texts.shared(\.fontSize) == nil) { v in
                         edit { $0.fontSize = v }
@@ -121,7 +121,10 @@ struct TextSection: View {
         }
         .buttonStyle(.plain)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { fontFrame = $0 }
-        .tip(installed ? "Font family" : "Not installed")
+        // No tooltip for what it is (the user's choice); one only for a
+        // font this Mac does not have.
+        .tip(installed ? "" : "Not installed")
+        .accessibilityHint(Text("Font family"))
     }
 
     private func weightEntries() -> [MenuEntry] {
