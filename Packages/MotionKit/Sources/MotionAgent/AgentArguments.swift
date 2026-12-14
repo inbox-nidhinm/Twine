@@ -102,6 +102,16 @@ struct Arguments {
         return nil
     }
 
+    /// One item of a list over the call's own arguments: what the item
+    /// leaves out comes from the call, apart from `except` (the list
+    /// itself, and what belongs to one item only).
+    func over(_ call: Arguments, except: Set<String>) -> Arguments {
+        guard case .object(var merged) = call.value, case .object(let own) = value else { return self }
+        for key in except { merged[key] = nil }
+        for (key, v) in own { merged[key] = v }
+        return Arguments(.object(merged))
+    }
+
     /// Objects in a list, as `updates` are.
     func objects(_ key: String) throws -> [Arguments] {
         switch self[key] {

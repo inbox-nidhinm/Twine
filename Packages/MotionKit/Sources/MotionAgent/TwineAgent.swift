@@ -83,12 +83,16 @@ public final class TwineAgent {
         do {
             try host.perform(command)
         } catch let error as EditorError {
-            switch error {
-            case .notFound(let id): throw AgentError("Nothing in the project has the id \(id.uuidString)")
-            case .duplicateID(let id): throw AgentError("The id \(id.uuidString) is already used")
-            case .invalidMove: throw AgentError("A layer cannot go inside itself, and grouped layers must share a parent")
-            case .invalidValue: throw AgentError("A value is out of range (times run from 0 to a day, sizes must be above 0)")
-            }
+            throw Self.agentError(error)
+        }
+    }
+
+    static func agentError(_ error: EditorError) -> AgentError {
+        switch error {
+        case .notFound(let id): AgentError("Nothing in the project has the id \(id.uuidString)")
+        case .duplicateID(let id): AgentError("The id \(id.uuidString) is already used")
+        case .invalidMove: AgentError("A layer cannot go inside itself, and grouped layers must share a parent")
+        case .invalidValue: AgentError("A value is out of range (times run from 0 to a day, sizes must be above 0)")
         }
     }
 
@@ -207,9 +211,64 @@ public final class TwineAgent {
     // MARK: Layers
 
     private func addLayer(_ a: Arguments) throws -> ToolOutput {
+        if a.has("layers") { return try addLayers(a) }
         let p = try project()
-        guard let type = a.string("type")?.lowercased() else { throw AgentError("type is needed") }
         let parentID = try a.id("parent_id")
+        let layer = try makeLayer(a, in: p, parentID: parentID)
+        try perform(.batch([.insertLayers([layer], parentID: parentID, index: try a.int("index"))], name: "Add \(layer.name)"))
+        let added = host.store?.project.layer(withID: layer.id) ?? layer
+        return .json(["id": .string(layer.id.uuidString), "layer": ProjectOutline.layer(added)])
+    }
+
+    /// Many layers in one call, as one undo step: each item over the call's
+    /// own settings, made in order against the project as it grows, so an
+    /// item can go inside a frame or group made earlier in the list, named
+    /// by the `ref` given to it. Gives back the ids in order, and the refs.
+    private func addLayers(_ a: Arguments) throws -> ToolOutput {
+        var working = try project()
+        let items = try a.objects("layers")
+        guard !items.isEmpty else { throw AgentError("layers is empty") }
+        var refs: [String: UUID] = [:]
+        var commands: [EditorCommand] = []
+        var ids: [JSONValue] = []
+        for (n, raw) in items.enumerated() {
+            let item = raw.over(a, except: ["layers", "ref"])
+            try numbered("layers", n) {
+                var parentID: UUID?
+                if let parent = item.string("parent_id") { parentID = try refs[parent] ?? item.requiredID("parent_id") }
+                let layer = try makeLayer(item, in: working, parentID: parentID)
+                let index = try item.int("index")
+                do {
+                    try EditorCommand.insertLayers([layer], parentID: parentID, index: index).apply(to: &working)
+                } catch let error as EditorError { throw Self.agentError(error) }
+                // Layers going in front of the same parent go in as one
+                // command, which the project takes in one walk.
+                if index == nil, case .insertLayers(let earlier, let parent, nil)? = commands.last, parent == parentID {
+                    commands[commands.count - 1] = .insertLayers(earlier + [layer], parentID: parentID, index: nil)
+                } else {
+                    commands.append(.insertLayers([layer], parentID: parentID, index: index))
+                }
+                if let ref = raw.string("ref") {
+                    guard refs[ref] == nil else { throw AgentError("the ref \(ref) is given twice") }
+                    refs[ref] = layer.id
+                }
+                ids.append(.string(layer.id.uuidString))
+            }
+        }
+        try perform(.batch(commands, name: "Add \(items.count) Layers"))
+        var o: [String: JSONValue] = ["ids": .array(ids)]
+        if !refs.isEmpty { o["refs"] = .object(refs.mapValues { .string($0.uuidString) }) }
+        return .json(.object(o))
+    }
+
+    /// An item's errors say which item it was.
+    private func numbered<T>(_ list: String, _ n: Int, _ body: () throws -> T) throws -> T {
+        do { return try body() } catch let error as AgentError { throw AgentError("\(list)[\(n)]: \(error.description)") }
+    }
+
+    /// A new layer as `a` asks, not yet in the project.
+    private func makeLayer(_ a: Arguments, in p: Project, parentID: UUID?) throws -> Layer {
+        guard let type = a.string("type")?.lowercased() else { throw AgentError("type is needed") }
         let parentSize: Size2
         if let parentID {
             guard let parent = p.layer(withID: parentID), parent.isGroup else {
@@ -268,10 +327,7 @@ public final class TwineAgent {
             layer = layer.translated(by: want - ProjectOutline.topLeft(of: layer))
         }
         if let patch = a["patch"] { layer = try ModelJSON.patched(layer, with: patch) }
-        let index = try a.int("index")
-        try perform(.batch([.insertLayers([layer], parentID: parentID, index: index)], name: "Add \(layer.name)"))
-        let added = host.store?.project.layer(withID: layer.id) ?? layer
-        return .json(["id": .string(layer.id.uuidString), "layer": ProjectOutline.layer(added)])
+        return layer
     }
 
     private func updateLayers(_ a: Arguments) throws -> ToolOutput {
@@ -607,7 +663,58 @@ public final class TwineAgent {
     }
 
     private func addAction(_ a: Arguments) throws -> ToolOutput {
+        try addActions(a, list: "actions") { item, p, on in
+            let made = try makeActions(item, in: p, actionsOn: on)
+            return (made, made.first.map { "Add \($0.name)" } ?? "Add Action")
+        }
+    }
+
+    private func addPreset(_ a: Arguments) throws -> ToolOutput {
+        try addActions(a, list: "presets") { item, p, _ in
+            let (made, preset) = try makePresets(item, in: p)
+            return (made, preset.name)
+        }
+    }
+
+    /// One call's actions, or, with a list, each item's (the item's settings
+    /// over the call's own) as one undo step, the ids given back item by
+    /// item. Items are made in order, each picking up from the actions
+    /// made before it on its layer, as separate calls would.
+    private func addActions(_ a: Arguments, list key: String,
+                            make: (Arguments, Project, (UUID) -> [Action]) throws -> (made: [Action], name: String)) throws -> ToolOutput {
         let p = try project()
+        guard a.has(key) else {
+            let (made, name) = try make(a, p) { id in p.actions.filter { $0.targetLayerID == id } }
+            return try insert(made, name: name)
+        }
+        let items = try a.objects(key)
+        guard !items.isEmpty else { throw AgentError("\(key) is empty") }
+        // Each layer's actions, kept as the list grows: what an action picks
+        // up from depends only on those on its own layer, and rereading the
+        // whole project for every item would cost as many walks as items.
+        var on = Dictionary(grouping: p.actions, by: \.targetLayerID)
+        var row = ActionFactory.nextRowOrder(in: p)
+        var all: [Action] = []
+        var ids: [JSONValue] = []
+        for (n, raw) in items.enumerated() {
+            let item = raw.over(a, except: [key])
+            var (made, _) = try numbered(key, n) { try make(item, p) { on[$0] ?? [] } }
+            for i in made.indices {
+                made[i].rowOrder = row
+                row += 1
+                on[made[i].targetLayerID, default: []].append(made[i])
+            }
+            all += made
+            ids.append(.array(made.map { .string($0.id.uuidString) }))
+        }
+        guard !all.isEmpty else { throw AgentError("Nothing to add") }
+        try perform(.batch([.insertActions(all)], name: "Add \(all.count) Actions"))
+        return .json(["ids": .array(ids)])
+    }
+
+    /// The actions one add_action asks for, one a layer, not yet in the
+    /// project. `actionsOn` gives a layer's actions, for what each picks up.
+    private func makeActions(_ a: Arguments, in p: Project, actionsOn: (UUID) -> [Action]) throws -> [Action] {
         guard let name = a.string("kind"), let kind = ActionKind(rawValue: name) ?? ActionKind.allCases.first(where: {
             $0.defaultName.lowercased() == name.lowercased()
         }) else { throw AgentError("kind is needed; describe(topic: actions) lists them") }
@@ -616,7 +723,6 @@ public final class TwineAgent {
         let rate = p.composition.frameRate
         let (start, duration) = try timing(a, rate: rate)
         let easing = try easing(a) ?? host.newAction.easing
-        let tracks = ActionTracks(p.actions)
         var made: [Action] = []
         for layer in targets {
             let offered = ActionFactory.kinds(for: layer, in: p)
@@ -624,7 +730,8 @@ public final class TwineAgent {
                 throw AgentError("\(layer.name) cannot take \(kind.rawValue). It takes \(offered.map(\.rawValue).joined(separator: ", ")).")
             }
             let mediaLength = p.mediaLength(of: layer)
-            var action = ActionFactory.make(kind, for: layer, at: start, state: tracks.state(of: layer, at: start),
+            let state = ActionTracks(actionsOn(layer.id) + made.filter { $0.targetLayerID == layer.id }).state(of: layer, at: start)
+            var action = ActionFactory.make(kind, for: layer, at: start, state: state,
                                             frameRate: rate, rowOrder: 0, mediaLength: mediaLength,
                                             duration: duration ?? host.newAction.duration, easing: easing)
             if kind == .dash || kind == .posterizeTime, duration == nil {
@@ -635,7 +742,7 @@ public final class TwineAgent {
             action = try finished(action, a)
             made.append(action)
         }
-        return try insert(made, name: made.first.map { "Add \($0.name)" } ?? "Add Action")
+        return made
     }
 
     /// The action's name, values, blur and whole-action patch, as asked.
@@ -657,8 +764,8 @@ public final class TwineAgent {
         return .json(["actions": .array(added.map(ProjectOutline.action))])
     }
 
-    private func addPreset(_ a: Arguments) throws -> ToolOutput {
-        let p = try project()
+    /// The presets one add_preset asks for, one a layer, not yet in the project.
+    private func makePresets(_ a: Arguments, in p: Project) throws -> ([Action], Preset) {
         guard let name = a.string("preset") else { throw AgentError("preset is needed; describe(topic: presets) lists them") }
         let preset = try Self.preset(named: name)
         let targets = try layers(a, in: p)
@@ -676,7 +783,7 @@ public final class TwineAgent {
             action = try finished(action, a)
             made.append(action)
         }
-        return try insert(made, name: preset.name)
+        return (made, preset)
     }
 
     /// A preset by its name as the picker shows it (Fade, Letters Rise), a

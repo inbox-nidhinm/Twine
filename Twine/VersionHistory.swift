@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 396
+    static let pushes = 397
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -42,6 +42,7 @@ enum VersionHistory {
     static let builds: [Build] = [
         .init(date: "11 December 2026", title: "New design system", features: [
             "AI apps read Twine for far fewer tokens. Every tool's reply is sent without the spaces and line breaks that only made it readable to people, about 40% shorter. Reading the project can ask for what is inside one group or frame, for only so many levels of children (deeper groups say how many children they hold) or for only the layers or only the actions; a big project's outline lists at most 300 layers, in pages of 300 when they sit side by side, and leaves out more than 200 actions, saying so, where a 5,000 layer project's whole outline was about a quarter of a million tokens, more than an AI can hold. Arranging layers (to front, into a group, out of one) gives back only the layers it moved and where each now sits, where it gave the whole project's layers every time: on a 200 layer project, 200 bytes where it was 55,000.",
+            "AI apps can add many layers, actions or presets in one call, all as one undo step: a list, with the settings the items share written once beside it, and a name of the AI's own for a frame or group so later items in the same list can go inside it. A scene of 607 layers and 1,812 actions took 2,419 calls and 9.7 seconds; it takes two calls and under half a second, and comes out the same.",
             "A new look, from the re-DS page of the Twine Figma file: warm greys with an olive accent, every line half a point thick, and pill buttons. Type stays SF Pro at its sizes. It comes in light and dark.",
             "Settings > Appearance > Theme: Match the Mac, Light or Dark. Matching the Mac follows it as it changes, and a change shows in the window at once.",
             "Selection and hover are a soft highlight, never blue: in the layers panel, menus, the tool bar, the tab bar and Home. The olive accent marks what is on (a switch, a checkbox), the playhead, the field being typed in, the chosen easing, a selected timeline bar and the selection on the canvas.",
