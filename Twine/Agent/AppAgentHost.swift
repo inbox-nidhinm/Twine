@@ -125,8 +125,12 @@ final class AppAgentHost: AgentHost {
     }
 
     func openProject(at url: URL) async throws {
-        // Compared with links followed, as /tmp is /private/tmp.
-        func same(_ a: URL?) -> Bool { a?.resolvingSymlinksInPath() == url.resolvingSymlinksInPath() }
+        // Compared by path with links followed, as /tmp is /private/tmp. A
+        // project is a folder, and the document's URL ends in a slash where
+        // a new project's (made before its folder was) does not, so whole
+        // URLs never matched and every new_project waited out the 5 seconds.
+        func key(_ u: URL) -> String { u.standardizedFileURL.resolvingSymlinksInPath().path }
+        func same(_ a: URL?) -> Bool { a.map(key) == key(url) }
         if same(projectURL) { return }
         try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
             NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, error in
