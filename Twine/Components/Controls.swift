@@ -794,7 +794,7 @@ struct SwapButton: View {
     let action: () -> Void
 
     var body: some View {
-        IconButton(icon: .swap, help: "Swap From and To", action: action)
+        IconButton(icon: .swap, help: "Swap", action: action)
     }
 }
 

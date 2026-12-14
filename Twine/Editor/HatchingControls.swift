@@ -34,7 +34,7 @@ struct HatchingRows<Eye: View>: View {
                 HatchingColor(title: "Ink", color: hatching.ink, controller: controller, ids: ids, index: index, key: \.ink)
             }
             .rowButton {
-                IconButton(icon: .settings, help: "Every hatching setting: lines, charcoal, tone and colour") {
+                IconButton(icon: .settings, help: "Hatching settings") {
                     // Beside the inspector, towards the canvas, level with the button.
                     let inspectorLeft = settingsFrame.maxX + Theme.panelPad - Theme.panelWidth
                     let (controller, ids, index) = (controller, ids, index)
@@ -104,7 +104,6 @@ private struct HatchingSettings: View {
                     ToggleRow(label: "Chalk on ink", isOn: h.invert) {
                         HatchingEdit.commit(controller, ids, index) { $0.invert.toggle() }
                     }
-                    .help("Light lines on dark paper: the dark parts are drawn in paper over the ink")
                     setting(h, \.amount)
                 }
             }
@@ -147,7 +146,6 @@ private struct HatchingSettings: View {
                 }
                 .frame(width: Theme.labelWidth)
             }
-            .help(HatchingEdit.help[s.name] ?? s.name)
         }
     }
 }
@@ -189,22 +187,4 @@ enum HatchingEdit {
         step >= 1 ? 0 : step >= 0.1 ? 1 : step >= 0.01 ? 2 : 3
     }
 
-    static let help: [String: String] = [
-        "Line gap": "Pixels from one line to the next, the same on every layer whatever its size",
-        "Line weight": "How thick every line is drawn",
-        "Angle": "Which way the lines run",
-        "Cross-hatch from": "How dark a place must be before a second set of lines crosses it. 1 is never.",
-        "Cross angle": "Which way the crossing lines run",
-        "Darkest line": "How wide the darkest lines grow, as a share of the gap between them",
-        "Wobble": "How far the lines wander off straight",
-        "Rough edges": "How ragged the lines' edges are",
-        "Paper tooth": "How much the paper's grain breaks the lines",
-        "Charcoal dust": "Soft charcoal tone in the shadows, between the lines",
-        "Soft focus": "How much the layer is softened before it is hatched",
-        "Contrast": "Contrast of the layer before it is hatched",
-        "Brightness": "Brightness of the layer before it is hatched",
-        "Local contrast": "How strongly detail is drawn out against its surroundings, so a backlit face keeps its features",
-        "Drag": "A downward smear in streaky columns",
-        "Amount": "How much of the hatching shows over the layer",
-    ]
 }

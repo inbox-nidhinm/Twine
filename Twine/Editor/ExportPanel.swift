@@ -122,7 +122,6 @@ struct ExportPanel: View {
                 if hasSound && settings.format.carriesSound {
                     PanelDivider()
                     ToggleRow(label: "Audio", isOn: settings.includesAudio) { session.settings.includesAudio.toggle() }
-                        .help("Includes the sound of the project's video and audio layers.")
                         .padding(Theme.panelPad)
                 }
             }
@@ -151,15 +150,10 @@ struct ExportPanel: View {
             }
             HStack(spacing: Theme.space8) {
                 MenuField(value: settings.format.shortTitle, entries: formatEntries)
-                    .help("H.264, HEVC and ProRes 422 have no transparency, so a transparent background "
-                          + "exports as its colour. HEVC with alpha, ProRes 4444, WebM and PNG keep it; a GIF keeps it "
-                          + "only fully or not at all, and has no sound. WebM is made by ffmpeg. "
-                          + "Lottie and dotLottie are vector animations for the web and apps, played at any size; "
-                          + "blur, shadows, glass, video and 3D are left out of them. "
-                          + "A PNG is the frame under the playhead, or in Design, the layout as designed.")
+                    .help("Format")
                 if isMovie {
                     MenuField(value: "\(exportRate.label) fps", entries: rateEntries)
-                        .help("The movie's frame rate. The animation is the same; a lower rate shows it less often.")
+                        .help("Frame rate")
                 }
             }
         }
@@ -199,9 +193,7 @@ struct ExportPanel: View {
                     session.request(nil)
                 }
             }
-            .help(session.isExporting ? "Stop the export"
-                  : AppSettings.shared.exportFolder.map { "Saves to \($0.lastPathComponent), the export folder in Settings. (⌘E)" }
-                      ?? "Choose where to save it. (⌘E)")
+            .help(session.isExporting ? "Cancel export" : "Export (⌘E)")
             if let url = session.completed, !session.isExporting {
                 Button {
                     NSWorkspace.shared.activateFileViewerSelecting([url])
@@ -250,7 +242,6 @@ struct ExportPanel: View {
         .overlay(alignment: .top) {
             if let lottieNotice {
                 NoticeCard(notice: lottieNotice) { self.lottieNotice = nil }
-                    .help("Lottie players can't draw these, so the file has everything else without them.")
                     .padding(Theme.floatInset)
                     .transition(.opacity)
             }

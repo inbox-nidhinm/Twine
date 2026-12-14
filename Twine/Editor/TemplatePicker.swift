@@ -126,7 +126,6 @@ private struct TemplateChoice: View {
                 try? await Task.sleep(for: .milliseconds(33))
             }
         }
-        .help("Adds \(info.name), filling the frame, with the selected pictures in its slots.")
     }
 }
 

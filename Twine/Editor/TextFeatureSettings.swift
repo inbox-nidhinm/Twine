@@ -40,8 +40,6 @@ struct TextFeatureSettings: View {
                     .foregroundStyle(Theme.inkTertiary)
                     .frame(maxWidth: .infinity)
                     .frame(height: Theme.panelRow * 2)
-                    .help(texts.count == 1 ? "This font has no OpenType features to choose from"
-                                           : "These fonts have no OpenType features in common")
             } else {
                 preview(first)
                 ScrollView {
@@ -119,7 +117,7 @@ struct TextFeatureSettings: View {
         }
         .contentShape(Rectangle())
         .onHover { hover(feature.tag, $0) }
-        .help("OpenType feature \(feature.tag)")
+        .help(feature.tag)
     }
 
     /// A menu of features of which only one is on: Default, which turns them

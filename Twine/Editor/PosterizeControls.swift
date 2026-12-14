@@ -21,7 +21,6 @@ struct PosterizeRateFields: View {
             MenuField(value: custom || !isEven ? "Custom" : "\(PosterizeTime.label(posterize.rate)) fps", entries: entries,
                       height: Theme.control)
         }
-        .help("How many times a second the layer moves while this runs. Each of these holds every pose for the same number of the project's frames.")
         if custom || !isEven {
             UnitField(icon: .frameRate, name: "Frame rate", value: posterize.rate, decimals: 3, suffix: "fps",
                       accepts: { PosterizeTime.rates.contains($0) }) { v in

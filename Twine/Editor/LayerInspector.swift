@@ -164,8 +164,6 @@ struct LayerInspector: View {
                             }
                         }
                     }
-                    .help(layer.isFrame ? "Hides whatever lies outside the frame, round its corners too."
-                                        : "Hides whatever lies outside the group's box.")
                 }
             }
             .gridBody()
@@ -283,7 +281,7 @@ struct LayerInspector: View {
                             setRadii(radii)
                         }
                     }
-                    .help("Corner smoothing, as in Figma: the corners ease into the sides. 60% is the iOS corner.")
+                    .help("Corner smoothing")
                 }
             }
         case .polygon(let sides, let corner):
@@ -466,7 +464,7 @@ private struct AnchorButton: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
-        .help("Anchor: the point the layer turns and scales about")
+        .help("Anchor point")
         .accessibilityLabel("Anchor")
     }
 }
@@ -509,7 +507,7 @@ struct AnchorPicker: View {
                     ForEach(fractions, id: \.self) { fx in
                         if fx > 0 { Spacer(minLength: 0) }
                         AnchorDot(isChosen: chosen.map { $0.0 == fx && $0.1 == fy } ?? false,
-                                  name: "Anchor at the \(fy == 0 ? "top" : fy == 1 ? "bottom" : "middle") \(fx == 0 ? "left" : fx == 1 ? "right" : "centre")") { pick(fx, fy) }
+                                  name: "\(fy == 0 ? "Top" : fy == 1 ? "Bottom" : "Middle") \(fx == 0 ? "left" : fx == 1 ? "right" : "centre")") { pick(fx, fy) }
                             .frame(width: cell.width, height: cell.height)
                     }
                 }
@@ -562,8 +560,7 @@ struct BlendOpacityRow: View {
     var body: some View {
         HStack(spacing: Theme.space8) {
             MenuField(value: blend, entries: entries, height: Theme.control)
-                .help(isGroup ? "Blend: how the layer mixes with what is behind it. At Normal, what is inside a group or frame blends through it, as Figma's Pass Through does."
-                              : "Blend: how the layer mixes with what is behind it")
+                .help("Blend mode")
             UnitField(value: opacity * 100, decimals: 0, suffix: "%", accepts: { $0 >= 0 && $0 <= 100 },
                       mixed: mixedOpacity) { v in
                 setOpacity(v / 100)
@@ -620,7 +617,6 @@ private struct SoundSection: View {
                       onBegin: { controller.begin("Volume") },
                       onEnd: { controller.end() })
                 .opacity(isMuted ? 0.4 : 1)
-                .help("100% is the file's own level")
                 .gridBody()
         }
         .padding(.bottom, Theme.panelPad)
@@ -757,7 +753,6 @@ private struct PictureAdjustSettings: View {
                             controller.perform(.batch([.updateLayers([edited])], name: "Picture Angle"))
                         }
                     }
-                    .help("Turns the picture inside its crop, clockwise, about the crop's middle")
                 }
                 ForEach(ImageAdjust.settings, id: \.name) { s in
                     LabeledRow(label: s.name) {
@@ -768,21 +763,11 @@ private struct PictureAdjustSettings: View {
                             controller.perform(.batch([.updateLayers([edited])], name: s.name))
                         }
                     }
-                    .help(Self.help[s.name] ?? s.name)
                 }
             }
         }
     }
 
-    private static let help: [String: String] = [
-        "Exposure": "Brighter or darker, as a camera's exposure",
-        "Contrast": "How far light and dark stand apart",
-        "Saturation": "How strong the colours are; at its least the picture is grey",
-        "Temperature": "Cooler (blue) or warmer (orange)",
-        "Tint": "Towards green or towards magenta",
-        "Highlights": "Darker or brighter light parts",
-        "Shadows": "Darker or brighter dark parts",
-    ]
 }
 
 struct PictureFields: View {
@@ -802,14 +787,13 @@ struct PictureFields: View {
                             .item(mode.title, checked: mode == paint.mode) { controller.setPictureMode(layer.id, mode) }
                         }
                     }, height: Theme.control)
-                    .help("Fill covers the shape, Fit shows the whole picture, Crop places it by hand on the canvas, and Tile repeats it")
+                    .help("Picture fit")
                     .rowButton {
-                        IconButton(icon: .rotate, help: "Turn the picture a quarter clockwise") { controller.turnPicture(layer.id) }
+                        IconButton(icon: .rotate, help: "Rotate picture") { controller.turnPicture(layer.id) }
                     }
                     PanelButton(title: "Replace…") { controller.replaceMedia(of: layer.id) }
-                        .help("Choose another picture. The layer keeps its size, its place and its actions.")
                         .rowButton {
-                            IconButton(icon: .settings, help: "Colour adjustments: exposure, contrast, saturation and the rest") {
+                            IconButton(icon: .settings, help: "Colour adjustments") {
                                 // Beside the inspector, towards the canvas, level with the button.
                                 let inspectorLeft = settingsFrame.maxX + Theme.panelPad - Theme.panelWidth
                                 menus.showPopup(at: CGPoint(x: inspectorLeft - Theme.floatGap - Theme.cardWidth,
@@ -888,9 +872,8 @@ private struct VideoSection: View {
                             }
                         }
                     }
-                    .help("Fill covers the layer's box, cropping what spills over; Fit shows the whole frame inside it")
+                    .help("Video fit")
                     PanelButton(title: "Replace…") { controller.replaceMedia(of: layer.id) }
-                        .help("Choose another video. The layer keeps its size, its place and its actions.")
                 }
             }
             .gridBody()
@@ -974,7 +957,7 @@ struct StrokeSection: View {
                                     }
                                 }
                             }, height: Theme.control)
-                            .help("Whether the stroke sits centred on the edge, inside it, or outside it")
+                            .help("Stroke position")
                         }
                         UnitField(icon: .stroke, name: "Stroke width", value: stroke.width, decimals: 1, suffix: "px", accepts: { $0 >= 0 }) { v in
                             editShape { s in if s.strokes.indices.contains(i) { s.strokes[i].width = v } }
@@ -1074,14 +1057,12 @@ private struct StrokeSettings: View {
                         .item(d.title, checked: d == stroke.trim.direction) { edit { $0.trim.direction = d } }
                     }
                 })
-                .help("Which way the line is drawn: from its start, from its end, from both ends to meet in the middle, or from the middle out")
                 LabeledRow(label: "Drawn") {
                     UnitField(value: stroke.trim.amount * 100, decimals: 1, suffix: "%",
                               accepts: { $0 >= 0 && $0 <= 100 }) { v in
                         edit { $0.trim.amount = v / 100 }
                     }
                 }
-                .help("How much of the line is drawn. Animate it with a Trim action to draw a line on.")
             }
             if case .rectangle? = layer.look?.geometry {
                 let sides = stroke.sides ?? StrokeSides(all: stroke.width)
@@ -1102,30 +1083,25 @@ private struct StrokeSettings: View {
                 MenuRow(label: "Start", value: stroke.startHead.title, entries: {
                     ArrowHead.allCases.map { h in .item(h.title, checked: h == stroke.startHead) { edit { $0.startHead = h } } }
                 })
-                .help("What the line's start carries: an arrow, a triangle, a circle or a diamond")
                 MenuRow(label: "End", value: stroke.endHead.title, entries: {
                     ArrowHead.allCases.map { h in .item(h.title, checked: h == stroke.endHead) { edit { $0.endHead = h } } }
                 })
-                .help("What the line's end carries: an arrow, a triangle, a circle or a diamond")
             }
             titled("Ends") {
                 SegmentRow(selection: stroke.cap, options: LineCap.allCases, title: { $0.rawValue.capitalized }) { c in
                     edit { $0.cap = c }
                 }
             }
-            .help("The ends of open lines and dashes")
             titled("Corners") {
                 SegmentRow(selection: stroke.join, options: LineJoin.allCases, title: { $0.rawValue.capitalized }) { j in
                     edit { $0.join = j }
                 }
             }
-            .help("How the stroke turns a corner")
             titled("Style") {
                 SegmentRow(selection: StrokeLine.of(stroke), options: StrokeLine.allCases, title: \.title) { line in
                     edit { line.apply(to: &$0) }
                 }
             }
-            .help("A solid line, dashes, or round dots")
             switch StrokeLine.of(stroke) {
             case .dashed:
                 HStack(spacing: Theme.space8) {
@@ -1335,7 +1311,7 @@ private struct SpaceRows: View {
                        title: { $0 == .perspective ? "Perspective" : "Isometric" }) { camera in
                 edit { $0.isIsometric = camera == .isometric }
             }
-            .help("Perspective: nearer is larger. Isometric: seen from infinitely far, nothing grows or shrinks with depth.")
+            .help("Projection")
             if !space.isIsometric {
                 HStack(spacing: Theme.space8) {
                     UnitField(icon: .camera, name: "Camera distance", value: space.distance, decimals: 0, suffix: "px", accepts: { $0 >= 1 }) { v in
@@ -1396,14 +1372,14 @@ private struct MaskSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.space8) {
             HeaderRow(title: "Mask") {
-                IconButton(icon: .minus, help: "Remove the mask: this layer draws again, and the layers in front of it show whole") {
+                IconButton(icon: .minus, help: "Remove mask") {
                     controller.removeMask(layer.id)
                 }
             }
             SegmentRow(selection: layer.masksByLuminance, options: [false, true], title: { $0 ? "Luminance" : "Alpha" }) { byLuminance in
                 controller.edit(layer.id) { $0.masksByLuminance = byLuminance }
             }
-            .help("Alpha shows the layers where the mask draws. Luminance also goes by how bright it is: black hides, white shows")
+            .help("Mask type")
         }
         .sectionPadding()
     }
@@ -1561,7 +1537,6 @@ struct EffectsSection: View {
             titleRow(.camera, "3D") {
                 controller.edit(layer.id) { $0.space3D = nil }
             }
-            .help("The frame's layers held in one space and seen through one camera, the nearest drawn on top. Remove it and they are drawn in their own order again.")
             SpaceRows(layer: layer, space: space, controller: controller)
         }
     }
@@ -1698,7 +1673,7 @@ struct EffectsSection: View {
                            title: { $0 == .mono ? "Mono" : $0 == .duo ? "Duo" : "Multi" }) { tone in
                     editNoise(index) { $0.tone = tone }
                 }
-                .help("One colour of grain, two colours, or every colour")
+                .help("Grain colours")
                 .rowButton { eyeButton(effect, index) }
                 if n.tone != .multi {
                     noiseColor(index, n.color, "Noise") { $0.color = $1 }
@@ -1734,7 +1709,7 @@ struct EffectsSection: View {
                 SegmentRow(selection: t.clips, options: [true, false], title: { $0 ? "Clean edges" : "Rough edges" }) { clips in
                     editTexture(index) { $0.clips = clips }
                 }
-                .help("Clean edges keeps the layer's outline and roughens only what is inside it. Rough edges pushes the outline about too.")
+                .help("Edges")
             case .hatching(let h):
                 HatchingRows(hatching: h, controller: controller, ids: ids, index: index) {
                     eyeButton(effect, index)
@@ -1749,7 +1724,7 @@ struct EffectsSection: View {
         SegmentRow(selection: ramp != nil, options: [false, true], title: { $0 ? "Progressive" : "Uniform" }) { progressive in
             set(progressive ? (ramp ?? .standard) : nil)
         }
-        .help("Uniform blurs the whole layer alike. Progressive grows from one blur to another across it.")
+        .help("Blur type")
         if let ramp {
             HStack(spacing: Theme.space8) {
                 UnitField(icon: .layerBlur, name: "Start blur", value: ramp.startRadius, decimals: 1, accepts: { $0 >= 0 }) { v in
@@ -1764,7 +1739,7 @@ struct EffectsSection: View {
                     (next.start, next.end) = direction.ends
                     set(next)
                 }
-                .help("Which way the blur grows")
+                .help("Blur direction")
             }
         }
     }

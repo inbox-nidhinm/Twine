@@ -51,7 +51,6 @@ struct StyleValueFields: View {
                               edit: callbacks("Starting Colour", Self.color) { $0.initial = $1 })
             }
         }
-        .help("The colour it starts from. Empty starts from the layer's fill when the action begins.")
         sectionLabel("To", swap: swap)
         PaintControls(paint: c.end, allowsGradients: !isText, edit: callbacks("Colour", Self.color) { $0.end = $1 })
     }
@@ -68,7 +67,6 @@ struct StyleValueFields: View {
                 })
             }
         }
-        .help("The width it starts at. Empty starts from the layer's stroke when the action begins.")
         if let initial = s.initial {
             PaintControls(paint: initial.paint, title: "Stroke", allowsGradients: !isText,
                           edit: callbacks("Starting Stroke", Self.stroke) { a, p in a.initial?.paint = p })
@@ -95,7 +93,6 @@ struct StyleValueFields: View {
                 }
             }
         })
-        .help("Which way the line draws: from its start, from its end, from both ends to meet in the middle, or from the middle out")
         StackedRow(label: "From", accessory: { clearButton(t.initial != nil) { editing("Starting Trim", Self.trim { a, _ in a.initial = nil }) } }) {
             OptionalField(value: t.initial.map { $0.amount * 100 }, placeholder: from.amount * 100,
                           decimals: 1, suffix: "%", accepts: Self.percent) { v in
@@ -104,13 +101,11 @@ struct StyleValueFields: View {
                 })
             }
         }
-        .help("How much of the line is drawn when it starts. 0% draws it on from nothing.")
         StackedRow(label: "To", swap: swap) {
             UnitField(value: t.end.amount * 100, decimals: 1, suffix: "%", accepts: Self.percent) { v in
                 editing("Trim", Self.trim { a, _ in a.end.amount = v / 100 })
             }
         }
-        .help("How much of the line is drawn when it ends. 100% is all of it.")
     }
 
     // MARK: Dashes
@@ -121,11 +116,9 @@ struct StyleValueFields: View {
                 editing("Dash Speed", Self.dash { a, _ in a.speed = v })
             }
         }
-        .help("How far the dashes travel each second")
         ToggleRow(label: "Follow trim", isOn: d.followsTrim) {
             editing(d.followsTrim ? "Stop Following Trim" : "Follow Trim", Self.dash { a, _ in a.followsTrim.toggle() })
         }
-        .help("The dashes travel the way the stroke's trim draws it, each part towards its growing end")
         if !d.followsTrim {
             LabeledRow(label: "Direction") {
                 SegmentRow(selection: d.direction, options: DashDirection.allCases,
@@ -134,7 +127,6 @@ struct StyleValueFields: View {
                     editing("Dash Direction", Self.dash { a, _ in a.direction = way })
                 }
             }
-            .help("Which way along the path the dashes travel")
         }
     }
 
@@ -148,7 +140,6 @@ struct StyleValueFields: View {
                     editing("Starting Corners", Self.corners { a, _ in a.initial = v.map { CornerRadii(all: $0) } })
                 }
             }
-            .help("The radius it starts at. Empty starts from the layer's corners when the action begins.")
             StackedRow(label: "To", swap: swap, accessory: { linkButton(r) }) {
                 UnitField(icon: .cornerTopLeft, name: "Corner radius", value: r.end.topLeft, accepts: { $0 >= 0 }) { v in
                     editing("Corner Radius", Self.corners { a, _ in a.end = CornerRadii(all: v) })
@@ -169,7 +160,6 @@ struct StyleValueFields: View {
                     })
                 }
             }
-            .help("The corners it starts at, clockwise from the top left. Empty starts from the layer's corners.")
             sectionLabel("To", swap: swap) { linkButton(r) }
             cornerGrid { corner in
                 UnitField(icon: corner.icon, value: r.end[keyPath: corner.path], accepts: { $0 >= 0 }) { v in
@@ -229,8 +219,6 @@ struct StyleValueFields: View {
                 ShadowControls(shadow: initial, edit: callbacks("Starting \(name)", Self.shadow) { $0.initial = $1 })
             }
         }
-        .help(inner ? "The inner shadow it starts from. Empty starts from the layer's inner shadow when the action begins, or from none."
-                    : "The shadow it starts from. Empty starts from the layer's shadow when the action begins, or from none.")
         sectionLabel("To", swap: swap)
         ShadowControls(shadow: s.end, edit: callbacks(name, Self.shadow) { $0.end = $1 })
     }
@@ -251,7 +239,6 @@ struct StyleValueFields: View {
                 editing("Starting Blur", Self.layerBlur { a, _ in a.initial = v })
             }
         }
-        .help("The blur it starts at. Empty starts from the layer's blur when the action begins, or from none.")
         StackedRow(label: "To", swap: swap) {
             UnitField(icon: .layerBlur, name: "Blur", value: b.end, decimals: 1, accepts: { $0 >= 0 }) { v in
                 editing("Layer Blur", Self.layerBlur { a, _ in a.end = v })
@@ -276,7 +263,6 @@ struct StyleValueFields: View {
             }
         }
         // Blur in px, then blend in %: no room for their names beside the button.
-        .help("The blur (px) and blend (%) it starts at. Empty starts from the layer's background blur, or from none.")
         StackedRow(label: "To", swap: swap) {
             UnitField(value: b.end.radius, decimals: 1, suffix: "px", accepts: { $0 >= 0 }) { v in
                 editing("Background Blur", Self.backgroundBlur { a, _ in a.end.radius = v })
@@ -305,7 +291,6 @@ struct StyleValueFields: View {
                 GlassControls(glass: initial, edit: callbacks("Starting Glass", Self.glass) { $0.initial = $1 })
             }
         }
-        .help("The glass it starts from. Empty starts from the layer's glass when the action begins, or from none.")
         sectionLabel("To", swap: swap)
         GlassControls(glass: g.end, edit: callbacks("Glass", Self.glass) { $0.end = $1 })
     }
@@ -318,7 +303,6 @@ struct StyleValueFields: View {
                 editing("Starting Spacing", Self.letterSpacing { a, _ in a.initial = x })
             }
         }
-        .help("The letter spacing it starts at. Empty starts from the text's own.")
         StackedRow(label: "To", swap: swap) {
             UnitField(value: v.end, decimals: 1, suffix: "px") { x in editing("Letter Spacing", Self.letterSpacing { a, _ in a.end = x }) }
         }
@@ -331,7 +315,6 @@ struct StyleValueFields: View {
                 editing("Starting Line Height", Self.lineHeight { a, _ in a.initial = x })
             }
         }
-        .help("The line height it starts at, baseline to baseline. Empty starts from the text's own.")
         StackedRow(label: "To", swap: swap) {
             UnitField(value: v.end, decimals: 1, suffix: "px", accepts: { $0 > 0 }) { x in
                 editing("Line Height", Self.lineHeight { a, _ in a.end = x })
@@ -346,38 +329,35 @@ struct StyleValueFields: View {
                 editing("Counter", Self.counter { a, _ in a.from = x })
             }
         }
-        .help("The number it counts from. Empty starts from the number in the text, or 0. Set, it shows from the start of the animation.")
         StackedRow(label: "To", swap: swap) {
             UnitField(value: c.to, decimals: 4) { x in editing("Counter", Self.counter { a, _ in a.to = x }) }
         }
         StackedRow(label: "Step") {
             UnitField(value: c.step, decimals: 4, accepts: { $0 > 0 }) { x in editing("Counter", Self.counter { a, _ in a.step = x }) }
         }
-        .help("How much each change adds. The count keeps the text's own look: its symbols, decimals, separators and zeros.")
         SegmentRow(selection: c.transition, options: [.none, .fade, .slide], title: Self.transitionTitle) { t in
             editing("Counter", Self.counter { a, _ in a.transition = t })
         }
-        .help("How each number gives way to the next. Fade and slide roll smoothly from one to the next.")
+        .help("Transition")
     }
 
     @ViewBuilder private func changeText(_ c: ChangeTextAction) -> some View {
         sectionLabel("To", swap: swap)
         WordsField(text: c.text) { new in editing("Change Text", Self.changeText { a, _ in a.text = new }) }
-            .help("The new words. Option-Return starts a new line.")
+            .help("New words")
         sectionLabel("Out")
         SegmentRow(selection: c.transitionOut, options: TextTransition.allCases, title: Self.transitionTitle) { t in
             editing("Change Text", Self.changeText { a, _ in a.transitionOut = t })
         }
-        .help("How the old words leave")
+        .help("Out transition")
         sectionLabel("In")
         SegmentRow(selection: c.transitionIn, options: TextTransition.allCases, title: Self.transitionTitle) { t in
             editing("Change Text", Self.changeText { a, _ in a.transitionIn = t })
         }
-        .help("How the new words arrive")
+        .help("In transition")
         ToggleRow(label: "Overlap", isOn: c.overlaps) {
             editing("Change Text", Self.changeText { a, _ in a.overlaps.toggle() })
         }
-        .help("Runs out and in at the same time, instead of one after the other.")
     }
 
     static func transitionTitle(_ t: TextTransition) -> String {
@@ -445,7 +425,7 @@ struct StyleValueFields: View {
     @ViewBuilder private func path(_ v: PathAction) -> some View {
         let count = v.end.subpaths.reduce(0) { $0 + $1.points.count }
         StackedRow(label: "To", swap: swap, accessory: {
-            IconButton(icon: .close, help: "Put the end back to the shape it starts from") {
+            IconButton(icon: .close, help: "Reset end") {
                 editing("Reset Path", Self.path { a, st in
                     if let from = a.initial ?? st?.path { a.end = from }
                 })
@@ -521,7 +501,6 @@ struct StyleValueFields: View {
                 }
             }
         }
-        .help("How far into the file it starts playing. Dragging the bar's left end on the timeline trims it too.")
     }
 
     /// A fade, in percent of the file's own level, up to 100%.
@@ -532,13 +511,11 @@ struct StyleValueFields: View {
                 editing("Starting Volume", Self.volume { a, _ in a.initial = x.map { $0 / 100 } })
             }
         }
-        .help("The level it starts at. Set it to 0% to fade a sound in from nothing, before the action begins.")
         StackedRow(label: "To", swap: swap) {
             UnitField(value: v.end * 100, suffix: "%", accepts: { $0 >= 0 && $0 <= 100 }) { x in
                 editing("Volume", Self.volume { a, _ in a.end = x / 100 })
             }
         }
-        .help("The level it ends at: 100% is the file's own")
     }
 
     // MARK: Editing
@@ -664,11 +641,11 @@ struct StyleValueFields: View {
         VStack(alignment: .leading, spacing: Theme.space8) {
             if isSet {
                 sectionLabel("From") {
-                    IconButton(icon: .close, help: "Start from wherever the layer is instead", action: clear)
+                    IconButton(icon: .close, help: "Clear start", action: clear)
                 }
                 content()
             } else {
-                StackedRow(label: "From", accessory: { IconButton(icon: .plus, help: "Set where it starts", action: set) }) {
+                StackedRow(label: "From", accessory: { IconButton(icon: .plus, help: "Set start", action: set) }) {
                     preview
                     Text("Current")
                         .font(ThemeFont.label)
@@ -681,7 +658,7 @@ struct StyleValueFields: View {
 
     @ViewBuilder private func clearButton(_ visible: Bool, _ action: @escaping () -> Void) -> some View {
         if visible {
-            IconButton(icon: .close, help: "Start from wherever the layer is instead", action: action)
+            IconButton(icon: .close, help: "Clear start", action: action)
         }
     }
 }

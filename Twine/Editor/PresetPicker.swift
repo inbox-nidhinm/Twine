@@ -42,7 +42,7 @@ struct PresetPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HeaderRow(title: "Presets") {
-                IconButton(icon: .close, help: "Back to actions") { close() }
+                IconButton(icon: .close, help: "Back") { close() }
             }
             VStack(alignment: .leading, spacing: Theme.panelPad) {
                 TextField("Search", text: $search)
@@ -116,10 +116,6 @@ private struct PresetTile: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help(swapping ? "Puts \(preset.name) in the selected preset's place"
-              : preset.isText ? "Adds \(preset.name) at the playhead, moving the text \(preset.text?.unit?.rawValue ?? "letters") one by one"
-              : preset.kind.reversed == nil ? "Adds \(preset.name) at the playhead"
-              : "Adds \(Presets.name(of: preset.kind)) at the playhead; its settings turn it to \(preset.name) Out")
     }
 }
 

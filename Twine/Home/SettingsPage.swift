@@ -406,7 +406,6 @@ struct SettingsPage: View {
             control()
         }
         .frame(height: Theme.settingsRow)
-        .help(help)
         .accessibilityLabel(help)
     }
 

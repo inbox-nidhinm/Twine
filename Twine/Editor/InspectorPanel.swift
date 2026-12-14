@@ -23,9 +23,9 @@ struct InspectorPanel: View {
                            height: Theme.button) {
                     controller.setMode($0)
                 }
-                .help("Animate adds actions and brings up the timeline. Design builds the layout, with no animation. (M)")
+                .help("Mode (M)")
                 HeadButton(title: "Export") { controller.openExport() }
-                    .help("Choose a format and size, see what will be exported, and export it. (⌘E)")
+                    .help("Export (⌘E)")
             }
             // The re-DS inspector's head: 12 from the sides, 10 above and below.
             .padding(.horizontal, Theme.panelPad)
@@ -196,7 +196,6 @@ struct InspectorPanel: View {
                             return l
                         }))
                     }
-                    .help("Hides whatever lies outside each one's box.")
                 }
             }
             .gridBody()
@@ -376,7 +375,6 @@ struct CompositionSection: View {
             ToggleRow(label: "Transparent", isOn: composition.background.isTransparent) {
                 edit { $0.background.isTransparent.toggle() }
             }
-            .help("Exports that support it keep an alpha channel. The canvas shows a checkerboard.")
         }
     }
 
@@ -440,7 +438,7 @@ struct AlignRow: View {
             tray([.top, .centerY, .bottom])
         }
         .rowButton {
-            IconButton(icon: .distributeV, help: "Distribute: equal spaces between three or more layers") {
+            IconButton(icon: .distributeV, help: "Distribute") {
                 menus.show([
                     .item("Distribute Horizontally", disabled: !controller.canDistribute, shortcut: "⌃⌥H") { controller.distribute(.x) },
                     .item("Distribute Vertically", disabled: !controller.canDistribute, shortcut: "⌃⌥V") { controller.distribute(.y) },

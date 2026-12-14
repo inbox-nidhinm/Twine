@@ -45,7 +45,7 @@ struct LayersPanel: View {
                     HStack(spacing: 0) {
                         soloSwitch
                         if !expanded.isEmpty {
-                            IconButton(icon: .chevronUp, help: "Close every group and frame") { expanded = [] }
+                            IconButton(icon: .chevronUp, help: "Collapse all") { expanded = [] }
                         }
                     }
                     .padding(.trailing, Theme.buttonInset)
@@ -155,7 +155,7 @@ struct LayersPanel: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help("Only soloed layers are showing. Click to show them all")
+            .help("Show all")
         }
     }
 
@@ -399,7 +399,7 @@ private struct LayerRow: View {
             IconView(isMask ? .mask : row.isSlot && layer.slotMedia == nil ? .image : layer.icon, size: Theme.iconRow)
                 .opacity(row.isSlot && layer.slotMedia == nil ? 0.45 : 1)
                 .foregroundStyle(selected ? Theme.inkPrimary : Theme.inkSecondary)
-                .help(isMask ? "A mask: the layers in front of it in its group show only where it draws" : "")
+                .help(isMask ? "Mask" : "")
             name
             Spacer(minLength: 0)
             if isAnimated {
@@ -407,7 +407,7 @@ private struct LayerRow: View {
                     .fill(selected ? Theme.inkPrimary : Theme.inkTertiary)
                     .frame(width: Theme.space5, height: Theme.space5)
                     .frame(width: Theme.space12, height: Theme.listRow)
-                    .help(layer.isGroup ? "Has actions, or holds a layer that does" : "Has actions")
+                    .help("Has actions")
                     .accessibilityLabel("Animated")
             }
             if layer.isSoloed || lit {

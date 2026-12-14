@@ -320,6 +320,6 @@ private struct EyedropperButton: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help("Pick a colour from the screen")
+        .help("Eyedropper")
     }
 }

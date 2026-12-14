@@ -55,14 +55,14 @@ struct PaintRow: View {
             Button(action: open) { swatch }
                 .buttonStyle(.plain)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
-                .help("Solid colour, gradient or picture")
+                .help("Paint")
                 .accessibilityLabel(target.title)
             fields
                 .opacity(isEnabled ? 1 : 0.5)
             IconButton(icon: isEnabled ? .eye : .eyeSlash, help: isEnabled ? "Hide the \(name)" : "Show the \(name)",
                        action: toggle)
         }
-        .rowButton { IconButton(icon: .minus, help: "Remove the \(name)", action: remove) }
+        .rowButton { IconButton(icon: .minus, help: "Remove \(name)", action: remove) }
     }
 
     @ViewBuilder private var swatch: some View {
@@ -126,7 +126,7 @@ struct PaintRow: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help("Change the gradient or the picture")
+        .help("Edit paint")
     }
 
     /// One finished change, made to the layer as it is in the project now.
@@ -187,7 +187,7 @@ struct PaintCard: View {
                            icon: Icon.fillKind) { setKind($0) }
                 if case .fill(let i) = now.slot, let fill = now.layer.look?.fills[i] {
                     MenuField(value: fill.blendMode.title, entries: { blendEntries(fill.blendMode, at: i) }, height: Theme.control)
-                        .help("Blend: how this fill mixes with the fills under it in the same layer")
+                        .help("Blend mode")
                         .padding(.top, Theme.space4)
                 }
                 controls(now.layer, now.paint)
@@ -244,7 +244,7 @@ struct PaintCard: View {
                 }
                 .frame(width: Theme.stopField)
                 .help("Stop position")
-                IconButton(icon: .minus, help: "Remove the picked stop") {
+                IconButton(icon: .minus, help: "Remove stop") {
                     guard let now = current?.paint.gradient, let fewer = GradientEditing.removing(picked, from: now) else { return }
                     pick(nil)
                     commit { $0.withGradient(fewer) }

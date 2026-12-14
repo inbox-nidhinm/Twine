@@ -99,7 +99,6 @@ extension AnimationInspector {
     /// Templates, the same small button wherever it shows.
     private var templates: some View {
         PanelButton(title: "Templates", icon: .template) { pickingTemplate = true }
-            .help("Picks a whole scene of cards, a ring, a globe or a tunnel, to fill with your pictures; selected pictures and videos go into its slots.")
             .gridBody()
             .padding(.vertical, Theme.panelPad)
     }
@@ -182,6 +181,5 @@ private struct ActionRow: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .padding(.horizontal, Theme.panelPad - Theme.space8)
-        .help("Shows this action's settings")
     }
 }

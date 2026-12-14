@@ -365,8 +365,7 @@ struct HomeView: View {
                 // Production only sits under the orders, and lights the
                 // button while it narrows the shelf.
                 HeaderMenuButton(icon: .swap,
-                                 help: "The order the projects are shown in: \(library.order.title)"
-                                    + (library.onlyProduction ? ", only those tagged Production" : ""),
+                                 help: "Sort order",
                                  isOn: library.onlyProduction && !library.showsTrash) {
                     Library.Order.allCases.map { order in
                         .item(order.title, checked: library.order == order) { library.order = order }
@@ -378,8 +377,8 @@ struct HomeView: View {
                 // Cards or a list, beside the order: a switch whose chosen
                 // side names itself.
                 HStack(spacing: 0) {
-                    ViewModeButton(icon: .group, title: "Cards", help: "Show as cards", on: !library.showsList) { library.showsList = false }
-                    ViewModeButton(icon: .textAlignLeft, title: "List", help: "Show as a list", on: library.showsList) { library.showsList = true }
+                    ViewModeButton(icon: .group, title: "Cards", help: "Card view", on: !library.showsList) { library.showsList = false }
+                    ViewModeButton(icon: .textAlignLeft, title: "List", help: "List view", on: library.showsList) { library.showsList = true }
                 }
                 .background(Capsule().fill(Theme.surfaceSunken))
                 .overlay(Capsule().strokeBorder(Theme.borderControl, lineWidth: Theme.hairline))
@@ -389,7 +388,6 @@ struct HomeView: View {
                     // Asks before deleting anything.
                     PanelButton(title: "Empty Trash", icon: .trash, disabled: library.trashed.isEmpty) { library.emptyTrash() }
                         .fixedSize()
-                        .help("Delete every project in the Trash for good")
                 } else {
                     // The one button that starts a project, a primary pill split
                     // in two (the re-DS page): its words make a blank project,
@@ -808,7 +806,7 @@ private struct CreateButton: View {
             }
             .buttonStyle(.plain)
             .onHover { hoveringMain = $0 }
-            .help("A new blank project (⌘N)")
+            .help("New Project (⌘N)")
             .accessibilityLabel("Create new")
 
             Rectangle().fill(Theme.fillHighlightStrongInverse)
@@ -826,7 +824,7 @@ private struct CreateButton: View {
             }
             .buttonStyle(.plain)
             .onHover { hoveringMore = $0 }
-            .help("Ways to start a project")
+            .help("More")
             .accessibilityLabel("More ways to start a project")
         }
         .foregroundStyle(Theme.inkPrimaryInverse)

@@ -151,7 +151,6 @@ struct GlassControls<Button: View>: View {
         LabeledRow(label: label) {
             UnitField(value: value * 100, decimals: 0, suffix: "%", accepts: Self.percent) { v in edit.commit(with { set(&$0, v / 100) }) }
         }
-        .help(help)
         .accessibilityLabel(help)
     }
 
@@ -163,7 +162,6 @@ struct GlassControls<Button: View>: View {
                 edit.commit(with { set(&$0, min(v, most)) })
             }
         }
-        .help(help)
         .accessibilityLabel(help)
     }
 

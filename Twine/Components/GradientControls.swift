@@ -52,7 +52,7 @@ struct GradientStopsEditor<BarButton: View, FirstRowButton: View>: View {
                 stopRow(index)
                     .rowButton {
                         if gradient.stops.count > GradientEditing.fewestStops {
-                            IconButton(icon: .minus, help: "Remove this stop") {
+                            IconButton(icon: .minus, help: "Remove stop") {
                                 guard let fewer = GradientEditing.removing(index, from: gradient) else { return }
                                 pick(nil)
                                 edit.commit(fewer)

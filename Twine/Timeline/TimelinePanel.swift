@@ -66,7 +66,6 @@ struct StaggerCard: View {
             LabeledRow(label: "Gap") {
                 UnitField(value: gap, decimals: 2, suffix: "s", accepts: { $0 >= 0 }) { gap = $0 }
             }
-            .help("How long after the action in the row above each one starts.")
             PanelButton(title: "Stagger", icon: .stagger) {
                 controller.staggerSelectedActions(gap: gap)
                 close()

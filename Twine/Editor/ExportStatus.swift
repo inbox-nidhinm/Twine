@@ -21,7 +21,7 @@ struct ExportStatus: View {
                         .monospacedDigit()
                         .foregroundStyle(Theme.inkSecondary)
                         .frame(width: 30, alignment: .trailing)
-                    IconButton(icon: .close, help: "Cancel the export") { session.cancel() }
+                    IconButton(icon: .close, help: "Cancel export") { session.cancel() }
                 }
                 .help("Exporting")
             } else if let url = session.finished {

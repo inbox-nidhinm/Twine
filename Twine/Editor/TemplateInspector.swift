@@ -16,7 +16,7 @@ struct TemplateSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.space8) {
             HeaderRow(title: Templates.name(of: setup.kind)) {
-                IconButton(icon: .plus, help: "Add a slot") { controller.addTemplateSlot(layer.id) }
+                IconButton(icon: .plus, help: "Add slot") { controller.addTemplateSlot(layer.id) }
             }
             VStack(alignment: .leading, spacing: Theme.space10) {
                 cardRows
@@ -25,12 +25,10 @@ struct TemplateSection: View {
                         controller.editTemplate(layer.id) { $0.pose = min(max(v / 100, 0), 1) }
                     }
                 }
-                .help("Where in its loop it rests: what Design shows, and what shows before and after its bar.")
                 ForEach(TemplateRecipes.controls(setup.kind)) { control in
                     row(control)
                 }
                 PanelButton(title: "Split into Layers", icon: .group) { controller.splitTemplate(layer.id) }
-                    .help("Turns it into an ordinary frame in 3D of cards, with its motion as actions you can edit one by one.")
             }
             .gridBody()
         }
@@ -49,7 +47,6 @@ struct TemplateSection: View {
                 .item(ratio.title, checked: ratio == setup.ratio) { controller.editTemplate(layer.id) { $0.ratio = ratio } }
             })
         }
-        .help("The cards' shape: Auto takes each picture's own.")
         HStack(spacing: Theme.space8) {
             UnitField(icon: .cornerTopLeft, name: "Corner radius", value: setup.cornerRadius * 100, decimals: 0, suffix: "%", accepts: { $0 >= 0 && $0 <= 50 }) { v in
                 controller.editTemplate(layer.id) { $0.cornerRadius = v / 100 }
@@ -57,7 +54,6 @@ struct TemplateSection: View {
             Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
         }
         CheckRow(label: "Shadow", isOn: setup.shadow) { controller.editTemplate(layer.id) { $0.shadow.toggle() } }
-            .help("A soft shadow under every card.")
     }
 
     // MARK: Settings
@@ -72,7 +68,6 @@ struct TemplateSection: View {
                     controller.editTemplate(layer.id) { $0.settings[control.key] = .number(v) }
                 }
             }
-            .help(control.help)
         case .choice(let options, let standard):
             let chosen = setup.settings[control.key]?.choice ?? standard
             if options.count <= 3 {
@@ -83,7 +78,6 @@ struct TemplateSection: View {
                         controller.editTemplate(layer.id) { $0.settings[control.key] = .choice(key) }
                     }
                 }
-                .help(control.help)
             } else {
                 LabeledRow(label: control.name) {
                     MenuLabel(title: options.first { $0.key == chosen }?.title ?? chosen, entries: options.map { option in
@@ -92,7 +86,6 @@ struct TemplateSection: View {
                         }
                     })
                 }
-                .help(control.help)
             }
         }
     }
@@ -141,13 +134,12 @@ struct TemplateSlotSection: View {
                     .contentShape(shape)
                 }
                 .buttonStyle(.plain)
-                .help(media == nil ? "Choose a picture or video, or drop one here" : "Choose another picture or video, or drop one here")
+                .help("Choose media")
                 PanelButton(title: media == nil ? "Choose Picture or Video…" : "Replace…", icon: .image) {
                     controller.chooseTemplatePicture(template.id, slot: index)
                 }
                 if media != nil {
                     PanelButton(title: "Empty Slot", icon: .close) { controller.emptyTemplateSlot(template.id, slot: index) }
-                        .help("Its cards show a sample picture again.")
                 }
             }
             .gridBody()

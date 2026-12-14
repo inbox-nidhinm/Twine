@@ -358,7 +358,7 @@ struct CommentsPanel: View {
                 Text("\(comments.filter { !$0.isResolved }.count)")
                     .font(ThemeFont.label)
                     .foregroundStyle(Theme.inkTertiary)
-                    .help("Comments not resolved yet")
+                    .help("Open comments")
             }
             .padding(.horizontal, Theme.panelPad)
             .frame(height: Theme.cardHeader)

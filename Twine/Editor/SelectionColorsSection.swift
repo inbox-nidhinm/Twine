@@ -29,7 +29,7 @@ struct SelectionColorsSection: View {
             VStack(alignment: .leading, spacing: Theme.space8) {
                 if isOpen {
                     HeaderRow(title: "Selection colours") {
-                        IconButton(icon: .chevronUp, help: "Hide the colours") { isOpen = false }
+                        IconButton(icon: .chevronUp, help: "Hide colours") { isOpen = false }
                     }
                     VStack(alignment: .leading, spacing: Theme.space8) {
                         ForEach(entries) { entry in
@@ -46,7 +46,7 @@ struct SelectionColorsSection: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .help("Show every colour inside, to change it wherever it is used")
+                    .help("Show colours")
                 }
             }
             .sectionPadding(empty: !isOpen)
@@ -133,7 +133,7 @@ struct SelectionColorsSection: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help(isOpen ? "Close this gradient's stops" : "Change this gradient's stops, \(usedIn(entry.places).lowercasedFirst)")
+            .help(isOpen ? "Close stops" : "Edit stops")
             if isOpen {
                 let places = entry.places
                 GradientStopsEditor(

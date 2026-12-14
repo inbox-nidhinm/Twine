@@ -47,7 +47,6 @@ struct EasingCard: View {
             ScrollView {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: Theme.space8), GridItem(.flexible(), spacing: Theme.space8)], spacing: Theme.space10) {
                     EasingTile(title: "Custom", easing: nil, chosen: isCustom, hasSettings: true) { pickCustom() }
-                        .help("Your own curve, with handles to drag")
                     ForEach(Self.order, id: \.self) { preset in
                         EasingTile(title: preset.title, easing: easing(for: preset), chosen: isChosen(preset),
                                    hasSettings: preset != .none) { pick(preset) }
@@ -116,7 +115,6 @@ struct EasingCard: View {
                                   onChange: { v in controller.updateActions { $0.easing = .preset(preset, intensity: v / 100) } },
                                   onBegin: { controller.begin("Easing Intensity") },
                                   onEnd: { controller.end() })
-                            .help("How strongly it eases. 50 is the easing as designed; 0 is a straight line.")
                     }
                 }
             }
@@ -129,7 +127,7 @@ struct EasingCard: View {
     private func header<Title: View>(back: (() -> Void)? = nil, @ViewBuilder title: () -> Title) -> some View {
         HStack(spacing: Theme.space2) {
             if let back {
-                IconButton(icon: .chevronLeft, help: "Back to the easings", action: back)
+                IconButton(icon: .chevronLeft, help: "Back", action: back)
             }
             title()
                 .font(ThemeFont.labelStrong)
@@ -364,7 +362,7 @@ private struct CurveEditor: View {
                     controller.end()
                 })
         }
-        .help("Drag the handles. Across is time, up is how far along the action is.")
+        .help("Easing curve")
     }
 }
 

@@ -177,7 +177,6 @@ private struct GalleryTile: View {
                 try? await Task.sleep(for: .milliseconds(33))
             }
         }
-        .help("Makes a new project holding \(info.name), as long as one loop of it.")
     }
 }
 

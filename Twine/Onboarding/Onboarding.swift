@@ -151,7 +151,7 @@ struct OnboardingView: View {
         }
         .buttonStyle(.plain)
         .onHover { folderHover = $0 }
-        .help("Choose where Twine keeps your projects")
+        .help("Projects folder")
     }
 
     // MARK: The right page

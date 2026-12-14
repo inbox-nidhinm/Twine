@@ -76,7 +76,6 @@ struct ActionInspector: View {
             if let swapPreset {
                 PanelDivider()
                 PanelButton(title: "Swap Preset", icon: .swap, disabled: controller.swappablePresets.isEmpty, action: swapPreset)
-                    .help("Picks another preset to put in this one's place, keeping when it starts.")
                     .gridBody()
                     .padding(.vertical, Theme.panelPad)
             }
@@ -85,8 +84,6 @@ struct ActionInspector: View {
             if actions.count > 1, controller.selectedScene?.actionIDs.count != actions.count {
                 PanelDivider()
                 PanelButton(title: "Group into Scene", icon: .plus) { controller.groupSelectedActionsIntoScene() }
-                    .help("Gathers these actions under one row on the timeline that shows how long they run, "
-                          + "folds, and moves or stretches them together.")
                     .gridBody()
                     .padding(.vertical, Theme.panelPad)
             }
@@ -121,9 +118,7 @@ struct AddAnother: View {
                 menus.show(newActions, at: CGPoint(x: newFrame.minX, y: newFrame.maxY + 4))
             }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { newFrame = $0 }
-            .help("Adds another action to the layer at the playhead, half a second long.")
             PanelButton(title: "Select Preset", icon: .presets, disabled: !hasPresets, action: pickPreset)
-                .help("Picks a ready-made animation to add to the layer at the playhead.")
         }
     }
 }
@@ -157,7 +152,7 @@ private struct PresetFields: View {
                 let into = kind.entering == true ? kind : other
                 SegmentRow(selection: kind, options: [into, into.reversed ?? other],
                            title: { $0.entering == true ? "In" : "Out" }) { turn(to: $0) }
-                    .help("In brings the layer on; Out takes it off.")
+                    .help("Direction")
             }
             ForEach(Presets.controls(for: kind), id: \.self) { control in
                 row(control)
@@ -180,7 +175,6 @@ private struct PresetFields: View {
                 }
             }, height: Theme.control)
         }
-        .help("Moves the whole text, or each letter, word or line in turn.")
         if settings.unit != nil {
             LabeledRow(label: "Order") {
                 MenuField(value: Self.title(settings.order ?? .forward), entries: {
@@ -191,7 +185,6 @@ private struct PresetFields: View {
                     }
                 }, height: Theme.control)
             }
-            .help("Which go first. Random shuffles them, the same way every time.")
             // A Typewriter or a Colour Roll spreads its letters over the
             // whole bar, so its length sets the pace.
             if !PresetRecipe.spreadsOverBar(kind) {
@@ -199,7 +192,6 @@ private struct PresetFields: View {
                     UnitField(value: (settings.delay ?? settings.unit?.delay ?? 0) * 1000, decimals: 0, suffix: "ms",
                               step: 1, accepts: { $0 >= 0 }) { v in edit("Delay") { $0.delay = v / 1000 } }
                 }
-                .help("The time between one starting and the next. The bar's length holds them all, so a long text on a short bar starts them closer together.")
             }
         }
     }
@@ -266,35 +258,26 @@ private struct PresetFields: View {
                 SegmentRow(selection: settings.direction ?? own.direction ?? .left, options: PresetDirection.allCases,
                            title: { $0.rawValue.capitalized }, icon: Self.arrow) { d in edit("Direction") { $0.direction = d } }
             }
-            .help(directionHelp)
         case .distance:
             LabeledRow(label: kind == .bounce ? "Height" : "Distance") {
                 UnitField(value: settings.distance ?? own.distance ?? 0, decimals: 0, suffix: "px", accepts: { $0 >= 0 }) { v in
                     edit("Distance") { $0.distance = v }
                 }
             }
-            .help(distanceHelp)
         case .scale:
             LabeledRow(label: kind == .pulse ? "Peak" : kind.entering == false ? "To" : "From") {
                 UnitField(value: (settings.scale ?? own.scale ?? 1) * 100, decimals: 0, suffix: "%", accepts: { $0 >= 0 }) { v in
                     edit("Scale") { $0.scale = v / 100 }
                 }
             }
-            .help(kind == .pulse ? "How big it grows before settling back."
-                  : kind.entering == false ? "The size it shrinks to, of its own." : "The size it grows from, of its own.")
         case .angle:
             LabeledRow(label: "Angle") {
                 UnitField(value: settings.angle ?? own.angle ?? 0, decimals: 0, suffix: "°") { v in edit("Angle") { $0.angle = v } }
             }
-            .help(kind == .wiggle || kind == .float ? "How far it tips each way."
-                  : kind == .spin3D ? "How far it turns. 360° is a whole turn."
-                  : kind.entering == false ? "How far it turns on the way out. Negative turns the other way."
-                  : "How far it turns on the way in. Negative turns the other way.")
         case .blur:
             LabeledRow(label: "Blur") {
                 UnitField(value: settings.blur ?? own.blur ?? 0, decimals: 0, accepts: { $0 >= 0 }) { v in edit("Blur") { $0.blur = v } }
             }
-            .help(kind.entering == false ? "How blurred it ends." : "How blurred it starts.")
         case .fades:
             HStack {
                 Text("Fade")
@@ -304,7 +287,6 @@ private struct PresetFields: View {
                 let fades = settings.fades ?? own.fades ?? true
                 PillToggle(isOn: fades) { edit(fades ? "Stop Fading" : "Fade") { $0.fades = !fades } }
             }
-            .help(kind.entering == false ? "Fades out as it goes." : "Fades in as it comes on.")
         case .corner:
             // Its name above, as Direction's is.
             VStack(alignment: .leading, spacing: Theme.space6) {
@@ -314,7 +296,6 @@ private struct PresetFields: View {
                 SegmentRow(selection: settings.corner ?? own.corner ?? .topRight, options: PresetCorner.allCases,
                            title: Self.title, icon: Self.icon) { c in edit("Corner") { $0.corner = c } }
             }
-            .help(kind.entering == false ? "The corner the page lifts from." : "The corner the page comes down from.")
         case .color:
             // Its name above, as Direction's is: the well, hex and opacity
             // need the width.
@@ -329,8 +310,6 @@ private struct PresetFields: View {
                             begin: { controller.begin("Colour") },
                             end: { controller.end() }))
             }
-            .help(kind.entering == false ? "The colour each letter rolls into before it goes."
-                  : "The colour each letter comes on in, before it rolls into the text's own.")
         }
     }
 
@@ -367,28 +346,6 @@ private struct PresetFields: View {
         case .flipIn, .flipOut, .spin3D: "Turn"
         case .foldIn, .foldOut: "Curve"
         default: kind.entering == false ? "To" : "From"
-        }
-    }
-
-    private var directionHelp: String {
-        switch kind {
-        case .pageTurnIn, .pageTurnOut: "The edge it turns on, as a page on its spine."
-        case .swingIn, .swingOut: "The edge it hangs from as it swings."
-        case .flipIn, .flipOut, .spin3D: "The side that goes first as it turns over."
-        case .foldIn, .foldOut: "Left or right curls it across; top or bottom, down."
-        default: kind.entering == false ? "Which way it leaves." : "Which side it comes in from."
-        }
-    }
-
-    private var distanceHelp: String {
-        switch kind {
-        case .shake: "How far it shakes each way."
-        case .bounce: "How high it bounces."
-        case .flyIn, .tumbleIn: "How far away it starts."
-        case .flyOut: "How far towards you it goes."
-        case .tumbleOut: "How far away it goes."
-        case .float: "How far towards you it drifts."
-        default: "How far it travels."
         }
     }
 
@@ -463,14 +420,12 @@ private struct MotionBlurFields: View {
                     a.motionBlur = on ? (a.motionBlur ?? Action.standardMotionBlur) : nil
                 }
             }
-            .help("Smears the layer along its movement while this plays, as a camera's shutter does.")
             if isOn {
                 LabeledRow(label: "Amount") {
                     UnitField(value: amount * 100, suffix: "%", accepts: { $0 > 0 && $0 <= 100 }) { v in
                         controller.editActions("Motion Blur") { $0.motionBlur = v / 100 }
                     }
                 }
-                .help("How long the shutter stays open, as a share of a frame: 50% is a 180° shutter, 100% a whole frame. The higher, the longer the smear.")
             }
         }
     }
@@ -520,7 +475,7 @@ private struct EasingFields: View {
             .buttonStyle(.plain)
             .onHover { hovering = $0 }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
-            .help("Easing: how the change speeds up and slows down")
+            .help("Easing")
             .accessibilityLabel("Easing")
         }
     }
@@ -642,12 +597,10 @@ private struct ValueFields: View {
                 editMove("Starting Value") { m, s in m.initial = v.map { Vec2((m.initial ?? s.position).x, $0) } }
             }
         }
-        .help("Where it starts. Empty starts from wherever the layer is when the action begins.")
         StackedRow(label: m.mode == .to ? "To" : "By", menu: modeEntries(m.mode), swap: swap) {
             UnitField(unit: "X", value: m.end.x, mixed: moves { $0.end.x }) { v in editMove("Move") { m, _ in m.end.x = v } }
             UnitField(unit: "Y", value: m.end.y, mixed: moves { $0.end.y }) { v in editMove("Move") { m, _ in m.end.y = v } }
         }
-        .help(m.mode == .to ? "Where it ends, in the layer's parent's space." : "How far it moves from where it starts.")
         HStack {
             Text("Curved path")
                 .font(ThemeFont.label)
@@ -664,7 +617,6 @@ private struct ValueFields: View {
                 }
             }
         }
-        .help("Bends the path. Drag its handles on the canvas.")
         if m.curve != nil {
             HStack {
                 Text("Rotate along path")
@@ -675,7 +627,6 @@ private struct ValueFields: View {
                     editMove(m.turnsAlongPath ? "Stop Rotating Along Path" : "Rotate Along Path") { m, _ in m.turnsAlongPath.toggle() }
                 }
             }
-            .help("Turns the layer as the path turns, from its own angle, as if it were steering along it.")
         }
     }
 
@@ -705,7 +656,6 @@ private struct ValueFields: View {
                 }
             }
         }
-        .help("The scale it starts at. Empty starts from the layer's scale when the action begins.")
         StackedRow(label: s.mode == .to ? "To" : "By", menu: modeEntries(s.mode), swap: swap, accessory: {
             IconButton(icon: s.isLinked ? .link : .unlink, help: s.isLinked ? "Scales both ways together" : "Scales each way separately") {
                 editScale("Link Scale") { s, _ in
@@ -723,7 +673,6 @@ private struct ValueFields: View {
                 UnitField(unit: "SY", value: s.end.y * 100, decimals: 1, suffix: "%", mixed: scales { $0.end.y }) { v in editScale("Scale") { s, _ in s.end.y = v / 100 } }
             }
         }
-        .help(s.mode == .to ? "The scale it ends at." : "What it multiplies the starting scale by.")
     }
 
     private func editScale(_ name: String, _ change: @escaping (inout ScaleAction, LayerState) -> Void) {
@@ -742,11 +691,9 @@ private struct ValueFields: View {
                 editRotate("Starting Value") { $0.initial = v }
             }
         }
-        .help("The angle it starts at. Empty starts from the layer's angle when the action begins.")
         StackedRow(label: r.mode == .to ? "To" : "By", menu: modeEntries(r.mode), swap: swap) {
             UnitField(icon: .angle, name: "Rotation", value: r.end, decimals: 1, suffix: "°", mixed: rotates { $0.end }) { v in editRotate("Rotate") { $0.end = v } }
         }
-        .help(r.mode == .to ? "The angle it ends at. 720° spins twice." : "How far it turns. Negative turns anticlockwise.")
     }
 
     private func editRotate(_ name: String, _ change: @escaping (inout RotateAction) -> Void) {
@@ -769,12 +716,10 @@ private struct ValueFields: View {
                 editSkew("Starting Value") { k, s in k.initial = v.map { Vec2((k.initial ?? s.skew).x, $0) } }
             }
         }
-        .help("The slant it starts at. Empty starts from the layer's slant when the action begins.")
         StackedRow(label: k.mode == .to ? "To" : "By", menu: modeEntries(k.mode), swap: swap) {
             UnitField(unit: "X", value: k.end.x, decimals: 1, suffix: "°") { v in editSkew("Skew") { k, _ in k.end.x = v } }
             UnitField(unit: "Y", value: k.end.y, decimals: 1, suffix: "°") { v in editSkew("Skew") { k, _ in k.end.y = v } }
         }
-        .help("X slants its sides, so the bottom moves across; Y slants its top and bottom, so the right side moves down.")
     }
 
     private func editSkew(_ name: String, _ change: @escaping (inout SkewAction, LayerState) -> Void) {
@@ -797,12 +742,10 @@ private struct ValueFields: View {
                 editTilt("Starting Value") { t, s in t.initial = v.map { Tilt(x: (t.initial ?? s.tilt).x, y: $0, depth: t.end.depth) } }
             }
         }
-        .help("The tilt it starts at. Empty starts from the layer's tilt when the action begins.")
         StackedRow(label: t.mode == .to ? "To" : "By", menu: modeEntries(t.mode), swap: swap) {
             UnitField(unit: "X", value: t.end.x, decimals: 1, suffix: "°") { v in editTilt("Tilt") { t, _ in t.end.x = v } }
             UnitField(unit: "Y", value: t.end.y, decimals: 1, suffix: "°") { v in editTilt("Tilt") { t, _ in t.end.y = v } }
         }
-        .help("X tips it back around a level line through its anchor, the top going away; Y turns it around an upright line, the right side going away. 180° shows its back.")
         // In a frame in 3D its camera sets the perspective.
         if controller.project.space3D(holding: action.targetLayerID) == nil {
         StackedRow(label: "Depth") {
@@ -813,7 +756,6 @@ private struct ValueFields: View {
                 }
             }
         }
-        .help("How far away it is seen from. Nearer makes the perspective stronger.")
         }
     }
 
@@ -837,7 +779,6 @@ private struct ValueFields: View {
                 }
             }
         }
-        .help("How many times the template goes round in its bar. Stretching the bar slows it; it always ends where it began.")
     }
 
     // MARK: Template setting
@@ -869,20 +810,17 @@ private struct ValueFields: View {
                 }
             })
         }
-        .help("Which of the template's settings it moves.")
         StackedRow(label: "From", accessory: { clearButton(t.initial != nil) { editSetting("Starting Value") { $0.initial = nil } } }) {
             OptionalField(value: t.initial, placeholder: inherited?.template.settings[t.key] ?? lo, decimals: decimals, suffix: suffix,
                           accepts: { $0 >= lo && $0 <= hi }) { v in
                 editSetting("Starting Value") { $0.initial = v }
             }
         }
-        .help("Where the setting starts. Empty starts from wherever it is when the action begins.")
         StackedRow(label: "To", swap: swap) {
             UnitField(value: t.end, decimals: decimals, suffix: suffix, accepts: { $0 >= lo && $0 <= hi }) { v in
                 editSetting(control?.name ?? "Setting") { $0.end = v }
             }
         }
-        .help(control?.help ?? "Where the setting ends.")
     }
 
     /// A setting's range and unit, from its control.
@@ -911,12 +849,10 @@ private struct ValueFields: View {
                 editBend("Starting Value") { b, s in b.initial = v.map { Vec2((b.initial ?? s.bend).x, $0) } }
             }
         }
-        .help("The curve it starts at. Empty starts from the layer's bend when the action begins.")
         StackedRow(label: b.mode == .to ? "To" : "By", menu: modeEntries(b.mode), swap: swap) {
             UnitField(unit: "X", value: b.end.x, decimals: 1, suffix: "°") { v in editBend("Bend") { b, _ in b.end.x = v } }
             UnitField(unit: "Y", value: b.end.y, decimals: 1, suffix: "°") { v in editBend("Bend") { b, _ in b.end.y = v } }
         }
-        .help("X curves it round an upright line, Y round a level one, each that much of a turn. Positive brings the middle forward.")
     }
 
     private func editBend(_ name: String, _ change: @escaping (inout BendAction, LayerState) -> Void) {
@@ -935,11 +871,9 @@ private struct ValueFields: View {
                 editDepth("Starting Value") { $0.initial = v }
             }
         }
-        .help("The depth it starts at. Empty starts from the layer's Z when the action begins.")
         StackedRow(label: d.mode == .to ? "To" : "By", menu: modeEntries(d.mode), swap: swap) {
             UnitField(unit: "Z", value: d.end, decimals: 1, suffix: "px") { v in editDepth("Depth") { $0.end = v } }
         }
-        .help(d.mode == .to ? "The depth it ends at: towards you, or away when negative." : "How far it comes towards you, or goes away when negative.")
     }
 
     private func editDepth(_ name: String, _ change: @escaping (inout DepthAction) -> Void) {
@@ -964,7 +898,6 @@ private struct ValueFields: View {
                 }
             }
         }
-        .help("The camera it starts from. Empty starts from the frame's camera when the action begins.")
         cameraFields(c.initial, placeholder: from, isometric: isometric, first: false) { change in
             editCamera("Starting Value") { c, start in
                 var space = c.initial ?? start
@@ -1046,7 +979,6 @@ private struct ValueFields: View {
                 editOpacity("Starting Value") { $0.initial = v.map { $0 / 100 } }
             }
         }
-        .help("The opacity it starts at. Set it to fade a layer in from nothing, before the action begins.")
         StackedRow(label: "To", swap: swap) {
             UnitField(value: o.end * 100, suffix: "%", accepts: { $0 >= 0 && $0 <= 100 }, mixed: opacities { $0.end }) { v in
                 editOpacity("Opacity") { $0.end = v / 100 }
@@ -1074,7 +1006,6 @@ private struct ValueFields: View {
                 editResize("Starting Value") { r, st in r.initial = v.map { Size2((r.initial ?? st.size).width, $0) } }
             }
         }
-        .help("The size it starts at. Empty starts from the layer's size when the action begins.")
         StackedRow(label: "To", swap: swap, accessory: {
             IconButton(icon: r.isLinked ? .link : .unlink, help: r.isLinked ? "Keeps proportions: width and height change together"
                                                              : "Width and height change separately") {
@@ -1094,7 +1025,6 @@ private struct ValueFields: View {
                 }
             }
         }
-        .help("The size it ends at. The layer grows and shrinks around its anchor.")
     }
 
     private func editResize(_ name: String, _ change: @escaping (inout ResizeAction, LayerState) -> Void) {
@@ -1117,7 +1047,7 @@ private struct ValueFields: View {
                 }
             }
         }
-        .help("Hides or shows the layer at the action's start. A Show brings back a layer that was hidden or faded out.")
+        .help("Visibility")
     }
 
     // MARK: Z-Index
@@ -1132,7 +1062,6 @@ private struct ValueFields: View {
                 }
             }
         }
-        .help("From its start, the layer is drawn in front of the layers beside it with a lower number and behind those with a higher one. Every layer is at 0; the same number keeps the layers panel's order.")
     }
 
     // MARK: Posterize Time
@@ -1172,7 +1101,7 @@ private struct ValueFields: View {
     /// column on the From row.
     @ViewBuilder private func clearButton(_ visible: Bool, _ action: @escaping () -> Void) -> some View {
         if visible {
-            IconButton(icon: .close, help: "Start from wherever the layer is instead", action: action)
+            IconButton(icon: .close, help: "Clear start", action: action)
         }
     }
 }
