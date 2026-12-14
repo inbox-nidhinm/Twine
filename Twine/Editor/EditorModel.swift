@@ -53,6 +53,9 @@ final class EditorModel {
     var hoveredComment: UUID?
     /// Whether that card is grown (the pointer is on it) or shrinking back.
     var hoverGrown = false
+    /// The open comment is shrinking back into its pin, after which it
+    /// closes.
+    var commentClosing = false
     /// A comment being written: placed with the Comment tool, with its card
     /// open, and added to the project once it has words.
     var commentDraft: Comment?

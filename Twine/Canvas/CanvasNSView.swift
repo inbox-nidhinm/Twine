@@ -1748,7 +1748,7 @@ final class CanvasNSView: NSView {
 
     override func resetCursorRects() {
         discardCursorRects()
-        addCursorRect(bounds, cursor: spaceHeld ? Cursors.hand : tool == .text ? .iBeam : tool.draws || tool == .comment ? Cursors.crosshair
+        addCursorRect(bounds, cursor: spaceHeld ? Cursors.hand : tool == .text ? .iBeam : tool == .comment ? Cursors.comment : tool.draws ? Cursors.crosshair
                                       : tool == .pen ? Cursors.pen : Cursors.arrow)
         // While typing, the text being edited takes the I-beam.
         if let id = textSession?.layerID, let corners = scene?.worldCorners(of: id) {
@@ -1771,9 +1771,11 @@ final class CanvasNSView: NSView {
         }
         guard !spaceHeld else { return }
         // Over a comment's card or pin, nothing on the canvas lights up.
+        // The app's arrow over a comment's card and its pin; the Comment
+        // tool's bubble only where a new comment would go.
         if let card = commentCard, !card.isHidden, top.isDescendant(of: card) {
             setHover(nil)
-            return
+            return Cursors.arrow.set()
         }
         if let id = comment(atView: viewPoint) {
             setHover(nil)
@@ -1783,7 +1785,7 @@ final class CanvasNSView: NSView {
         hoverComment(nil)
         if tool == .comment {
             setHover(nil)
-            return Cursors.crosshair.set()
+            return Cursors.comment.set()
         }
         if pathMouseMoved(viewPoint, event: event) { return }
         guard !tool.draws, tool != .text else { return }

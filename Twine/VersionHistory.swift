@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 399
+    static let pushes = 400
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -75,7 +75,10 @@ enum VersionHistory {
             "An export's progress bar is the lighter olive, and an open comment's pin is ringed in the selection's olive rather than orange.",
             "The Comment tool's icon in the tool bar is a round speech bubble.",
             "Home's order menu has Production only, which shows just the projects tagged Production, in All Projects and in each folder. The order button stays lit while it is on.",
+            "A comment opens where its pin is. Clicking a pin, or the card it grows into under the pointer, grows it on into the open comment, which stays until it is closed and then shrinks back into the pin. A new comment grows from its pin the same way. There is no separate card beside the pin any more.",
+            "The Comment tool has a cursor of its own, a small speech bubble, wherever a new comment would go. Over a comment's pin or card the pointer is the app's arrow.",
         ], fixes: [
+            "In the comments list, Resolve and Delete light up a step brighter than the row under the pointer, where they were darker than it.",
             "In the comments list, a comment's Resolve and Delete buttons stay while the pointer is on them. They showed while it was anywhere else on the row and went the moment it reached them.",
             "An AI app making a new project waits for it as long as it takes to open, a tenth of a second, where it always waited 5 seconds: the check for the open project compared its address written with a slash at the end against one without.",
             "Every change an AI app makes is its own undo step. Changes sent one straight after another, or several at once, could be undone together by one Command-Z.",

@@ -101,19 +101,20 @@ extension CanvasNSView {
 
     // MARK: Pressing
 
-    /// A press on a pin opens its card, whatever tool is in hand; a press
-    /// anywhere else while a card is open closes it (a comment being
-    /// written is kept if it has words) and does nothing more; with the
-    /// Comment tool, a press begins a new comment.
+    /// A press on a pin opens it in place, whatever tool is in hand; a
+    /// press anywhere else while a comment is open closes it (a comment
+    /// being written is kept if it has words) and does nothing more; with
+    /// the Comment tool, a press begins a new comment.
     func commentMouseDown(at point: Vec2, viewPoint: CGPoint) -> Bool {
         guard let controller else { return false }
         let editor = controller.editor
+        // One shrinking back into its pin is done with at once.
+        if editor.commentClosing {
+            editor.openComment = nil
+            editor.commentClosing = false
+        }
         if let id = comment(atView: viewPoint) {
-            if id != editor.commentDraft?.id {
-                finishCommentDraft()
-                editor.openComment = id
-            }
-            redrawComments()
+            if id != editor.commentDraft?.id { openCommentInPlace(id) }
             return true
         }
         if editor.openComment != nil || editor.commentDraft != nil {
@@ -153,30 +154,64 @@ extension CanvasNSView {
         redrawComments()
     }
 
-    /// Puts the open card away: a comment being written is added if it has
-    /// words and dropped if not, and the keyboard comes back to the canvas.
-    func closeCommentCard() {
+    /// Opens a comment where its pin is: the pin (or the card it grew
+    /// into under the pointer) grows into the open comment, which stays.
+    func openCommentInPlace(_ id: UUID) {
+        guard let editor = controller?.editor else { return }
         finishCommentDraft()
-        controller?.editor.openComment = nil
-        window?.makeFirstResponder(self)
+        editor.openComment = id
+        editor.commentClosing = false
+        editor.hoveredComment = nil
+        editor.hoverGrown = false
         redrawComments()
     }
 
+    /// Puts the open comment away: it shrinks back into its pin, the way it
+    /// grew. A comment being written is added if it has words (and shrinks
+    /// into its new pin) and dropped if not. The keyboard comes back to the
+    /// canvas.
+    func closeCommentCard() {
+        guard let editor = controller?.editor else { return }
+        let draft = editor.commentDraft?.id
+        let posted = finishCommentDraft()
+        let closing = draft == nil ? editor.openComment : posted ? draft : nil
+        window?.makeFirstResponder(self)
+        guard let closing, shownComments().contains(where: { $0.id == closing }) else {
+            editor.openComment = nil
+            editor.commentClosing = false
+            return redrawComments()
+        }
+        editor.openComment = closing
+        editor.commentClosing = true
+        redrawComments()
+        DispatchQueue.main.asyncAfter(deadline: .now() + Theme.commentGrowLength) { [weak self] in
+            guard let self, let editor = self.controller?.editor,
+                  editor.commentClosing, editor.openComment == closing else { return }
+            editor.openComment = nil
+            editor.commentClosing = false
+            self.redrawComments()
+        }
+    }
+
     /// Adds the comment being written, if it has words, and lets it go.
-    func finishCommentDraft() {
-        guard let controller, var draft = controller.editor.commentDraft else { return }
+    /// Says whether it was added.
+    @discardableResult
+    func finishCommentDraft() -> Bool {
+        guard let controller, var draft = controller.editor.commentDraft else { return false }
         controller.editor.commentDraft = nil
         draft.text = draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !draft.text.isEmpty else { return }
+        guard !draft.text.isEmpty else { return false }
         draft.created = Date()
-        controller.perform(.addComment(draft))
+        return controller.perform(.addComment(draft))
     }
 
     // MARK: Drawing
 
-    /// Draws the pins and lines, the line being drawn, and places the open
-    /// card beside its pin. A card whose pin has gone (the playhead moved
-    /// off its frame, play began, comments were hidden) closes.
+    /// Draws the pins and lines, the line being drawn, and places the
+    /// comment grown from its pin (open, being written, or under the
+    /// pointer) on the pin's spot, leaving that pin out. An open comment
+    /// whose pin has gone (the playhead moved off its frame, play began,
+    /// comments were hidden) closes.
     func redrawComments() {
         var shown = shownComments()
         if case .comment(let stroke) = drag, stroke.points.count > 1 {
@@ -185,11 +220,10 @@ extension CanvasNSView {
         }
         let editor = controller?.editor
         let open = editor?.commentDraft?.id ?? editor?.openComment
-        // With no card open, the pin under the pointer has grown into its
-        // card, so it is not drawn.
-        let grown = open == nil ? editor?.hoveredComment : nil
-        commentMarks.update(shown, open: open, grown: grown, appearance: effectiveAppearance)
-        let tip = shown.first { $0.id == (open ?? grown) }?.tip
+        // The pin grown into a card is not drawn: the card is it.
+        let grown = open ?? editor?.hoveredComment
+        commentMarks.update(shown, open: nil, grown: grown, appearance: effectiveAppearance)
+        let tip = shown.first { $0.id == grown }?.tip
         if open != nil, tip == nil {
             // Not while SwiftUI is updating the view that asked for this.
             DispatchQueue.main.async { [weak self] in
@@ -198,15 +232,18 @@ extension CanvasNSView {
                 if still == open, !self.shownComments().contains(where: { $0.id == open }) {
                     self.finishCommentDraft()
                     editor.openComment = nil
+                    editor.commentClosing = false
                     self.redrawComments()
                 }
             }
         }
-        placeCommentCard(at: tip, grown: grown != nil && tip != nil)
+        placeCommentCard(at: tip)
     }
 
-    /// The card's view, made once and kept beside the open pin.
-    private func placeCommentCard(at tip: CGPoint?, grown: Bool) {
+    /// The card's view, made once, its bottom-left on the pin's: the card
+    /// rises up and to the right of the spot as the pin does, held inside
+    /// the canvas.
+    private func placeCommentCard(at tip: CGPoint?) {
         guard let controller else { return }
         guard let tip else {
             commentCard?.isHidden = true
@@ -218,6 +255,7 @@ extension CanvasNSView {
         } else {
             card = NSHostingView(rootView: CommentCard(controller: controller, editor: controller.editor,
                                                        close: { [weak self] in self?.closeCommentCard() },
+                                                       open: { [weak self] in self?.openCommentInPlace($0) },
                                                        resized: { [weak self] in self?.redrawComments() }))
             card.sizingOptions = [.intrinsicContentSize]
             addSubview(card)
@@ -226,21 +264,9 @@ extension CanvasNSView {
         card.isHidden = false
         let size = card.fittingSize
         let gap = Theme.space8
-        let pin = CommentMarks.pinRect(tip: tip)
-        if grown {
-            // Grown from the pin: its bottom-left on the pin's, so the card
-            // rises up and to the right of the spot as the pin did, held
-            // inside the canvas.
-            let x = min(max(tip.x, bounds.minX + gap), max(bounds.maxX - gap - size.width, bounds.minX + gap))
-            let y = min(max(tip.y - size.height, bounds.minY + gap), max(bounds.maxY - gap - size.height, bounds.minY + gap))
-            let frame = CGRect(x: x, y: y, width: size.width, height: size.height).integral
-            if card.frame != frame { card.frame = frame }
-            return
-        }
-        var x = pin.maxX + gap
-        if x + size.width > bounds.maxX - gap { x = pin.minX - gap - size.width }
-        let y = min(max(pin.minY, bounds.minY + gap), max(bounds.maxY - gap - size.height, bounds.minY + gap))
-        let frame = CGRect(x: max(x, bounds.minX + gap), y: y, width: size.width, height: size.height).integral
+        let x = min(max(tip.x, bounds.minX + gap), max(bounds.maxX - gap - size.width, bounds.minX + gap))
+        let y = min(max(tip.y - size.height, bounds.minY + gap), max(bounds.maxY - gap - size.height, bounds.minY + gap))
+        let frame = CGRect(x: x, y: y, width: size.width, height: size.height).integral
         if card.frame != frame { card.frame = frame }
     }
 

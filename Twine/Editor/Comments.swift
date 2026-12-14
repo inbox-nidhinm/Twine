@@ -27,6 +27,7 @@ extension EditorController {
         seek(to: comment.time)
         editor.viewport.follow(editor.time)
         editor.showsComments = true
+        editor.commentClosing = false
         editor.openComment = open && !comment.isResolved ? id : nil
         canvas?.redrawComments()
     }
@@ -89,40 +90,46 @@ enum CommentDates {
 
 // MARK: The card
 
-/// The card beside a pin on the canvas (the designer's, 12 December 2026).
-/// Open: a header with Comment, Resolve, Delete and Close over a line, then
-/// the words, editable where they are, and how long ago they were written.
-/// Under the pointer, with no card open: the words and how long ago,
-/// nothing more. Being written: the header with Post and Close, and a box
-/// for the words; Return posts, Close and Escape drop it.
+/// A comment on the canvas grown from its pin (the designer's cards, 12
+/// December 2026; one shape growing from stage to stage at the pin's spot,
+/// 14 December 2026). Its bottom-left corner, the pin's small one, stays on
+/// the spot while it widens and rises:
+/// - under the pointer, into the comment's words and how long ago; a click
+///   on it opens it;
+/// - opened (a click on the pin or on that card), into a header with
+///   Comment, Resolve, Delete and Close over a line, then the words,
+///   editable where they are, and how long ago; it stays until closed,
+///   when it shrinks back into the pin;
+/// - being written, into the header with Post and Close and a box for the
+///   words; Return posts, Close and Escape drop it.
 struct CommentCard: View {
     let controller: EditorController
     @Bindable var editor: EditorModel
-    /// Puts the card away, adding a comment being written if it has words.
+    /// Puts the open comment away, adding one being written if it has words.
     let close: () -> Void
+    /// Opens a comment in place.
+    let open: (UUID) -> Void
     /// The card changed size, so the canvas places it again.
     let resized: () -> Void
 
+    /// Which comment shows, and how far it has grown.
+    private var shown: (comment: Comment, stage: CommentStage)? {
+        if let draft = editor.commentDraft { return (draft, .draft) }
+        if let id = editor.openComment, let comment = controller.project.comments.first(where: { $0.id == id }) {
+            return (comment, editor.commentClosing ? .pin : .open)
+        }
+        if let id = editor.hoveredComment, let comment = controller.project.comments.first(where: { $0.id == id }) {
+            return (comment, editor.hoverGrown ? .preview : .pin)
+        }
+        return nil
+    }
+
     var body: some View {
         Group {
-            if let draft = editor.commentDraft {
-                DraftComment(editor: editor, post: close, drop: {
-                    editor.commentDraft = nil
-                    close()
-                })
-                .modifier(CardPanel())
-                .id(draft.id)
-            } else if let id = editor.openComment, let comment = controller.project.comments.first(where: { $0.id == id }) {
-                OpenComment(comment: comment, controller: controller, close: close)
-                    .modifier(CardPanel())
-                    .id(comment.id)
-            } else if let id = editor.hoveredComment, let comment = controller.project.comments.first(where: { $0.id == id }) {
-                GrownPin(comment: comment, wanted: editor.hoverGrown) {
-                    editor.hoveredComment = nil
-                    editor.hoverGrown = false
-                    controller.goToComment(comment.id, open: true)
-                }
-                .id(comment.id)
+            if let shown {
+                CommentMorph(comment: shown.comment, stage: shown.stage, controller: controller, editor: editor,
+                             close: close, open: { open(shown.comment.id) })
+                    .id(shown.comment.id)
             }
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { _ in
@@ -131,76 +138,99 @@ struct CommentCard: View {
     }
 }
 
-/// The card's own frame and panel, for every card but the grown pin, which
-/// draws its own.
-private struct CardPanel: ViewModifier {
-    func body(content: Content) -> some View {
-        content
-            .frame(width: Theme.commentCardWidth)
-            .floatingPanel(corner: Theme.radiusMenu)
-    }
+/// How far a comment has grown from its pin.
+enum CommentStage: Equatable {
+    case pin, preview, open, draft
 }
 
-/// A pin under the pointer growing into its comment (the user's request,
-/// 12 December 2026): the bubble widens and rises from its bottom-left
-/// corner, which stays on the spot, its dots fading as the words and how
-/// long ago come in; when the pointer leaves, it shrinks back the same way.
-/// A click opens the comment.
-private struct GrownPin: View {
+/// One comment growing from stage to stage: the pin's bubble, filled, lined
+/// and shadowed as the tool bar is, its dots fading as the stage's content
+/// comes in, and its height following the content's.
+private struct CommentMorph: View {
     let comment: Comment
-    /// Grown, or shrinking back into the pin.
-    let wanted: Bool
+    let stage: CommentStage
+    let controller: EditorController
+    @Bindable var editor: EditorModel
+    let close: () -> Void
     let open: () -> Void
 
-    @State private var grown = false
-    /// The card's height once grown, measured from a hidden copy of its
-    /// words, so the growth has somewhere to go.
+    /// The stage as drawn, which follows `stage` over `Theme.commentGrow`.
+    @State private var drawn: CommentStage = .pin
+    /// What shows inside: the last stage past the pin, kept while it
+    /// shrinks back so its content fades rather than vanishing.
+    @State private var content: CommentStage = .preview
+    /// The content's height, measured, so the growth has somewhere to go.
     @State private var height: CGFloat = Theme.commentPinHeight
 
+    private var isPin: Bool { drawn == .pin }
+
     private var shape: UnevenRoundedRectangle {
-        let round = grown ? Theme.radiusMenu : Theme.commentPinHeight / 2
+        let round = isPin ? Theme.commentPinHeight / 2 : Theme.radiusMenu
         return UnevenRoundedRectangle(topLeadingRadius: round, bottomLeadingRadius: Theme.commentPinTipRadius,
                                       bottomTrailingRadius: round, topTrailingRadius: round)
     }
 
     var body: some View {
-        Button(action: open) {
-            ZStack(alignment: .bottomLeading) {
-                Color.clear
-                ZStack(alignment: .topLeading) {
-                    shape.fill(Theme.commentPinFill)
-                    CommentBody(comment: comment) { Text(comment.text) }
-                        .frame(width: Theme.commentCardWidth, alignment: .leading)
-                        .opacity(grown ? 1 : 0)
-                    HStack(spacing: Theme.commentPinDotStep - Theme.commentPinDot) {
-                        ForEach(0..<3, id: \.self) { _ in
-                            Circle().fill(Theme.commentPinDots).frame(width: Theme.commentPinDot, height: Theme.commentPinDot)
-                        }
+        ZStack(alignment: .bottomLeading) {
+            Color.clear
+            ZStack(alignment: .topLeading) {
+                shape.fill(Theme.commentPinFill)
+                inside
+                    .frame(width: Theme.commentCardWidth, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { new in
+                        withAnimation(Theme.commentGrow) { height = new }
                     }
-                    .frame(width: Theme.commentPinWidth, height: Theme.commentPinHeight)
-                    .opacity(grown ? 0 : 1)
+                    .opacity(isPin ? 0 : 1)
+                    .allowsHitTesting(!isPin)
+                HStack(spacing: Theme.commentPinDotStep - Theme.commentPinDot) {
+                    ForEach(0..<3, id: \.self) { _ in
+                        Circle().fill(Theme.commentPinDots).frame(width: Theme.commentPinDot, height: Theme.commentPinDot)
+                    }
                 }
-                .frame(width: grown ? Theme.commentCardWidth : Theme.commentPinWidth,
-                       height: grown ? height : Theme.commentPinHeight, alignment: .topLeading)
-                .clipShape(shape)
-                .contentShape(shape)
-                .overlay(shape.strokeBorder(grown ? Theme.borderHairline : Theme.commentPinBorder, lineWidth: Theme.hairline))
-                // The tool bar's shadow, as pin and card both cast it.
-                .shadow(color: Theme.shadow, radius: Theme.shadowNearRadius, y: Theme.shadowNearY)
-                .shadow(color: Theme.shadow, radius: Theme.shadowRadius, y: Theme.shadowY)
+                .frame(width: Theme.commentPinWidth, height: Theme.commentPinHeight)
+                .opacity(isPin ? 1 : 0)
+                .allowsHitTesting(false)
             }
-            .frame(width: Theme.commentCardWidth, height: height, alignment: .bottomLeading)
+            .frame(width: isPin ? Theme.commentPinWidth : Theme.commentCardWidth,
+                   height: isPin ? Theme.commentPinHeight : height, alignment: .topLeading)
+            .clipShape(shape)
+            .contentShape(shape)
+            // The app's arrow over the comment, not the Comment tool's.
+            .background(CursorArea())
+            .overlay(shape.strokeBorder(isPin ? Theme.commentPinBorder : Theme.borderHairline, lineWidth: Theme.hairline)
+                .allowsHitTesting(false))
+            // The tool bar's shadow, as pin and card both cast it.
+            .shadow(color: Theme.shadow, radius: Theme.shadowNearRadius, y: Theme.shadowNearY)
+            .shadow(color: Theme.shadow, radius: Theme.shadowRadius, y: Theme.shadowY)
         }
-        .buttonStyle(.plain)
-        .background(alignment: .topLeading) {
-            CommentBody(comment: comment) { Text(comment.text) }
-                .frame(width: Theme.commentCardWidth, alignment: .leading)
-                .fixedSize(horizontal: false, vertical: true)
-                .hidden()
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        .frame(width: Theme.commentCardWidth, height: max(height, Theme.commentPinHeight), alignment: .bottomLeading)
+        .onAppear { follow(stage) }
+        .onChange(of: stage) { _, now in follow(now) }
+    }
+
+    private func follow(_ stage: CommentStage) {
+        if stage != .pin { content = stage }
+        withAnimation(Theme.commentGrow) { drawn = stage }
+    }
+
+    @ViewBuilder private var inside: some View {
+        switch content {
+        case .preview, .pin:
+            // A click on the grown pin opens it where it is.
+            Button(action: open) {
+                CommentBody(comment: comment) { Text(comment.text) }
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        case .open:
+            OpenComment(comment: comment, controller: controller, close: close)
+        case .draft:
+            DraftComment(editor: editor, post: close, drop: {
+                editor.commentDraft = nil
+                close()
+            })
         }
-        .onAppear { withAnimation(Theme.commentGrow) { grown = wanted } }
-        .onChange(of: wanted) { _, now in withAnimation(Theme.commentGrow) { grown = now } }
     }
 }
 
@@ -394,13 +424,17 @@ private struct CommentRow: View {
         .buttonStyle(.plain)
         .overlay(alignment: .topTrailing) {
             if hovering {
+                // On the lit row itself, each lit a step further under the
+                // pointer (the user's request: never darker than the row).
                 HStack(spacing: 0) {
-                    IconButton(icon: comment.isResolved ? .eye : .check, help: comment.isResolved ? "Reopen" : "Resolve") {
+                    IconButton(icon: comment.isResolved ? .eye : .check, help: comment.isResolved ? "Reopen" : "Resolve",
+                               hoverFill: Theme.fillHighlightStrong) {
                         controller.setCommentResolved(comment.id, !comment.isResolved)
                     }
-                    IconButton(icon: .trash, help: "Delete") { controller.deleteComment(comment.id) }
+                    IconButton(icon: .trash, help: "Delete", hoverFill: Theme.fillHighlightStrong) {
+                        controller.deleteComment(comment.id)
+                    }
                 }
-                .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(Theme.surfaceSunken))
                 .padding(.trailing, Theme.space6)
                 .padding(.top, Theme.space4)
             }
