@@ -868,8 +868,9 @@ enum SelfTest {
                     ("nwse", Cursors.resizeNWSE), ("nesw", Cursors.resizeNESW), ("rTL", Cursors.rotateTopLeft),
                     ("rTR", Cursors.rotateTopRight), ("rBL", Cursors.rotateBottomLeft), ("rBR", Cursors.rotateBottomRight),
                     ("pen", Cursors.pen), ("penAdd", Cursors.penAdd), ("penMove", Cursors.penMove), ("penConnect", Cursors.penConnect),
-                    ("moveAll", Cursors.moveAll)]
-                log("CURSOR " + (names.first { $0.1 === NSCursor.current }?.0 ?? "other") + " size=\(Cursors.arrow.image.size)")
+                    ("moveAll", Cursors.moveAll), ("text", Cursors.text), ("comment", Cursors.comment)]
+                log("CURSOR " + (names.first { $0.1 === NSCursor.current }?.0 ?? "other") + " size=\(Cursors.arrow.image.size)"
+                    + " ibeamIsOurs=\(NSCursor.iBeam === Cursors.text) arrowIsOurs=\(NSCursor.arrow === Cursors.arrow)")
             case "spacedown":
                 let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                                          windowNumber: window.windowNumber, context: nil, characters: " ", charactersIgnoringModifiers: " ", isARepeat: false, keyCode: 49)!

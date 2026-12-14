@@ -1748,14 +1748,14 @@ final class CanvasNSView: NSView {
 
     override func resetCursorRects() {
         discardCursorRects()
-        addCursorRect(bounds, cursor: spaceHeld ? Cursors.hand : tool == .text ? .iBeam : tool == .comment ? Cursors.comment : tool.draws ? Cursors.crosshair
+        addCursorRect(bounds, cursor: spaceHeld ? Cursors.hand : tool == .text ? Cursors.text : tool == .comment ? Cursors.comment : tool.draws ? Cursors.crosshair
                                       : tool == .pen ? Cursors.pen : Cursors.arrow)
         // While typing, the text being edited takes the I-beam.
         if let id = textSession?.layerID, let corners = scene?.worldCorners(of: id) {
             let points = corners.map(compositionToView)
             let xs = points.map(\.x), ys = points.map(\.y)
             addCursorRect(CGRect(x: xs.min()!, y: ys.min()!, width: xs.max()! - xs.min()!, height: ys.max()! - ys.min()!),
-                          cursor: .iBeam)
+                          cursor: Cursors.text)
         }
     }
 
@@ -1788,7 +1788,12 @@ final class CanvasNSView: NSView {
             return Cursors.comment.set()
         }
         if pathMouseMoved(viewPoint, event: event) { return }
-        guard !tool.draws, tool != .text else { return }
+        // The drawing tools and the Text tool keep their pointers as the
+        // pointer moves too, since SwiftUI puts its arrow back over cursor
+        // rects.
+        if tool.draws || tool == .text {
+            return (tool == .text ? Cursors.text : Cursors.crosshair).set()
+        }
         if tool == .select, gradientMouseMoved(viewPoint, event: event) {
             setHover(nil)
             return

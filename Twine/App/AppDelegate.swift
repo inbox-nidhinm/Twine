@@ -37,7 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         // Before anything reads a setting or the projects folder.
         FormerName.carryOver()
         AppSettings.shared.applyAppearance()
-        Cursors.useAppArrowEverywhere()
+        Cursors.useAppCursorsEverywhere()
         // The list of installed fonts, read aside so no text waits for it.
         TextLayout.readFontsAhead()
         NSApp.mainMenu = MainMenu.build()
