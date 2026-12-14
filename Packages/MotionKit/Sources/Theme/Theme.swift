@@ -568,6 +568,11 @@ public enum Theme {
     public static let searchRow: CGFloat = 34
     public static let searchList: CGFloat = 392
     public static let searchThumb = CGSize(width: 36, height: 24)
+    /// The box an icon sits in, in that place: the raised surface on a
+    /// hairline, this round (Thread DS's search card, 14 December 2026).
+    public static let radiusSearchThumb: CGFloat = 6
+    /// Under a group's name in the ⌘K card, before its first row.
+    public static let searchHeadingGap: CGFloat = 8
 
     /// The bottom bar's full height: one bar row inside its padding.
     public static let barHeight: CGFloat = barRow + barPad * 2

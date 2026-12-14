@@ -9,7 +9,9 @@ struct SearchItem: Identifiable {
     /// `action.move`, `menu.Edit.Group`, a project's path.
     let id: String
     let title: String
-    /// What sort of thing it is, at the row's right: Action, Preset, Layer.
+    /// What sort of thing it is: Action, Preset, Layer. Not shown since 14
+    /// December 2026 (the group's name above says it); kept for the menus'
+    /// commands, which carry their menu's name here.
     var kind: String
     /// After the title, dim: the group a layer is in, a project's folder.
     var detail: String? = nil
@@ -217,6 +219,7 @@ struct SearchCard: View {
                                 .padding(.horizontal, Theme.panelPad + 2)
                                 .frame(height: Theme.control, alignment: .bottomLeading)
                                 .padding(.top, g == 0 ? 0 : Theme.rowGap)
+                                .padding(.bottom, Theme.searchHeadingGap)
                         }
                         ForEach(groups[g].items.indices, id: \.self) { i in
                             let index = starts[g] + i
@@ -248,12 +251,16 @@ struct SearchCard: View {
                             .fill(swatch)
                             .overlay(RoundedRectangle(cornerRadius: Theme.radiusSwatchMark).strokeBorder(Theme.edge, lineWidth: Theme.hairline))
                             .frame(width: Theme.searchThumb.width, height: Theme.searchThumb.height)
+                    } else if let icon = item.icon {
+                        // In a box of its own, as Thread DS draws it.
+                        IconView(icon, size: Theme.iconRow)
+                            .foregroundStyle(lit ? Theme.inkPrimary : Theme.inkSecondary)
+                            .frame(width: Theme.searchThumb.width, height: Theme.searchThumb.height)
+                            .background(RoundedRectangle(cornerRadius: Theme.radiusSearchThumb).fill(Theme.surfaceRaised))
+                            .overlay(RoundedRectangle(cornerRadius: Theme.radiusSearchThumb)
+                                .strokeBorder(Theme.borderHairline, lineWidth: Theme.hairline))
                     } else {
-                        Group {
-                            if let icon = item.icon { IconView(icon, size: 16) } else { Color.clear }
-                        }
-                        .frame(width: Theme.searchThumb.width, height: Theme.searchThumb.height)
-                        .foregroundStyle(lit ? Theme.inkPrimary : Theme.inkSecondary)
+                        Color.clear.frame(width: Theme.searchThumb.width, height: Theme.searchThumb.height)
                     }
                     Text(item.title)
                         .font(ThemeFont.searchResult)
@@ -279,11 +286,6 @@ struct SearchCard: View {
                             .frame(minWidth: 20, minHeight: 20)
                             .background(RoundedRectangle(cornerRadius: Theme.radiusControl).fill(Theme.fillHighlightStrong))
                     }
-                    Text(item.kind)
-                        .font(ThemeFont.caption)
-                        .foregroundStyle(Theme.inkTertiary)
-                        .lineLimit(1)
-                        .fixedSize()
                     // Room for the arrow laid over the row's end.
                     if item.more != nil { Color.clear.frame(width: Theme.control) }
                 }

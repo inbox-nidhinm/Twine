@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 401
+    static let pushes = 402
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -80,6 +80,7 @@ enum VersionHistory {
             "A text cursor of Twine's own, an I-beam in the style of the other cursors, for the Text tool, typing on the canvas and every text field, in place of the Mac's, which stood half as tall again as the rest.",
             "Every cursor is a fifth larger.",
         ], fixes: [
+            "The ⌘K search shows each result's icon in a small box of its own, as the design draws it, with more room under each group's name, and no longer repeats the group at the end of every row: only a shortcut shows there.",
             "In the comments list, Resolve and Delete light up a step brighter than the row under the pointer, where they were darker than it.",
             "In the comments list, a comment's Resolve and Delete buttons stay while the pointer is on them. They showed while it was anywhere else on the row and went the moment it reached them.",
             "An AI app making a new project waits for it as long as it takes to open, a tenth of a second, where it always waited 5 seconds: the check for the open project compared its address written with a slash at the end against one without.",
