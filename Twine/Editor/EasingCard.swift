@@ -376,10 +376,10 @@ private struct BezierFields: View {
 
     var body: some View {
         HStack(spacing: Theme.space6) {
-            field(curve.x1, time: true, help: "When the first handle pulls, from 0 to 1") { $0.x1 = $1 }
-            field(curve.y1, time: false, help: "How far along the first handle pulls") { $0.y1 = $1 }
-            field(curve.x2, time: true, help: "When the second handle pulls, from 0 to 1") { $0.x2 = $1 }
-            field(curve.y2, time: false, help: "How far along the second handle pulls") { $0.y2 = $1 }
+            field(curve.x1, time: true, help: "X1") { $0.x1 = $1 }
+            field(curve.y1, time: false, help: "Y1") { $0.y1 = $1 }
+            field(curve.x2, time: true, help: "X2") { $0.x2 = $1 }
+            field(curve.y2, time: false, help: "Y2") { $0.y2 = $1 }
         }
     }
 

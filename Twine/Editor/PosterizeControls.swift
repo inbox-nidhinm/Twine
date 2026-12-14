@@ -27,7 +27,6 @@ struct PosterizeRateFields: View {
                       accepts: { PosterizeTime.rates.contains($0) }) { v in
                 set(v)
             }
-            .help("Frames a second, from 1 to 120. A rate that does not divide the project's holds some poses a frame longer than others.")
         }
     }
 

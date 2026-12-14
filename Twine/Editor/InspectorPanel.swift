@@ -79,14 +79,13 @@ struct InspectorPanel: View {
                 HeaderRow(title: "Position") {}
                 AlignRow(controller: controller)
                 HStack(spacing: Theme.space8) {
-                    SharedField(unit: "X", layers: layers, controller: controller, get: { $0.transform.position.x }) { l, v in
+                    SharedField(unit: "X", name: "X position", layers: layers, controller: controller, get: { $0.transform.position.x }) { l, v in
                         l.transform.position = Vec2(v, l.transform.position.y)
                     }
-                    SharedField(unit: "Y", layers: layers, controller: controller, get: { $0.transform.position.y }) { l, v in
+                    SharedField(unit: "Y", name: "Y position", layers: layers, controller: controller, get: { $0.transform.position.y }) { l, v in
                         l.transform.position = Vec2(l.transform.position.x, v)
                     }
                 }
-                .help("Where each anchor point sits, in pixels. Type +10 or *2 to change each from its own.")
                 .gridBody()
             }
             .padding(.bottom, Theme.panelPad)
@@ -169,19 +168,16 @@ struct InspectorPanel: View {
                         let y = l.transform.isScaleLinked ? (s.x != 0 ? s.y / s.x * v / 100 : v / 100) : s.y
                         l.transform.scale = Vec2(v / 100, y)
                     }
-                    .help("Scale across")
                     SharedField(unit: "SY", layers: layers, controller: controller, suffix: "%",
                                 get: { $0.transform.scale.y * 100 }) { l, v in
                         let s = l.transform.scale
                         let x = l.transform.isScaleLinked ? (s.y != 0 ? s.x / s.y * v / 100 : v / 100) : s.x
                         l.transform.scale = Vec2(x, v / 100)
                     }
-                    .help("Scale down")
                 }
                 HStack(spacing: Theme.space8) {
                     SharedField(icon: .angle, name: "Rotation", layers: layers, controller: controller, suffix: "°",
                                 get: { $0.transform.rotation }) { l, v in l.transform.rotation = v }
-                        .help("Rotation in degrees, clockwise")
                     if cornered {
                         SharedRadiusField(layers: layers, controller: controller)
                     } else {
@@ -280,7 +276,6 @@ private struct SharedRadiusField: View {
                   commitEach: { change in set { max(change(Self.radius($0)), 0) } }) { v in
             set { _ in v }
         }
-        .help("Corner radius, in pixels")
     }
 
     private static func radius(_ layer: Layer) -> Double {
@@ -332,11 +327,9 @@ struct CompositionSection: View {
                         UnitField(unit: "W", value: Double(composition.width), accepts: Self.validDimension) { v in
                             edit { $0.width = Int(v.rounded()) }
                         }
-                        .help("Width in pixels")
                         UnitField(unit: "H", value: Double(composition.height), accepts: Self.validDimension) { v in
                             edit { $0.height = Int(v.rounded()) }
                         }
-                        .help("Height in pixels")
                     }
 
                     MenuRow(label: "Frame rate", value: "\(composition.frameRate.label) fps", entries: rateEntries)
@@ -346,14 +339,12 @@ struct CompositionSection: View {
                                   accepts: { $0 >= 0.001 && $0 <= 1000 }) { v in
                             edit { $0.frameRate = Self.rate(from: v) }
                         }
-                        .help("Frames a second")
                     }
 
                     UnitField(icon: .stopwatch, name: "Duration", value: composition.duration, decimals: 3, suffix: "s",
                               accepts: { $0 > 0 && $0 <= Composition.longest }) { v in
                         edit { $0.duration = v }
                     }
-                    .help("Length in seconds")
 
                     background
                 }

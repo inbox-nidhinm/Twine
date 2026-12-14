@@ -148,8 +148,6 @@ struct ExportPanel: View {
                           accepts: { $0 >= ExportSettings.minScale * 100 && $0 <= largestPercent + 1e-9 }) { v in
                     session.settings.scale = v / 100
                 }
-                .help("Any size, as a share of the composition's, up to 4K (3840 × 2160 either way round). "
-                      + "Movies round to even numbers of pixels.")
             }
             HStack(spacing: Theme.space8) {
                 MenuField(value: settings.format.shortTitle, entries: formatEntries)
@@ -185,7 +183,6 @@ struct ExportPanel: View {
                         if to > range.lowerBound { session.range = range.lowerBound...to }
                     }
                 }
-                .help("The part of the animation to export, in seconds. The movie starts at From.")
             }
         }
         .padding(Theme.panelPad)

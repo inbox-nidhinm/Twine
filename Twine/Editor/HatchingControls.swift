@@ -22,12 +22,11 @@ struct HatchingRows<Eye: View>: View {
                 UnitField(icon: .gap, name: "Line gap", value: hatching.gap, decimals: 1, step: 0.1) { v in
                     HatchingEdit.commit(controller, ids, index) { $0.gap = HatchingEdit.held(v, \.gap) }
                 }
-                .help("Line gap: pixels from one line to the next, the same on every layer whatever its size")
                 UnitField(value: hatching.amount * 100, decimals: 0, suffix: "%", accepts: { $0 >= 0 && $0 <= 100 }) { v in
                     HatchingEdit.commit(controller, ids, index) { $0.amount = v / 100 }
                 }
                 .frame(width: Theme.labelWidth)
-                .help("Amount: how much of the hatching shows over the layer")
+                .help("Amount")
             }
             .rowButton(eye)
             HStack(spacing: Theme.space8) {

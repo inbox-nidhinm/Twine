@@ -284,7 +284,7 @@ struct StyleValueFields: View {
             UnitField(value: b.end.blend * 100, suffix: "%", accepts: Self.percent) { v in
                 editing("Background Blur", Self.backgroundBlur { a, _ in a.end.blend = v / 100 })
             }
-            .help("Blend: how much of the blurred background shows over the sharp one.")
+            .help("Blend")
         }
     }
 
@@ -422,7 +422,6 @@ struct StyleValueFields: View {
                 a.initial = base
             })
         }
-        .help("The slice it starts as. Empty starts from the ellipse's own.")
         sectionLabel("To", swap: swap)
         HStack(spacing: Theme.space8) {
             UnitField(icon: .arc, name: "Arc start", value: v.end.start, decimals: 1, suffix: "°") { x in
@@ -436,11 +435,9 @@ struct StyleValueFields: View {
                 editing("Arc", Self.arc { a, _ in a.end.end = a.end.start + x })
             }
         }
-        .help("Where the slice ends up: its start, in degrees clockwise from three o'clock, and how far round it goes.")
         UnitField(icon: .innerRadius, name: "Inner radius", value: v.end.innerRadius * 100, decimals: 1, suffix: "%", accepts: { $0 >= 0 && $0 < 100 }) { x in
             editing("Arc", Self.arc { a, _ in a.end.innerRadius = x / 100 })
         }
-        .help("The hole in the middle, as a share of the ellipse")
     }
 
     /// The end shape is set on the canvas, point by point; here it can go
@@ -495,22 +492,18 @@ struct StyleValueFields: View {
                 a.initial = base
             })
         }
-        .help("The star it starts as. Empty starts from the star's own shape.")
         sectionLabel("To", swap: swap)
         HStack(spacing: Theme.space8) {
             UnitField(icon: .star, name: "Points", value: Double(v.end.points), accepts: { $0 >= 3 && $0 <= 60 }) { x in
                 editing("Star", Self.star { a, _ in a.end.points = Int(x.rounded()) })
             }
-            .help("Points change a whole point at a time.")
             UnitField(icon: .innerRadius, name: "Inner radius", value: v.end.innerRadius * 100, decimals: 1, suffix: "%", accepts: { $0 >= 0 }) { x in
                 editing("Star", Self.star { a, _ in a.end.innerRadius = x / 100 })
             }
-            .help("How far in the inner points sit, as a share of the outer ones")
         }
         UnitField(icon: .cornerTopLeft, name: "Corner radius", value: v.end.cornerRadius, decimals: 1, accepts: { $0 >= 0 }) { x in
             editing("Star", Self.star { a, _ in a.end.cornerRadius = x })
         }
-        .help("Rounds every point, in pixels")
     }
 
     // MARK: Media

@@ -432,7 +432,6 @@ private struct TimingFields: View {
                 let t = rate.snapped(frames ? rate.time(ofFrame: Int(v.rounded())) : v)
                 controller.editActions("Change Timing") { $0.start = max(t, 0) }
             }
-            .help("When it starts, from the beginning of the animation.")
             if !first.spec.kind.isAlwaysInstant {
                 UnitField(icon: .stopwatch, name: "Duration", value: frames ? Double(rate.frame(at: first.duration)) : first.duration,
                           decimals: frames ? 0 : 2, suffix: frames ? "f" : "s", accepts: { $0 >= 0 },
@@ -440,7 +439,6 @@ private struct TimingFields: View {
                     let d = rate.snapped(frames ? rate.time(ofFrame: Int(v.rounded())) : v)
                     controller.editActions("Change Timing") { $0.duration = max(d, 0) }
                 }
-                .help("How long it runs. 0 makes the change instant.")
             }
         }
     }
@@ -996,43 +994,35 @@ private struct ValueFields: View {
             } else {
                 OptionalField(icon: .camera, name: "Camera distance", value: space?.distance, placeholder: placeholder.distance, decimals: 0,
                               suffix: "px", accepts: { $0 >= 1 }) { v in set { $0.distance = v ?? placeholder.distance } }
-                    .help("How far in front of the frame the camera is. Nearer makes the perspective stronger.")
             }
         } else {
             if !isometric {
             HStack(spacing: Theme.space8) {
-                OptionalField(unit: "X", name: "Vanishing point X", value: space.map { $0.vanishingPoint.x * 100 }, placeholder: placeholder.vanishingPoint.x * 100,
+                OptionalField(unit: "X", name: "Vanishing X", value: space.map { $0.vanishingPoint.x * 100 }, placeholder: placeholder.vanishingPoint.x * 100,
                               decimals: 0, suffix: "%") { v in set { $0.vanishingPoint.x = (v ?? placeholder.vanishingPoint.x * 100) / 100 } }
-                    .help("Where across the frame the camera looks straight at")
-                OptionalField(unit: "Y", name: "Vanishing point Y", value: space.map { $0.vanishingPoint.y * 100 }, placeholder: placeholder.vanishingPoint.y * 100,
+                OptionalField(unit: "Y", name: "Vanishing Y", value: space.map { $0.vanishingPoint.y * 100 }, placeholder: placeholder.vanishingPoint.y * 100,
                               decimals: 0, suffix: "%") { v in set { $0.vanishingPoint.y = (v ?? placeholder.vanishingPoint.y * 100) / 100 } }
-                    .help("Where down the frame the camera looks straight at")
             }
             }
             HStack(spacing: Theme.space8) {
                 OptionalField(unit: "X", name: "Orbit X", value: space?.orbit.x, placeholder: placeholder.orbit.x, decimals: 1,
                               suffix: "°") { v in set { $0.orbit.x = v ?? placeholder.orbit.x } }
-                    .help("Tips the whole space about the frame's middle")
                 OptionalField(unit: "Y", name: "Orbit Y", value: space?.orbit.y, placeholder: placeholder.orbit.y, decimals: 1,
                               suffix: "°") { v in set { $0.orbit.y = v ?? placeholder.orbit.y } }
-                    .help("Turns the whole space about the frame's middle: 360° spins a ring once")
             }
             HStack(spacing: Theme.space8) {
                 OptionalField(icon: .opacity, name: "Depth fade", value: space.map { $0.depthFade * 100 }, placeholder: placeholder.depthFade * 100,
                               decimals: 0, suffix: "%", accepts: { $0 >= 0 && $0 <= 100 }) { v in
                     set { $0.depthFade = (v ?? placeholder.depthFade * 100) / 100 }
                 }
-                .help("Depth fade: how much fainter layers grow behind the frame")
                 OptionalField(icon: .layerBlur, name: "Depth blur", value: space?.depthBlur, placeholder: placeholder.depthBlur, decimals: 1,
                               suffix: "px", accepts: { $0 >= 0 }) { v in set { $0.depthBlur = v ?? placeholder.depthBlur } }
-                    .help("Depth blur: how much blurrier layers grow behind the frame")
             }
             HStack(spacing: Theme.space8) {
                 OptionalField(icon: .flipHorizontal, name: "Backs", value: space.map { $0.backOpacity * 100 }, placeholder: placeholder.backOpacity * 100,
                               decimals: 0, suffix: "%", accepts: { $0 >= 0 && $0 <= 100 }) { v in
                     set { $0.backOpacity = (v ?? placeholder.backOpacity * 100) / 100 }
                 }
-                .help("How strongly a layer shows with its back to the camera")
                 Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
             }
         }

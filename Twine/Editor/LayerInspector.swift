@@ -114,20 +114,18 @@ struct LayerInspector: View {
             AlignRow(controller: controller)
             Group {
                 HStack(spacing: Theme.space8) {
-                    number("X", t.position.x) { l, v in
+                    number("X", name: "X position", t.position.x) { l, v in
                         l.transform.position = Vec2(v, l.transform.position.y)
                     }
-                    number("Y", t.position.y) { l, v in
+                    number("Y", name: "Y position", t.position.y) { l, v in
                         l.transform.position = Vec2(l.transform.position.x, v)
                     }
                 }
-                .help("Where the anchor point sits, in pixels")
                 .rowButton { AnchorButton(layer: layer, controller: controller) }
                 // Z shows in a frame in 3D, and wherever one is set.
                 if t.z != 0 || controller.project.space3D(holding: layer.id) != nil {
                     HStack(spacing: Theme.space8) {
-                        number("Z", t.z) { l, v in l.transform.z = v }
-                            .help("How far towards you it sits, in pixels; negative is further away")
+                        number("Z", name: "Z position", t.z) { l, v in l.transform.z = v }
                         Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
                     }
                     .holdsButtonColumn()
@@ -193,7 +191,6 @@ struct LayerInspector: View {
         UnitField(icon: .angle, name: "Rotation", value: t.rotation, decimals: 1, suffix: "°") { v in
             controller.edit(layer.id) { l in l.transform.rotation = v }
         }
-        .help("Rotation in degrees, clockwise")
     }
 
     /// The turn in half a row, where the shape has no corners to sit beside.
@@ -224,7 +221,6 @@ struct LayerInspector: View {
                     l.transform.scale = Vec2(v / 100, y)
                 }
             }
-            .help("Scale across")
             UnitField(unit: "SY", value: scale.y * 100, decimals: 1, suffix: "%") { v in
                 controller.edit(layer.id) { l in
                     let s = l.transform.scale
@@ -232,7 +228,6 @@ struct LayerInspector: View {
                     l.transform.scale = Vec2(x, v / 100)
                 }
             }
-            .help("Scale down")
         }
         .rowButton {
             IconButton(icon: t.isScaleLinked ? .link : .unlink,
@@ -297,7 +292,6 @@ struct LayerInspector: View {
                 UnitField(icon: .polygon, name: "Sides", value: Double(sides), step: 0.2, accepts: { $0 >= 3 && $0 <= 60 }) { v in
                     setGeometry(.polygon(sides: Int(v.rounded()), cornerRadius: corner))
                 }
-                .help("How many sides, from 3 to 60")
             }
         case .star(let points, let inner, let corner):
             VStack(alignment: .leading, spacing: Theme.space8) {
@@ -306,11 +300,9 @@ struct LayerInspector: View {
                     UnitField(icon: .star, name: "Points", value: Double(points), step: 0.2, accepts: { $0 >= 3 && $0 <= 60 }) { v in
                         setGeometry(.star(points: Int(v.rounded()), innerRadius: inner, cornerRadius: corner))
                     }
-                    .help("How many points, from 3 to 60")
                     UnitField(icon: .innerRadius, name: "Inner radius", value: inner * 100, decimals: 1, suffix: "%", accepts: { $0 >= 0 }) { v in
                         setGeometry(.star(points: points, innerRadius: v / 100, cornerRadius: corner))
                     }
-                    .help("How far in the inner points sit, as a share of the outer ones")
                 }
             }
         case .ellipse(let arc):
@@ -321,18 +313,17 @@ struct LayerInspector: View {
                 UnitField(icon: .arc, name: "Arc start", corner: 0, value: arc.start, decimals: 1, suffix: "°") { v in
                     setGeometry(.ellipse(arc: EllipseArc(start: v, end: v + (arc.end - arc.start), innerRadius: arc.innerRadius)))
                 }
-                .help("Start: where the slice begins, in degrees clockwise from three o'clock")
                 UnitField(corner: 0, value: (arc.end - arc.start) / 360 * 100, decimals: 2, suffix: "%",
                           accepts: { $0 >= 0 && $0 <= 100 }) { v in
                     setGeometry(.ellipse(arc: EllipseArc(start: arc.start, end: arc.start + v / 100 * 360, innerRadius: arc.innerRadius)))
                 }
                 .frame(width: 62)
-                .help("Sweep: how much of a full turn the slice goes round. 100% is the whole ellipse.")
+                .help("Sweep")
                 UnitField(corner: 0, value: arc.innerRadius * 100, decimals: 1, suffix: "%", accepts: { $0 >= 0 && $0 < 100 }) { v in
                     setGeometry(.ellipse(arc: EllipseArc(start: arc.start, end: arc.end, innerRadius: v / 100)))
                 }
                 .frame(width: 48)
-                .help("Ratio: the hole in the middle, as a share of the ellipse. 0% is solid, 80% a thin ring.")
+                .help("Ratio")
             }
         case .path:
             rotationAndRadius
@@ -367,7 +358,6 @@ struct LayerInspector: View {
                 setRadii(CornerRadii(all: v))
             }
         }
-        .help(refs == nil ? "Corner radius, in pixels" : "Corner radius of the picked points, in pixels")
     }
 
     private func corner(_ icon: Icon, _ value: Double, _ set: @escaping (inout CornerRadii, Double) -> Void) -> some View {
@@ -381,10 +371,10 @@ struct LayerInspector: View {
 
     private static func cornerName(_ icon: Icon) -> String {
         switch icon {
-        case .cornerTopLeft: "Top left corner"
-        case .cornerTopRight: "Top right corner"
-        case .cornerBottomLeft: "Bottom left corner"
-        default: "Bottom right corner"
+        case .cornerTopLeft: "Top left"
+        case .cornerTopRight: "Top right"
+        case .cornerBottomLeft: "Bottom left"
+        default: "Bottom right"
         }
     }
 
@@ -404,9 +394,9 @@ struct LayerInspector: View {
 
     // MARK: Helpers
 
-    private func number(_ unit: String, _ value: Double, accepts: @escaping (Double) -> Bool = { _ in true },
+    private func number(_ unit: String, name: String = "", _ value: Double, accepts: @escaping (Double) -> Bool = { _ in true },
                         _ set: @escaping (inout Layer, Double) -> Void) -> some View {
-        UnitField(unit: unit, value: value, decimals: 1, accepts: accepts) { v in
+        UnitField(unit: unit, name: name, value: value, decimals: 1, accepts: accepts) { v in
             controller.edit(layer.id) { l in set(&l, v) }
         }
     }
@@ -838,14 +828,14 @@ struct PictureFields: View {
                     UnitField(value: paint.tileScale * 100, decimals: 1, suffix: "%", accepts: { $0 > 0 }) { v in
                         edit("Tile Scale") { $0.tileScale = v / 100 }
                     }
-                    .help("Each tile's size, as a share of the picture's own")
+                    .help("Tile size")
                 }
             }
             LabeledRow(label: "Opacity") {
                 UnitField(value: paint.opacity * 100, decimals: 0, suffix: "%", accepts: { $0 >= 0 && $0 <= 100 }) { v in
                     edit("Image Opacity") { $0.opacity = v / 100 }
                 }
-                .help("Opacity of the picture")
+                .help("Opacity")
             }
         }
     }
@@ -989,7 +979,6 @@ struct StrokeSection: View {
                         UnitField(icon: .stroke, name: "Stroke width", value: stroke.width, decimals: 1, suffix: "px", accepts: { $0 >= 0 }) { v in
                             editShape { s in if s.strokes.indices.contains(i) { s.strokes[i].width = v } }
                         }
-                        .help("Stroke width")
                     }
                     .rowButton {
                         IconButton(icon: .settings, help: layer.isFrame ? "More stroke settings: ends, corners and dashes"
@@ -1064,7 +1053,6 @@ extension StrokeSettings {
                 if sides.widest > 0 { s.width = sides.widest }
             }
         }
-        .help("\(name) side's width. A side at 0 has no line.")
     }
 }
 
@@ -1148,12 +1136,10 @@ private struct StrokeSettings: View {
                         edit { s in s.dashPattern = [s.dashPattern.first ?? v, v] }
                     }
                 }
-                .help("Dash and gap lengths in pixels")
             case .dotted:
                 UnitField(icon: .gap, name: "Gap", value: stroke.gap, decimals: 1, accepts: { $0 >= 0 }) { v in
                     edit { s in s.dashPattern = [0, v] }
                 }
-                .help("The space between dots, in pixels")
             case .solid:
                 EmptyView()
             }
@@ -1253,7 +1239,7 @@ struct PaintEditor: View {
                 controller.perform(.updateLayers(change(make(c))))
             }
             .frame(width: 58)
-            .help("Opacity of this colour")
+            .help("Opacity")
         }
     }
 }
@@ -1355,45 +1341,37 @@ private struct SpaceRows: View {
                     UnitField(icon: .camera, name: "Camera distance", value: space.distance, decimals: 0, suffix: "px", accepts: { $0 >= 1 }) { v in
                         edit { $0.distance = v }
                     }
-                    .help("How far in front of the frame the camera is. Nearer makes the perspective stronger.")
                 }
             }
             // Seen from infinitely far, the camera has no point to look at.
             if !space.isIsometric {
             StackedRow(label: "Vanishing point") {
-                UnitField(unit: "X", value: space.vanishingPoint.x * 100, decimals: 0, suffix: "%") { v in
+                UnitField(unit: "X", name: "Vanishing X", value: space.vanishingPoint.x * 100, decimals: 0, suffix: "%") { v in
                     edit { $0.vanishingPoint.x = v / 100 }
                 }
-                .help("Where across the frame the camera looks straight at")
-                UnitField(unit: "Y", value: space.vanishingPoint.y * 100, decimals: 0, suffix: "%") { v in
+                UnitField(unit: "Y", name: "Vanishing Y", value: space.vanishingPoint.y * 100, decimals: 0, suffix: "%") { v in
                     edit { $0.vanishingPoint.y = v / 100 }
                 }
-                .help("Where down the frame the camera looks straight at")
             }
             }
             StackedRow(label: "Orbit") {
-                UnitField(unit: "X", value: space.orbit.x, decimals: 1, suffix: "°") { v in edit { $0.orbit.x = v } }
-                    .help("Tips the whole space about the frame's middle, the top going away")
-                UnitField(unit: "Y", value: space.orbit.y, decimals: 1, suffix: "°") { v in edit { $0.orbit.y = v } }
-                    .help("Turns the whole space about the frame's middle, the right going away, as if the camera went round it")
+                UnitField(unit: "X", name: "Orbit X", value: space.orbit.x, decimals: 1, suffix: "°") { v in edit { $0.orbit.x = v } }
+                UnitField(unit: "Y", name: "Orbit Y", value: space.orbit.y, decimals: 1, suffix: "°") { v in edit { $0.orbit.y = v } }
             }
             HStack(spacing: Theme.space8) {
                 UnitField(icon: .opacity, name: "Depth fade", value: space.depthFade * 100, decimals: 0, suffix: "%",
                           accepts: { $0 >= 0 && $0 <= 100 }) { v in
                     edit { $0.depthFade = v / 100 }
                 }
-                .help("Depth fade: how much fainter layers grow behind the frame, all of it a frame's length back")
                 UnitField(icon: .layerBlur, name: "Depth blur", value: space.depthBlur, decimals: 1, suffix: "px", accepts: { $0 >= 0 }) { v in
                     edit { $0.depthBlur = v }
                 }
-                .help("Depth blur: how much blurrier layers grow behind the frame, all of it a frame's length back")
             }
             HStack(spacing: Theme.space8) {
                 UnitField(icon: .flipHorizontal, name: "Backs", value: space.backOpacity * 100, decimals: 0, suffix: "%",
                           accepts: { $0 >= 0 && $0 <= 100 }) { v in
                     edit { $0.backOpacity = v / 100 }
                 }
-                .help("How strongly a layer shows with its back to the camera: 100% whole, 0% hidden")
                 Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
             }
         }
@@ -1595,14 +1573,12 @@ struct EffectsSection: View {
                 controller.edit(layer.id) { l in l.transform.skew = .zero }
             }
             HStack(spacing: Theme.space8) {
-                UnitField(unit: "X", value: t.skew.x, decimals: 1, suffix: "°") { v in
+                UnitField(unit: "X", name: "Skew X", value: t.skew.x, decimals: 1, suffix: "°") { v in
                     controller.edit(layer.id) { l in l.transform.skew.x = v }
                 }
-                .help("Slants its sides, so the bottom moves across")
-                UnitField(unit: "Y", value: t.skew.y, decimals: 1, suffix: "°") { v in
+                UnitField(unit: "Y", name: "Skew Y", value: t.skew.y, decimals: 1, suffix: "°") { v in
                     controller.edit(layer.id) { l in l.transform.skew.y = v }
                 }
-                .help("Slants its top and bottom, so the right side moves down")
             }
         }
     }
@@ -1614,14 +1590,12 @@ struct EffectsSection: View {
                 controller.edit(layer.id) { l in l.transform.bend = .zero }
             }
             HStack(spacing: Theme.space8) {
-                UnitField(unit: "X", value: t.bend.x, decimals: 1, suffix: "°") { v in
+                UnitField(unit: "X", name: "Bend X", value: t.bend.x, decimals: 1, suffix: "°") { v in
                     controller.edit(layer.id) { l in l.transform.bend.x = v }
                 }
-                .help("Curves it round an upright line, its width that much of a turn: positive brings the middle forward, negative hollows it")
-                UnitField(unit: "Y", value: t.bend.y, decimals: 1, suffix: "°") { v in
+                UnitField(unit: "Y", name: "Bend Y", value: t.bend.y, decimals: 1, suffix: "°") { v in
                     controller.edit(layer.id) { l in l.transform.bend.y = v }
                 }
-                .help("Curves it round a level line, its height that much of a turn: positive brings the middle forward, negative hollows it")
             }
         }
     }
@@ -1633,14 +1607,12 @@ struct EffectsSection: View {
                 controller.edit(layer.id) { l in l.transform.tilt = .none }
             }
             HStack(spacing: Theme.space8) {
-                UnitField(unit: "X", value: t.tilt.x, decimals: 1, suffix: "°") { v in
+                UnitField(unit: "X", name: "Tilt X", value: t.tilt.x, decimals: 1, suffix: "°") { v in
                     controller.edit(layer.id) { l in l.transform.tilt.x = v }
                 }
-                .help("Tips it back in perspective around a level line through its anchor, the top going away")
-                UnitField(unit: "Y", value: t.tilt.y, decimals: 1, suffix: "°") { v in
+                UnitField(unit: "Y", name: "Tilt Y", value: t.tilt.y, decimals: 1, suffix: "°") { v in
                     controller.edit(layer.id) { l in l.transform.tilt.y = v }
                 }
-                .help("Turns it in perspective around an upright line through its anchor, the right side going away")
             }
             // Depth only matters once it is tilted, and not in a frame in
             // 3D, whose camera it is seen through.
@@ -1648,7 +1620,6 @@ struct EffectsSection: View {
                 UnitField(icon: .depth, name: "Depth", value: t.tilt.depth, decimals: 0, suffix: "px", accepts: { $0 > 1 }) { v in
                     controller.edit(layer.id) { l in l.transform.tilt.depth = v }
                 }
-                .help("How far away it is seen from. Nearer makes the perspective stronger.")
             }
         }
     }
@@ -1677,17 +1648,16 @@ struct EffectsSection: View {
                 }
                 .rowButton { eyeButton(effect, index) }
                 HStack(spacing: Theme.space8) {
-                    field(index, "X", name: "Shadow offset X", s.offset.x) { sh, v in
+                    field(index, "X", name: "Offset X", s.offset.x) { sh, v in
                         sh.offset = Vec2(v, sh.offset.y)
                     }
-                    field(index, "Y", name: "Shadow offset Y", s.offset.y) { sh, v in
+                    field(index, "Y", name: "Offset Y", s.offset.y) { sh, v in
                         sh.offset = Vec2(sh.offset.x, v)
                     }
                 }
                 HStack(spacing: Theme.space8) {
                     field(index, icon: .layerBlur, name: "Blur", s.blur, min: 0) { sh, v in sh.blur = v }
                     field(index, icon: .spread, name: "Spread", s.spread) { sh, v in sh.spread = v }
-                        .help("Grows the shadow past the shape before it is blurred, or shrinks it with a negative number. Shapes only.")
                 }
             case .layerBlur(let b):
                 LabeledRow(label: "Radius") {
@@ -1714,11 +1684,10 @@ struct EffectsSection: View {
                     UnitField(icon: .layerBlur, name: "Blur", value: b.radius, decimals: 1, accepts: { $0 >= 0 }) { v in
                         editBackgroundBlur(index) { $0.radius = v }
                     }
-                    .help("How much the background behind the layer is blurred. It shows through where the fill is see-through.")
                     UnitField(value: b.blend * 100, decimals: 0, suffix: "%", accepts: { $0 >= 0 && $0 <= 100 }) { v in
                         editBackgroundBlur(index) { $0.blend = v / 100 }
                     }
-                    .help("Blend: how much of the blurred background shows over the sharp one.")
+                    .help("Blend")
                 }
                 .rowButton { eyeButton(effect, index) }
                 rampRows(b.ramp) { ramp in editBackgroundBlur(index) { $0.ramp = ramp } }
@@ -1741,11 +1710,10 @@ struct EffectsSection: View {
                     UnitField(icon: .grain, name: "Grain size", value: n.size, decimals: 1, step: 0.1, accepts: { $0 >= 0.25 && $0 <= 64 }) { v in
                         editNoise(index) { $0.size = v }
                     }
-                    .help("How big each grain is, in pixels")
                     UnitField(value: n.density * 100, decimals: 0, suffix: "%", accepts: { $0 >= 0 && $0 <= 100 }) { v in
                         editNoise(index) { $0.density = v / 100 }
                     }
-                    .help("Density: how many of the grains are drawn")
+                    .help("Density")
                     if n.tone == .multi {
                         UnitField(value: n.color.a * 100, decimals: 0, suffix: "%", accepts: { $0 >= 0 && $0 <= 100 }) { v in
                             editNoise(index) { $0.color.a = v / 100 }
@@ -1758,11 +1726,9 @@ struct EffectsSection: View {
                     UnitField(icon: .grain, name: "Grain size", value: t.size, decimals: 1, accepts: { $0 >= 0.5 && $0 <= 256 }) { v in
                         editTexture(index) { $0.size = v }
                     }
-                    .help("The grain of the roughness: small is gritty, large is wavy")
                     UnitField(icon: .spread, name: "Radius", value: t.radius, decimals: 1, accepts: { $0 >= 0 && $0 <= 200 }) { v in
                         editTexture(index) { $0.radius = v }
                     }
-                    .help("How far the layer's insides, and its edges when they are rough, are pushed about, in pixels")
                 }
                 .rowButton { eyeButton(effect, index) }
                 SegmentRow(selection: t.clips, options: [true, false], title: { $0 ? "Clean edges" : "Rough edges" }) { clips in
@@ -1791,7 +1757,6 @@ struct EffectsSection: View {
                     next.startRadius = v
                     set(next)
                 }
-                .help("The blur where the ramp starts. The radius above is the blur where it ends.")
                 SegmentRow(selection: BlurDirection.of(ramp), options: BlurDirection.allCases.map(Optional.some),
                            title: { $0?.title ?? "" }, icon: { $0?.icon ?? .arrowDown }) { direction in
                     guard let direction else { return }
@@ -1862,7 +1827,7 @@ struct EffectsSection: View {
                 editNoise(index) { set(&$0, next) }
             }
             .frame(width: Theme.labelWidth)
-            .help("\(title) opacity")
+            .help("Opacity")
         }
     }
 

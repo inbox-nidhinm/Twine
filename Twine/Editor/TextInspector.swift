@@ -550,7 +550,6 @@ struct TextStrokeSection: View {
                         UnitField(icon: .stroke, name: "Stroke width", value: stroke.width, decimals: 1, suffix: "px", accepts: { $0 >= 0 }) { v in
                             edit { $0.stroke?.width = v }
                         }
-                        .help("Stroke width")
                     }
                     .rowButton {
                         IconButton(icon: .settings, help: "More stroke settings: corners") {

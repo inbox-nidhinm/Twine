@@ -43,7 +43,7 @@ struct GradientStopsEditor<BarButton: View, FirstRowButton: View>: View {
                         edit.commit(GradientEditing.moving(picked, in: gradient, to: v / 100))
                     }
                     .frame(width: Theme.stopField)
-                    .help("Where the picked stop sits, from the start of the gradient to its end")
+                    .help("Stop position")
                 }
             }
             .rowButton(barButton)
@@ -87,7 +87,7 @@ struct GradientStopsEditor<BarButton: View, FirstRowButton: View>: View {
                 edit.commit(recoloured(c))
             }
             .frame(width: Theme.labelWidth)
-            .help("Opacity of this stop")
+            .help("Stop opacity")
         }
     }
 }

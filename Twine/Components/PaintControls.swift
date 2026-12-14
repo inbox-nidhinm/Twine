@@ -70,7 +70,7 @@ struct ColorRow: View {
                 edit.commit(c)
             }
             .frame(width: Theme.labelWidth)
-            .help("Opacity of this colour")
+            .help("Opacity")
         }
     }
 }
@@ -93,15 +93,14 @@ struct ShadowControls: View {
                 .help("Shadow opacity")
             }
             HStack(spacing: Theme.space8) {
-                UnitField(unit: "X", name: "Shadow offset X", value: shadow.offset.x, decimals: 1) { v in edit.commit(with { $0.offset.x = v }) }
-                UnitField(unit: "Y", name: "Shadow offset Y", value: shadow.offset.y, decimals: 1) { v in edit.commit(with { $0.offset.y = v }) }
+                UnitField(unit: "X", name: "Offset X", value: shadow.offset.x, decimals: 1) { v in edit.commit(with { $0.offset.x = v }) }
+                UnitField(unit: "Y", name: "Offset Y", value: shadow.offset.y, decimals: 1) { v in edit.commit(with { $0.offset.y = v }) }
             }
             HStack(spacing: Theme.space8) {
                 UnitField(icon: .layerBlur, name: "Blur", value: shadow.blur, decimals: 1, accepts: { $0 >= 0 }) { v in
                     edit.commit(with { $0.blur = v })
                 }
                 UnitField(icon: .spread, name: "Spread", value: shadow.spread, decimals: 1) { v in edit.commit(with { $0.spread = v }) }
-                    .help("Grows the shadow past the shape before it is blurred, or shrinks it with a negative number. Shapes only.")
             }
         }
     }
@@ -130,11 +129,11 @@ struct GlassControls<Button: View>: View {
             LabeledRow(label: "Light") {
                 HStack(spacing: Theme.space8) {
                     UnitField(value: glass.lightAngle, decimals: 0, suffix: "°") { v in edit.commit(with { $0.lightAngle = v }) }
-                        .help("Where the light comes from: 0° is the top, -45° the top left")
+                        .help("Light angle")
                     UnitField(value: glass.lightIntensity * 100, decimals: 0, suffix: "%", accepts: Self.percent) { v in
                         edit.commit(with { $0.lightIntensity = v / 100 })
                     }
-                    .help("How brightly the rim catches the light")
+                    .help("Light intensity")
                 }
             }
             .rowButton(button)

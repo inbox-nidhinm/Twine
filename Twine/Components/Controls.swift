@@ -458,7 +458,7 @@ struct UnitField: View {
             if !focused {
                 ScrubSurface(start: { value }, step: step ?? ScrubSurface.step(for: suffix), accepts: accepts,
                              commit: commit, focus: { ScrubSurface.focus { focused = true } }, scrubbing: scrubbing,
-                             identifier: identified ? saidName : nil, over: { overIdentifier = $0 })
+                             identifier: identified ? saidName : nil, name: saidName, over: { overIdentifier = $0 })
             }
         }
     }
@@ -642,7 +642,7 @@ struct OptionalField: View {
                 ScrubSurface(start: { value ?? placeholder }, step: step ?? ScrubSurface.step(for: suffix),
                              accepts: accepts, commit: { commit($0) },
                              focus: { ScrubSurface.focus { focused = true } }, scrubbing: scrubbing,
-                             identifier: identified ? saidName : nil, over: { overIdentifier = $0 })
+                             identifier: identified ? saidName : nil, name: saidName, over: { overIdentifier = $0 })
             }
         }
     }
@@ -1111,7 +1111,8 @@ private struct FieldGround: ViewModifier {
 /// is in the square, the number after it starts at the same point, so a
 /// column of fields reads down one line (the user's request, 14 December
 /// 2026: names used to be words of any length in a smaller size). `name` is
-/// the tooltip over the square.
+/// what the field is, in one or two words and never a sentence: the tooltip
+/// over the whole field.
 struct FieldIdentifier: View {
     var letters = ""
     var icon: Icon? = nil
@@ -1207,9 +1208,11 @@ struct ScrubSurface: NSViewRepresentable {
     let commit: (Double) -> Void
     let focus: () -> Void
     let scrubbing: Scrubbing?
-    /// The name of the field's identifier, when it has one: the tooltip
-    /// over its square, the first `Theme.control` of the field.
+    /// The name of the field's identifier, when it has one: its square is
+    /// the first `Theme.control` of the field.
     var identifier: String? = nil
+    /// What the field is, in a word or two: the tooltip over all of it.
+    var name = ""
     /// Told as the pointer comes onto the identifier's square and leaves it.
     var over: ((Bool) -> Void)? = nil
 
@@ -1264,7 +1267,7 @@ final class ClickToTypeView: NSView {
 
 final class ScrubView: NSView {
     var surface: ScrubSurface? {
-        didSet { if surface?.identifier != oldValue?.identifier { setIdentifierTip() } }
+        didSet { if surface?.name != oldValue?.name { setIdentifierTip() } }
     }
 
     /// The tooltip over the identifier's square.
@@ -1321,14 +1324,15 @@ final class ScrubView: NSView {
         surface?.over?(now)
     }
 
-    /// The identifier's name as the tooltip over its square only, so the
-    /// rest of the field keeps the tooltip that explains it.
+    /// The field's name as the tooltip over all of it: what it is, in a
+    /// word or two, with nothing explained (the user's rule, 14 December
+    /// 2026).
     private func setIdentifierTip() {
         if let tip { removeToolTip(tip) }
         tip = nil
         tipWidth = bounds.width
-        guard let name = surface?.identifier, !name.isEmpty, bounds.width > 0 else { return }
-        tip = addToolTip(identifierSquare, owner: name as NSString, userData: nil)
+        guard let name = surface?.name, !name.isEmpty, bounds.width > 0 else { return }
+        tip = addToolTip(bounds, owner: name as NSString, userData: nil)
     }
 
     override func layout() {

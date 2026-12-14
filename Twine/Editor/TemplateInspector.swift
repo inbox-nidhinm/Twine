@@ -54,7 +54,6 @@ struct TemplateSection: View {
             UnitField(icon: .cornerTopLeft, name: "Corner radius", value: setup.cornerRadius * 100, decimals: 0, suffix: "%", accepts: { $0 >= 0 && $0 <= 50 }) { v in
                 controller.editTemplate(layer.id) { $0.cornerRadius = v / 100 }
             }
-            .help("How round the cards' corners are, as a share of their shorter side.")
             Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
         }
         CheckRow(label: "Shadow", isOn: setup.shadow) { controller.editTemplate(layer.id) { $0.shadow.toggle() } }

@@ -96,7 +96,7 @@ struct SelectionColorsSection: View {
                 set(places, to: c)
             }
             .frame(width: Theme.labelWidth)
-            .help("Opacity of this colour, wherever it is used")
+            .help("Opacity")
         }
         .help(usedIn(places))
     }
