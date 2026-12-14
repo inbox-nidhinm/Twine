@@ -571,6 +571,10 @@ public enum Theme {
     /// The box an icon sits in, in that place: the raised surface on a
     /// hairline, this round (Thread DS's search card, 14 December 2026).
     public static let radiusSearchThumb: CGFloat = 6
+    /// Between one ⌘K row's fill and the next, as the layers panel's rows
+    /// (14 December 2026). Half of it is inside each row, so the pointer is
+    /// always over one and the highlight never drops between them.
+    public static let searchRowGap: CGFloat = 2
     /// Under a group's name in the ⌘K card, before its first row.
     public static let searchHeadingGap: CGFloat = 8
 

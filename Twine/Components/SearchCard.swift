@@ -235,7 +235,7 @@ struct SearchCard: View {
                                 .padding(.horizontal, Theme.panelPad + 2)
                                 .frame(height: Theme.control, alignment: .bottomLeading)
                                 .padding(.top, g == 0 ? 0 : Theme.rowGap)
-                                .padding(.bottom, Theme.searchHeadingGap)
+                                .padding(.bottom, Theme.searchHeadingGap - Theme.searchRowGap / 2)
                         }
                         ForEach(groups[g].items.indices, id: \.self) { i in
                             let index = starts[g] + i
@@ -308,6 +308,9 @@ struct SearchCard: View {
                 .padding(.horizontal, Theme.panelPad - Theme.menuPad + 2)
                 .frame(height: Theme.searchRow)
                 .background(RoundedRectangle(cornerRadius: Theme.radiusRow).fill(lit ? Theme.fillHighlight : .clear))
+                // Half the gap to the next row, inside this one: a click or
+                // the pointer there still counts as this row.
+                .padding(.vertical, Theme.searchRowGap / 2)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
