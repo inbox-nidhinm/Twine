@@ -752,7 +752,9 @@ struct StackedRow<Accessory: View, Content: View>: View {
     let label: String
     /// When set, the name is a menu of these, such as To or By.
     var menu: [MenuEntry]? = nil
-    /// Swaps an action's From and To: a button just after the name.
+    /// Swaps an action's From and To: a button in the button column beside
+    /// the fields, or level with the name when the fields' own button has
+    /// the column.
     var swap: (() -> Void)? = nil
     /// A button that acts on the fields, such as emptying them or linking
     /// them, in the button column level with them.
@@ -770,25 +772,29 @@ struct StackedRow<Accessory: View, Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.space6) {
-            HStack(spacing: Theme.space2) {
-                if let menu {
-                    MenuLabel(title: label, entries: menu)
-                } else {
-                    Text(label)
-                        .font(ThemeFont.label)
-                        .foregroundStyle(Theme.inkSecondary)
-                        .lineLimit(1)
-                }
-                if let swap { SwapButton(action: swap) }
-                Spacer(minLength: 0)
-            }
-            .frame(height: 14)
             if Accessory.self == EmptyView.self {
-                fields
+                nameLine
+                if let swap { fields.rowButton { SwapButton(action: swap) } } else { fields }
             } else {
+                if let swap { nameLine.rowButton { SwapButton(action: swap) } } else { nameLine }
                 fields.rowButton { accessory() }
             }
         }
+    }
+
+    private var nameLine: some View {
+        HStack(spacing: Theme.space4) {
+            if let menu {
+                MenuLabel(title: label, entries: menu)
+            } else {
+                Text(label)
+                    .font(ThemeFont.label)
+                    .foregroundStyle(Theme.inkSecondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(height: 14)
     }
 
     private var fields: some View {

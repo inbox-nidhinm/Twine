@@ -609,18 +609,30 @@ struct StyleValueFields: View {
     }
 
     /// A name over controls below it, with any button for them in the
-    /// button column. The swap button sits just after the name.
-    private func sectionLabel<Accessory: View>(_ title: String, swap: (() -> Void)? = nil,
-                                               @ViewBuilder accessory: () -> Accessory) -> some View {
-        HStack(spacing: Theme.space2) {
-            Text(title)
-                .font(ThemeFont.label)
-                .foregroundStyle(Theme.inkSecondary)
-            if let swap { SwapButton(action: swap) }
-            Spacer(minLength: 0)
+    /// button column. The swap button sits at the line's end, its glyph
+    /// level with the controls' right edge, as the From line's clear button
+    /// does (or just inside the column's button).
+    @ViewBuilder private func sectionLabel<Accessory: View>(_ title: String, swap: (() -> Void)? = nil,
+                                                            @ViewBuilder accessory: () -> Accessory) -> some View {
+        let name = Text(title)
+            .font(ThemeFont.label)
+            .foregroundStyle(Theme.inkSecondary)
+        if Accessory.self == EmptyView.self {
+            HStack(spacing: Theme.space8) {
+                name
+                Spacer(minLength: 0)
+                if let swap { SwapButton(action: swap).padding(.trailing, Theme.buttonInset - Theme.panelPad) }
+            }
+            .frame(height: Theme.panelRow)
+        } else {
+            HStack(spacing: Theme.space8) {
+                name
+                Spacer(minLength: 0)
+                if let swap { SwapButton(action: swap) }
+            }
+            .rowButton { accessory() }
+            .frame(height: Theme.panelRow)
         }
-        .rowButton { accessory() }
-        .frame(height: Theme.panelRow)
     }
 
     /// Swaps From and To, where the action has both.
