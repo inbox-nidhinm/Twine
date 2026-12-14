@@ -134,7 +134,7 @@ struct TemplateSlotSection: View {
                     .contentShape(shape)
                 }
                 .buttonStyle(.plain)
-                .help("Choose media")
+                .tip("Choose media")
                 PanelButton(title: media == nil ? "Choose Picture or Video…" : "Replace…", icon: .image) {
                     controller.chooseTemplatePicture(template.id, slot: index)
                 }

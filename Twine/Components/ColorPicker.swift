@@ -293,7 +293,7 @@ private struct Swatch: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help("#\(color.hex6)")
+        .tip("#\(color.hex6)")
     }
 }
 
@@ -320,6 +320,6 @@ private struct EyedropperButton: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help("Eyedropper")
+        .tip("Eyedropper")
     }
 }

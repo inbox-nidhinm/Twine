@@ -270,7 +270,7 @@ struct StyleValueFields: View {
             UnitField(value: b.end.blend * 100, suffix: "%", accepts: Self.percent) { v in
                 editing("Background Blur", Self.backgroundBlur { a, _ in a.end.blend = v / 100 })
             }
-            .help("Blend")
+            .tip("Blend")
         }
     }
 
@@ -338,23 +338,23 @@ struct StyleValueFields: View {
         SegmentRow(selection: c.transition, options: [.none, .fade, .slide], title: Self.transitionTitle) { t in
             editing("Counter", Self.counter { a, _ in a.transition = t })
         }
-        .help("Transition")
+        .tip("Transition")
     }
 
     @ViewBuilder private func changeText(_ c: ChangeTextAction) -> some View {
         sectionLabel("To", swap: swap)
         WordsField(text: c.text) { new in editing("Change Text", Self.changeText { a, _ in a.text = new }) }
-            .help("New words")
+            .tip("New words")
         sectionLabel("Out")
         SegmentRow(selection: c.transitionOut, options: TextTransition.allCases, title: Self.transitionTitle) { t in
             editing("Change Text", Self.changeText { a, _ in a.transitionOut = t })
         }
-        .help("Out transition")
+        .tip("Out transition")
         sectionLabel("In")
         SegmentRow(selection: c.transitionIn, options: TextTransition.allCases, title: Self.transitionTitle) { t in
             editing("Change Text", Self.changeText { a, _ in a.transitionIn = t })
         }
-        .help("In transition")
+        .tip("In transition")
         ToggleRow(label: "Overlap", isOn: c.overlaps) {
             editing("Change Text", Self.changeText { a, _ in a.overlaps.toggle() })
         }

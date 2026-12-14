@@ -281,7 +281,7 @@ struct LayerInspector: View {
                             setRadii(radii)
                         }
                     }
-                    .help("Corner smoothing")
+                    .tip("Corner smoothing")
                 }
             }
         case .polygon(let sides, let corner):
@@ -316,12 +316,12 @@ struct LayerInspector: View {
                     setGeometry(.ellipse(arc: EllipseArc(start: arc.start, end: arc.start + v / 100 * 360, innerRadius: arc.innerRadius)))
                 }
                 .frame(width: 62)
-                .help("Sweep")
+                .tip("Sweep")
                 UnitField(corner: 0, value: arc.innerRadius * 100, decimals: 1, suffix: "%", accepts: { $0 >= 0 && $0 < 100 }) { v in
                     setGeometry(.ellipse(arc: EllipseArc(start: arc.start, end: arc.end, innerRadius: v / 100)))
                 }
                 .frame(width: 48)
-                .help("Ratio")
+                .tip("Ratio")
             }
         case .path:
             rotationAndRadius
@@ -464,7 +464,7 @@ private struct AnchorButton: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
-        .help("Anchor point")
+        .tip("Anchor point")
         .accessibilityLabel("Anchor")
     }
 }
@@ -537,7 +537,7 @@ private struct AnchorDot: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help(name)
+        .tip(name)
         .accessibilityLabel(name)
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
@@ -560,13 +560,13 @@ struct BlendOpacityRow: View {
     var body: some View {
         HStack(spacing: Theme.space8) {
             MenuField(value: blend, entries: entries, height: Theme.control)
-                .help("Blend mode")
+                .tip("Blend mode")
             UnitField(value: opacity * 100, decimals: 0, suffix: "%", accepts: { $0 >= 0 && $0 <= 100 },
                       mixed: mixedOpacity) { v in
                 setOpacity(v / 100)
             }
             .frame(width: Theme.labelWidth)
-            .help("Opacity")
+            .tip("Opacity")
         }
     }
 }
@@ -787,7 +787,7 @@ struct PictureFields: View {
                             .item(mode.title, checked: mode == paint.mode) { controller.setPictureMode(layer.id, mode) }
                         }
                     }, height: Theme.control)
-                    .help("Picture fit")
+                    .tip("Picture fit")
                     .rowButton {
                         IconButton(icon: .rotate, help: "Rotate picture") { controller.turnPicture(layer.id) }
                     }
@@ -812,14 +812,14 @@ struct PictureFields: View {
                     UnitField(value: paint.tileScale * 100, decimals: 1, suffix: "%", accepts: { $0 > 0 }) { v in
                         edit("Tile Scale") { $0.tileScale = v / 100 }
                     }
-                    .help("Tile size")
+                    .tip("Tile size")
                 }
             }
             LabeledRow(label: "Opacity") {
                 UnitField(value: paint.opacity * 100, decimals: 0, suffix: "%", accepts: { $0 >= 0 && $0 <= 100 }) { v in
                     edit("Image Opacity") { $0.opacity = v / 100 }
                 }
-                .help("Opacity")
+                .tip("Opacity")
             }
         }
     }
@@ -872,7 +872,7 @@ private struct VideoSection: View {
                             }
                         }
                     }
-                    .help("Video fit")
+                    .tip("Video fit")
                     PanelButton(title: "Replace…") { controller.replaceMedia(of: layer.id) }
                 }
             }
@@ -957,7 +957,7 @@ struct StrokeSection: View {
                                     }
                                 }
                             }, height: Theme.control)
-                            .help("Stroke position")
+                            .tip("Stroke position")
                         }
                         UnitField(icon: .stroke, name: "Stroke width", value: stroke.width, decimals: 1, suffix: "px", accepts: { $0 >= 0 }) { v in
                             editShape { s in if s.strokes.indices.contains(i) { s.strokes[i].width = v } }
@@ -1215,7 +1215,7 @@ struct PaintEditor: View {
                 controller.perform(.updateLayers(change(make(c))))
             }
             .frame(width: 58)
-            .help("Opacity")
+            .tip("Opacity")
         }
     }
 }
@@ -1311,7 +1311,7 @@ private struct SpaceRows: View {
                        title: { $0 == .perspective ? "Perspective" : "Isometric" }) { camera in
                 edit { $0.isIsometric = camera == .isometric }
             }
-            .help("Projection")
+            .tip("Projection")
             if !space.isIsometric {
                 HStack(spacing: Theme.space8) {
                     UnitField(icon: .camera, name: "Camera distance", value: space.distance, decimals: 0, suffix: "px", accepts: { $0 >= 1 }) { v in
@@ -1379,7 +1379,7 @@ private struct MaskSection: View {
             SegmentRow(selection: layer.masksByLuminance, options: [false, true], title: { $0 ? "Luminance" : "Alpha" }) { byLuminance in
                 controller.edit(layer.id) { $0.masksByLuminance = byLuminance }
             }
-            .help("Mask type")
+            .tip("Mask type")
         }
         .sectionPadding()
     }
@@ -1619,7 +1619,7 @@ struct EffectsSection: View {
                         controller.perform(.updateLayers(withShadows(index) { $0.opacity = v / 100 }))
                     }
                     .frame(width: Theme.labelWidth)
-                    .help("Shadow opacity")
+                    .tip("Shadow opacity")
                 }
                 .rowButton { eyeButton(effect, index) }
                 HStack(spacing: Theme.space8) {
@@ -1662,7 +1662,7 @@ struct EffectsSection: View {
                     UnitField(value: b.blend * 100, decimals: 0, suffix: "%", accepts: { $0 >= 0 && $0 <= 100 }) { v in
                         editBackgroundBlur(index) { $0.blend = v / 100 }
                     }
-                    .help("Blend")
+                    .tip("Blend")
                 }
                 .rowButton { eyeButton(effect, index) }
                 rampRows(b.ramp) { ramp in editBackgroundBlur(index) { $0.ramp = ramp } }
@@ -1673,7 +1673,7 @@ struct EffectsSection: View {
                            title: { $0 == .mono ? "Mono" : $0 == .duo ? "Duo" : "Multi" }) { tone in
                     editNoise(index) { $0.tone = tone }
                 }
-                .help("Grain colours")
+                .tip("Grain colours")
                 .rowButton { eyeButton(effect, index) }
                 if n.tone != .multi {
                     noiseColor(index, n.color, "Noise") { $0.color = $1 }
@@ -1688,12 +1688,12 @@ struct EffectsSection: View {
                     UnitField(value: n.density * 100, decimals: 0, suffix: "%", accepts: { $0 >= 0 && $0 <= 100 }) { v in
                         editNoise(index) { $0.density = v / 100 }
                     }
-                    .help("Density")
+                    .tip("Density")
                     if n.tone == .multi {
                         UnitField(value: n.color.a * 100, decimals: 0, suffix: "%", accepts: { $0 >= 0 && $0 <= 100 }) { v in
                             editNoise(index) { $0.color.a = v / 100 }
                         }
-                        .help("Noise opacity")
+                        .tip("Noise opacity")
                     }
                 }
             case .texture(let t):
@@ -1709,7 +1709,7 @@ struct EffectsSection: View {
                 SegmentRow(selection: t.clips, options: [true, false], title: { $0 ? "Clean edges" : "Rough edges" }) { clips in
                     editTexture(index) { $0.clips = clips }
                 }
-                .help("Edges")
+                .tip("Edges")
             case .hatching(let h):
                 HatchingRows(hatching: h, controller: controller, ids: ids, index: index) {
                     eyeButton(effect, index)
@@ -1724,7 +1724,7 @@ struct EffectsSection: View {
         SegmentRow(selection: ramp != nil, options: [false, true], title: { $0 ? "Progressive" : "Uniform" }) { progressive in
             set(progressive ? (ramp ?? .standard) : nil)
         }
-        .help("Blur type")
+        .tip("Blur type")
         if let ramp {
             HStack(spacing: Theme.space8) {
                 UnitField(icon: .layerBlur, name: "Start blur", value: ramp.startRadius, decimals: 1, accepts: { $0 >= 0 }) { v in
@@ -1739,7 +1739,7 @@ struct EffectsSection: View {
                     (next.start, next.end) = direction.ends
                     set(next)
                 }
-                .help("Blur direction")
+                .tip("Blur direction")
             }
         }
     }
@@ -1802,7 +1802,7 @@ struct EffectsSection: View {
                 editNoise(index) { set(&$0, next) }
             }
             .frame(width: Theme.labelWidth)
-            .help("Opacity")
+            .tip("Opacity")
         }
     }
 

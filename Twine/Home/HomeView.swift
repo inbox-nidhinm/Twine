@@ -456,7 +456,7 @@ struct HomeView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("New Project (⌘N)")
+        .tip("New Project (⌘N)")
     }
 
     /// A project (the re-DS page's Twine / Project card): an elevated card,
@@ -734,7 +734,7 @@ private struct HeaderMenuButton: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help(help)
+        .tip(help)
         .accessibilityLabel(help)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
     }
@@ -774,7 +774,7 @@ private struct ViewModeButton: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help(help)
+        .tip(help)
         .accessibilityLabel(help)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
@@ -806,7 +806,7 @@ private struct CreateButton: View {
             }
             .buttonStyle(.plain)
             .onHover { hoveringMain = $0 }
-            .help("New Project (⌘N)")
+            .tip("New Project (⌘N)")
             .accessibilityLabel("Create new")
 
             Rectangle().fill(Theme.fillHighlightStrongInverse)
@@ -824,7 +824,7 @@ private struct CreateButton: View {
             }
             .buttonStyle(.plain)
             .onHover { hoveringMore = $0 }
-            .help("More")
+            .tip("More")
             .accessibilityLabel("More ways to start a project")
         }
         .foregroundStyle(Theme.inkPrimaryInverse)

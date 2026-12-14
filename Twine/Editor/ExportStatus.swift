@@ -23,7 +23,7 @@ struct ExportStatus: View {
                         .frame(width: 30, alignment: .trailing)
                     IconButton(icon: .close, help: "Cancel export") { session.cancel() }
                 }
-                .help("Exporting")
+                .tip("Exporting")
             } else if let url = session.finished {
                 HStack(spacing: Theme.space8) {
                     IconView(.check, size: Theme.iconRow)

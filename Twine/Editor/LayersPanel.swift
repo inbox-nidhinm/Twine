@@ -155,7 +155,7 @@ struct LayersPanel: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help("Show all")
+            .tip("Show all")
         }
     }
 
@@ -246,7 +246,7 @@ struct LayersPanel: View {
                     .padding(.horizontal, -Theme.space4)
                     .contentShape(Rectangle())
                     .onHover { nameHover = $0 }
-                    .help("Rename")
+                    .tip("Rename")
                     .highPriorityGesture(TapGesture().onEnded {
                         fileDraft = document.name
                         renamingFile = true
@@ -399,7 +399,7 @@ private struct LayerRow: View {
             IconView(isMask ? .mask : row.isSlot && layer.slotMedia == nil ? .image : layer.icon, size: Theme.iconRow)
                 .opacity(row.isSlot && layer.slotMedia == nil ? 0.45 : 1)
                 .foregroundStyle(selected ? Theme.inkPrimary : Theme.inkSecondary)
-                .help(isMask ? "Mask" : "")
+                .tip(isMask ? "Mask" : "")
             name
             Spacer(minLength: 0)
             if isAnimated {
@@ -407,7 +407,7 @@ private struct LayerRow: View {
                     .fill(selected ? Theme.inkPrimary : Theme.inkTertiary)
                     .frame(width: Theme.space5, height: Theme.space5)
                     .frame(width: Theme.space12, height: Theme.listRow)
-                    .help("Has actions")
+                    .tip("Has actions")
                     .accessibilityLabel("Animated")
             }
             if layer.isSoloed || lit {
@@ -541,7 +541,7 @@ private struct LayerRow: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(help)
+        .tip(help)
         .accessibilityLabel(help)
     }
 

@@ -108,7 +108,7 @@ struct ToolBar: View {
         .buttonStyle(.plain)
         .onHover { $glide.hover(.chevron, $0) }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { frames[.chevron] = $0 }
-        .help("More shapes")
+        .tip("More shapes")
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { chevronFrame = $0 }
     }
 }

@@ -150,10 +150,10 @@ struct ExportPanel: View {
             }
             HStack(spacing: Theme.space8) {
                 MenuField(value: settings.format.shortTitle, entries: formatEntries)
-                    .help("Format")
+                    .tip("Format")
                 if isMovie {
                     MenuField(value: "\(exportRate.label) fps", entries: rateEntries)
-                        .help("Frame rate")
+                        .tip("Frame rate")
                 }
             }
         }
@@ -193,7 +193,7 @@ struct ExportPanel: View {
                     session.request(nil)
                 }
             }
-            .help(session.isExporting ? "Cancel export" : "Export (⌘E)")
+            .tip(session.isExporting ? "Cancel export" : "Export (⌘E)")
             if let url = session.completed, !session.isExporting {
                 Button {
                     NSWorkspace.shared.activateFileViewerSelecting([url])
@@ -208,7 +208,7 @@ struct ExportPanel: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(url.lastPathComponent)
+                .tip(url.lastPathComponent)
             }
 
         }
@@ -526,7 +526,7 @@ private struct PreviewControls: View {
             }
             .buttonStyle(.plain)
             .onHover { hovering = $0 }
-            .help(player.isPlaying ? "Pause (Space)" : "Play (Space)")
+            .tip(player.isPlaying ? "Pause (Space)" : "Play (Space)")
 
             GeometryReader { proxy in
                 ZStack(alignment: .leading) {

@@ -55,7 +55,7 @@ struct PaintRow: View {
             Button(action: open) { swatch }
                 .buttonStyle(.plain)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
-                .help("Paint")
+                .tip("Paint")
                 .accessibilityLabel(target.title)
             fields
                 .opacity(isEnabled ? 1 : 0.5)
@@ -83,14 +83,14 @@ struct PaintRow: View {
         if case .solid(let color) = paint {
             JoinedFields {
                 HexField(color: color, corner: 0, showsHash: false) { commit(.solid($0)) }
-                    .help("Hex colour")
+                    .tip("Hex colour")
                 UnitField(corner: 0, value: color.a * 100, decimals: 0, suffix: "%", accepts: { $0 >= 0 && $0 <= 100 }) { v in
                     var c = color
                     c.a = v / 100
                     commit(.solid(c))
                 }
                 .frame(width: Theme.paintOpacity)
-                .help("Opacity")
+                .tip("Opacity")
             }
         } else if let picture = paint.imagePaint {
             JoinedFields {
@@ -102,7 +102,7 @@ struct PaintRow: View {
                     controller.perform(.batch([.updateLayers([edited])], name: "Image Opacity"))
                 }
                 .frame(width: Theme.paintOpacity)
-                .help("Opacity")
+                .tip("Opacity")
             }
         } else {
             kindButton
@@ -126,7 +126,7 @@ struct PaintRow: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help("Edit paint")
+        .tip("Edit paint")
     }
 
     /// One finished change, made to the layer as it is in the project now.
@@ -187,7 +187,7 @@ struct PaintCard: View {
                            icon: Icon.fillKind) { setKind($0) }
                 if case .fill(let i) = now.slot, let fill = now.layer.look?.fills[i] {
                     MenuField(value: fill.blendMode.title, entries: { blendEntries(fill.blendMode, at: i) }, height: Theme.control)
-                        .help("Blend mode")
+                        .tip("Blend mode")
                         .padding(.top, Theme.space4)
                 }
                 controls(now.layer, now.paint)
@@ -243,7 +243,7 @@ struct PaintCard: View {
                     setGradient { GradientEditing.moving(picked, in: $0, to: v / 100) }
                 }
                 .frame(width: Theme.stopField)
-                .help("Stop position")
+                .tip("Stop position")
                 IconButton(icon: .minus, help: "Remove stop") {
                     guard let now = current?.paint.gradient, let fewer = GradientEditing.removing(picked, from: now) else { return }
                     pick(nil)

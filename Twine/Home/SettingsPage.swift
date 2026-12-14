@@ -428,7 +428,7 @@ struct SettingsPage: View {
                 .padding(.horizontal, Theme.space8)
                 .frame(maxWidth: .infinity, minHeight: Theme.control, alignment: .leading)
                 .fieldGround()
-                .help(folder.standardizedFileURL.path)
+                .tip(folder.standardizedFileURL.path)
             HStack(spacing: Theme.columnGap) {
                 PanelButton(title: "Change…", action: change)
                 PanelButton(title: "Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([folder]) }

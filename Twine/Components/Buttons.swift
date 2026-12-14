@@ -62,7 +62,7 @@ struct BarButton: View {
         .buttonStyle(.plain)
         .disabled(disabled)
         .onHover { hovering = $0 }
-        .help(help)
+        .tip(help)
         .accessibilityLabel(help)
     }
 }
@@ -220,7 +220,7 @@ struct IconButton: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help(help)
+        .tip(help)
         .accessibilityLabel(help)
     }
 }

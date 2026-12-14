@@ -46,7 +46,7 @@ struct SelectionColorsSection: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .help("Show colours")
+                    .tip("Show colours")
                 }
             }
             .sectionPadding(empty: !isOpen)
@@ -96,9 +96,9 @@ struct SelectionColorsSection: View {
                 set(places, to: c)
             }
             .frame(width: Theme.labelWidth)
-            .help("Opacity")
+            .tip("Opacity")
         }
-        .help(usedIn(places))
+        .tip(usedIn(places))
     }
 
     private func set(_ places: [SelectionColors.Place], to color: RGBA) {
@@ -133,7 +133,7 @@ struct SelectionColorsSection: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help(isOpen ? "Close stops" : "Edit stops")
+            .tip(isOpen ? "Close stops" : "Edit stops")
             if isOpen {
                 let places = entry.places
                 GradientStopsEditor(

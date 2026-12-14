@@ -38,13 +38,13 @@ struct TextSection: View {
                 fontButton
                 HStack(spacing: Theme.space8) {
                     MenuField(value: weight.map(Self.weightName) ?? UnitField.mixedText, entries: weightEntries, height: Theme.control)
-                        .help("Weight")
+                        .tip("Weight")
                     UnitField(value: text.fontSize, decimals: 1, suffix: "px", accepts: { $0 >= 1 && $0 <= 2000 },
                               mixed: texts.shared(\.fontSize) == nil) { v in
                         edit { $0.fontSize = v }
                     }
                     .frame(width: Theme.textSideColumn)
-                    .help("Type size")
+                    .tip("Type size")
                 }
                 HStack(spacing: Theme.space8) {
                     alignmentTray
@@ -56,7 +56,7 @@ struct TextSection: View {
                         }
                     }, height: Theme.control)
                     .frame(width: Theme.textSideColumn)
-                    .help("Box sizing")
+                    .tip("Box sizing")
                 }
                 .rowButton {
                     IconButton(icon: .settings, help: "Text settings") {
@@ -121,7 +121,7 @@ struct TextSection: View {
         }
         .buttonStyle(.plain)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { fontFrame = $0 }
-        .help(installed ? "Font family" : "Not installed")
+        .tip(installed ? "Font family" : "Not installed")
     }
 
     private func weightEntries() -> [MenuEntry] {
@@ -312,17 +312,17 @@ private struct TextSpacingSettings: View {
                 UnitField(value: text.letterSpacing, decimals: 1, suffix: "px",
                           mixed: texts.shared(\.letterSpacing) == nil) { v in edit { $0.letterSpacing = v } }
             }
-            .help("Letter spacing")
+            .tip("Letter spacing")
             LabeledRow(label: "Line") {
                 OptionalField(value: lineMixed ? nil : text.lineHeight, placeholder: TextLayout.naturalLineHeight(TextStyle(text)),
                               decimals: 1, suffix: "px", accepts: { $0 > 0 }, mixed: lineMixed) { v in edit { $0.lineHeight = v } }
             }
-            .help("Line height")
+            .tip("Line height")
             SegmentRow(selection: text.more.letterCase, options: LetterCase.allCases, title: Self.caseTitle,
                        spoken: Self.caseName) { c in
                 edit { $0.more.letterCase = c }
             }
-            .help("Case")
+            .tip("Case")
             ToggleRow(label: "Italic", isOn: text.more.italic, mixed: texts.shared(\.more.italic) == nil) {
                 let on = !text.more.italic
                 edit { $0.more.italic = on }
@@ -387,24 +387,24 @@ private struct TextParagraphSettings: View {
                 UnitField(value: text.more.paragraphSpacing, decimals: 1, suffix: "px", accepts: { $0 >= 0 },
                           mixed: texts.shared(\.more.paragraphSpacing) == nil) { v in edit { $0.more.paragraphSpacing = v } }
             }
-            .help("Paragraph spacing")
+            .tip("Paragraph spacing")
             LabeledRow(label: "Indent") {
                 UnitField(value: text.more.paragraphIndent, decimals: 1, suffix: "px", accepts: { $0 >= 0 },
                           mixed: texts.shared(\.more.paragraphIndent) == nil) { v in edit { $0.more.paragraphIndent = v } }
             }
-            .help("Paragraph indent")
+            .tip("Paragraph indent")
             SegmentRow(selection: text.more.list ?? .none, options: ListKind.allCases,
                        title: { $0 == .none ? "No list" : $0 == .bullets ? "Bullets" : "Numbers" }) { kind in
                 edit { $0.more.marks = kind == .none ? [] : [ParagraphMark(kind: kind)] }
             }
-            .help("List")
+            .tip("List")
             LabeledRow(label: "Lines") {
                 OptionalField(value: text.more.maxLines.map(Double.init), placeholder: 0, decimals: 0,
                               accepts: { $0 >= 1 && $0 <= 999 }, mixed: texts.shared(\.more.maxLines) == nil) { v in
                     edit { $0.more.maxLines = v.map { Int($0) } }
                 }
             }
-            .help("Line limit")
+            .tip("Line limit")
         }
     }
 
@@ -546,7 +546,7 @@ struct TextStrokeSection: View {
                                 .item(a.rawValue.capitalized, checked: a == stroke.alignment) { edit { $0.stroke?.alignment = a } }
                             }
                         }, height: Theme.control)
-                        .help("Stroke position")
+                        .tip("Stroke position")
                         UnitField(icon: .stroke, name: "Stroke width", value: stroke.width, decimals: 1, suffix: "px", accepts: { $0 >= 0 }) { v in
                             edit { $0.stroke?.width = v }
                         }

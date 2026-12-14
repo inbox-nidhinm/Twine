@@ -26,7 +26,7 @@ struct HatchingRows<Eye: View>: View {
                     HatchingEdit.commit(controller, ids, index) { $0.amount = v / 100 }
                 }
                 .frame(width: Theme.labelWidth)
-                .help("Amount")
+                .tip("Amount")
             }
             .rowButton(eye)
             HStack(spacing: Theme.space8) {
@@ -70,7 +70,7 @@ private struct HatchingColor: View {
                 HatchingEdit.commit(controller, ids, index) { $0[keyPath: key] = c }
             }
         }
-        .help(title)
+        .tip(title)
     }
 }
 

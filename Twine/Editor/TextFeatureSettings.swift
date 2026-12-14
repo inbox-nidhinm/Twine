@@ -95,15 +95,15 @@ struct TextFeatureSettings: View {
         let choices = { (group: [String]) in features.filter { group.contains($0.tag) } }
         let style = choices(["lnum", "onum"])
         if !style.isEmpty {
-            menu("Style", style, texts).help("Lining figures sit on the line at capital height; old-style figures rise and fall like lower case")
+            menu("Style", style, texts).tip("Lining figures sit on the line at capital height; old-style figures rise and fall like lower case")
         }
         let spacing = choices(["pnum", "tnum"])
         if !spacing.isEmpty {
-            menu("Spacing", spacing, texts).help("Tabular figures are all one width, so columns of numbers line up")
+            menu("Spacing", spacing, texts).tip("Tabular figures are all one width, so columns of numbers line up")
         }
         let position = choices(["sups", "subs", "sinf", "ordn", "numr", "dnom"])
         if !position.isEmpty {
-            menu("Position", position, texts).help("Raised or lowered figures, ordinals, and the parts of a fraction")
+            menu("Position", position, texts).tip("Raised or lowered figures, ordinals, and the parts of a fraction")
         }
         ForEach(choices(["frac", "afrc", "zero"])) { toggle($0, texts) }
     }
@@ -117,7 +117,7 @@ struct TextFeatureSettings: View {
         }
         .contentShape(Rectangle())
         .onHover { hover(feature.tag, $0) }
-        .help(feature.tag)
+        .tip(feature.tag)
     }
 
     /// A menu of features of which only one is on: Default, which turns them

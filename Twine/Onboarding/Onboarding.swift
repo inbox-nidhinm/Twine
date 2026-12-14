@@ -151,7 +151,7 @@ struct OnboardingView: View {
         }
         .buttonStyle(.plain)
         .onHover { folderHover = $0 }
-        .help("Projects folder")
+        .tip("Projects folder")
     }
 
     // MARK: The right page

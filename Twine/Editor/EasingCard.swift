@@ -362,7 +362,7 @@ private struct CurveEditor: View {
                     controller.end()
                 })
         }
-        .help("Easing curve")
+        .tip("Easing curve")
     }
 }
 
@@ -389,7 +389,7 @@ private struct BezierFields: View {
             set(&c, v)
             controller.editActions("Easing Curve") { $0.easing = .custom(c) }
         }
-        .help(help)
+        .tip(help)
         .accessibilityLabel(help)
     }
 }

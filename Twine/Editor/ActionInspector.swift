@@ -152,7 +152,7 @@ private struct PresetFields: View {
                 let into = kind.entering == true ? kind : other
                 SegmentRow(selection: kind, options: [into, into.reversed ?? other],
                            title: { $0.entering == true ? "In" : "Out" }) { turn(to: $0) }
-                    .help("Direction")
+                    .tip("Direction")
             }
             ForEach(Presets.controls(for: kind), id: \.self) { control in
                 row(control)
@@ -475,7 +475,7 @@ private struct EasingFields: View {
             .buttonStyle(.plain)
             .onHover { hovering = $0 }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
-            .help("Easing")
+            .tip("Easing")
             .accessibilityLabel("Easing")
         }
     }
@@ -1047,7 +1047,7 @@ private struct ValueFields: View {
                 }
             }
         }
-        .help("Visibility")
+        .tip("Visibility")
     }
 
     // MARK: Z-Index

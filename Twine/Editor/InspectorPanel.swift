@@ -23,9 +23,9 @@ struct InspectorPanel: View {
                            height: Theme.button) {
                     controller.setMode($0)
                 }
-                .help("Mode (M)")
+                .tip("Mode (M)")
                 HeadButton(title: "Export") { controller.openExport() }
-                    .help("Export (⌘E)")
+                    .tip("Export (⌘E)")
             }
             // The re-DS inspector's head: 12 from the sides, 10 above and below.
             .padding(.horizontal, Theme.panelPad)
@@ -495,7 +495,7 @@ struct TrayButton: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help(help)
+        .tip(help)
         .accessibilityLabel(help)
     }
 }

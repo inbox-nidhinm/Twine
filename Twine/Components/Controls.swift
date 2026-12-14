@@ -362,7 +362,7 @@ private struct Segment: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(icon == nil ? spoken ?? "" : title)
+        .tip(icon == nil ? spoken ?? "" : title)
         .accessibilityLabel(spoken ?? title)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
@@ -409,6 +409,7 @@ struct UnitField: View {
     @State private var overIdentifier = false
     @FocusState private var focused: Bool
     @Environment(\.scrubbing) private var scrubbing
+    @Environment(\.tipName) private var tipName
 
     var body: some View {
         HStack(spacing: Theme.space2) {
@@ -464,7 +465,11 @@ struct UnitField: View {
     }
 
     private var identified: Bool { icon != nil || !unit.isEmpty }
-    private var saidName: String { name.isEmpty ? FieldIdentifier.usualName(of: unit) : name }
+    private var saidName: String {
+        if !name.isEmpty { return name }
+        let usual = FieldIdentifier.usualName(of: unit)
+        return usual.isEmpty ? tipName : usual
+    }
 
     /// The number alone: its unit is drawn beside it.
     private func format(_ v: Double) -> String {
@@ -601,6 +606,7 @@ struct OptionalField: View {
     @State private var overIdentifier = false
     @FocusState private var focused: Bool
     @Environment(\.scrubbing) private var scrubbing
+    @Environment(\.tipName) private var tipName
 
     var body: some View {
         HStack(spacing: Theme.space2) {
@@ -648,7 +654,11 @@ struct OptionalField: View {
     }
 
     private var identified: Bool { icon != nil || !unit.isEmpty }
-    private var saidName: String { name.isEmpty ? FieldIdentifier.usualName(of: unit) : name }
+    private var saidName: String {
+        if !name.isEmpty { return name }
+        let usual = FieldIdentifier.usualName(of: unit)
+        return usual.isEmpty ? tipName : usual
+    }
 
     private func format(_ v: Double) -> String {
         decimals == 0 ? String(Int(saturating: v.rounded())) : UnitField.trimmed(v, decimals)
@@ -1135,7 +1145,7 @@ struct FieldIdentifier: View {
         .frame(width: Theme.control, height: Theme.control)
         // While the field is typed in. Otherwise the drag surface lies over
         // it, and shows the same words itself (`ScrubView`).
-        .help(name)
+        .tip(name)
         .accessibilityLabel(name)
     }
 
@@ -1267,12 +1277,11 @@ final class ClickToTypeView: NSView {
 
 final class ScrubView: NSView {
     var surface: ScrubSurface? {
-        didSet { if surface?.name != oldValue?.name { setIdentifierTip() } }
+        didSet { if surface?.name != oldValue?.name || surface?.identifier != oldValue?.identifier { setTip() } }
     }
 
-    /// The tooltip over the identifier's square.
-    private var tip: NSView.ToolTipTag?
-    private var tipWidth: CGFloat = 0
+    /// The pointer is on the field, where a press would reach it.
+    private var pointerInside = false
     private var isOverIdentifier = false
 
     private var pressX: CGFloat = 0
@@ -1303,10 +1312,27 @@ final class ScrubView: NSView {
     override func mouseMoved(with event: NSEvent) {
         Cursors.resizeHorizontal.set()
         followIdentifier(event)
+        followTip(event)
     }
 
-    override func mouseEntered(with event: NSEvent) { followIdentifier(event) }
-    override func mouseExited(with event: NSEvent) { setOverIdentifier(false) }
+    override func mouseEntered(with event: NSEvent) {
+        followIdentifier(event)
+        followTip(event)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        setOverIdentifier(false)
+        pointerInside = false
+        setTip()
+    }
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        if newWindow == nil {
+            pointerInside = false
+            Tips.shared.leave(self)
+        }
+    }
 
     /// The identifier's square: the start of the field, as wide as it is
     /// high.
@@ -1324,20 +1350,21 @@ final class ScrubView: NSView {
         surface?.over?(now)
     }
 
-    /// The field's name as the tooltip over all of it: what it is, in a
-    /// word or two, with nothing explained (the user's rule, 14 December
-    /// 2026).
-    private func setIdentifierTip() {
-        if let tip { removeToolTip(tip) }
-        tip = nil
-        tipWidth = bounds.width
-        guard let name = surface?.name, !name.isEmpty, bounds.width > 0 else { return }
-        tip = addToolTip(bounds, owner: name as NSString, userData: nil)
+    /// The field's name as its tooltip: what it is, in a word or two, with
+    /// nothing explained (the user's rule, 14 December 2026), in Twine's own
+    /// tooltip, which points at the identifier's square. The drag surface
+    /// lies over the field, so it shows the tooltip itself, and only while a
+    /// press here would reach it: not under a menu or a card drawn over it.
+    private func followTip(_ event: NSEvent) {
+        let under = (window as? ChromelessWindow)?.viewUnder(event.locationInWindow)
+        pointerInside = window is ChromelessWindow ? under === self : true
+        setTip()
     }
 
-    override func layout() {
-        super.layout()
-        if bounds.width != tipWidth { setIdentifierTip() }
+    private func setTip() {
+        guard pointerInside, let surface, !surface.name.isEmpty, window != nil else { return Tips.shared.leave(self) }
+        Tips.shared.enter(self, view: self, text: surface.name,
+                          target: surface.identifier != nil ? identifierSquare : nil, isField: true)
     }
 
     override func mouseDown(with event: NSEvent) {

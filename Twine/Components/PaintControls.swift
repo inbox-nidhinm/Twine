@@ -70,7 +70,7 @@ struct ColorRow: View {
                 edit.commit(c)
             }
             .frame(width: Theme.labelWidth)
-            .help("Opacity")
+            .tip("Opacity")
         }
     }
 }
@@ -90,7 +90,7 @@ struct ShadowControls: View {
                     edit.commit(with { $0.opacity = v / 100 })
                 }
                 .frame(width: Theme.labelWidth)
-                .help("Shadow opacity")
+                .tip("Shadow opacity")
             }
             HStack(spacing: Theme.space8) {
                 UnitField(unit: "X", name: "Offset X", value: shadow.offset.x, decimals: 1) { v in edit.commit(with { $0.offset.x = v }) }
@@ -129,11 +129,11 @@ struct GlassControls<Button: View>: View {
             LabeledRow(label: "Light") {
                 HStack(spacing: Theme.space8) {
                     UnitField(value: glass.lightAngle, decimals: 0, suffix: "°") { v in edit.commit(with { $0.lightAngle = v }) }
-                        .help("Light angle")
+                        .tip("Light angle")
                     UnitField(value: glass.lightIntensity * 100, decimals: 0, suffix: "%", accepts: Self.percent) { v in
                         edit.commit(with { $0.lightIntensity = v / 100 })
                     }
-                    .help("Light intensity")
+                    .tip("Light intensity")
                 }
             }
             .rowButton(button)
