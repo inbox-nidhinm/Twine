@@ -97,7 +97,12 @@ struct ToolBar: View {
             let entries = Tool.shapes.map { shape in
                 MenuEntry.choice(shape.title, icon: shape.icon, key: shape.key, current: editor.tool == shape) { pick(shape) }
             }
-            menus.show(entries, at: CGPoint(x: chevronFrame.minX - Theme.modeButton, y: chevronFrame.minY - 6),
+            // The menu's icons stand over the shape button's: a row's icon
+            // is centred the menu's padding and a row's inset in, the
+            // button's in its middle.
+            let button = chevronFrame.minX - Theme.modeButton
+            let rowIconMiddle = Theme.menuPad + Theme.space8 + Theme.iconRow / 2
+            menus.show(entries, at: CGPoint(x: button + Theme.modeButton / 2 - rowIconMiddle, y: chevronFrame.minY - 6),
                        growsUp: true)
         } label: {
             IconView(.chevronDown, size: chevronGlyph)
