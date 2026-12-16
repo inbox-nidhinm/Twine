@@ -200,6 +200,9 @@ public enum Theme {
     /// The canvas's handles and points and a timeline bar's trim handles:
     /// white, so they read over artwork of any colour.
     public static let handle = Color.white
+    /// Claude's own orange, for its mark beside a project's name while
+    /// Claude is connected: the artwork's colour, the same in light and dark.
+    public static let claudeMark = Color(red: 0xD9 / 255, green: 0x77 / 255, blue: 0x57 / 255)
     /// The ring round the colour picker's markers, and its soft shadow,
     /// together readable on any colour.
     public static let pickerRing = Color.white
@@ -322,6 +325,10 @@ public enum Theme {
     /// least width, and its corners (the Thread Design System, 13 December
     /// 2026).
     public static let keyCap: CGFloat = 22
+    /// The round mark beside a project's name while an AI app is connected,
+    /// and the animated logo inside it.
+    public static let agentMark: CGFloat = 22
+    public static let agentMarkGlyph: CGFloat = 14
     public static let radiusKey: CGFloat = 6
     /// Slider tracks.
     public static let track: CGFloat = 26

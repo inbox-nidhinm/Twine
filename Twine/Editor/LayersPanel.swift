@@ -235,22 +235,27 @@ struct LayersPanel: View {
                     .onExitCommand { renamingFile = false }
                     .onChange(of: fileFocused) { _, now in if !now, renamingFile { commitFileName() } }
             } else {
-                Text(pendingName ?? document.name)
-                    .font(ThemeFont.title)
-                    .foregroundStyle(Theme.inkPrimary)
-                    .lineLimit(1)
-                    .padding(.horizontal, Theme.space4)
-                    .padding(.vertical, Theme.space1)
-                    .background(RoundedRectangle(cornerRadius: Theme.radiusRow)
-                        .fill(nameHover ? Theme.fillHighlight : .clear))
-                    .padding(.horizontal, -Theme.space4)
-                    .contentShape(Rectangle())
-                    .onHover { nameHover = $0 }
-                    .tip("Rename")
-                    .highPriorityGesture(TapGesture().onEnded {
-                        fileDraft = document.name
-                        renamingFile = true
-                    })
+                HStack(spacing: Theme.space6) {
+                    Text(pendingName ?? document.name)
+                        .font(ThemeFont.title)
+                        .foregroundStyle(Theme.inkPrimary)
+                        .lineLimit(1)
+                        .padding(.horizontal, Theme.space4)
+                        .padding(.vertical, Theme.space1)
+                        .background(RoundedRectangle(cornerRadius: Theme.radiusRow)
+                            .fill(nameHover ? Theme.fillHighlight : .clear))
+                        .padding(.horizontal, -Theme.space4)
+                        .contentShape(Rectangle())
+                        .onHover { nameHover = $0 }
+                        .tip("Rename")
+                        .highPriorityGesture(TapGesture().onEnded {
+                            fileDraft = document.name
+                            renamingFile = true
+                        })
+                    // Its own view, so only it is drawn again as AI apps
+                    // come and go.
+                    AgentMark()
+                }
             }
             Text(document.folderName)
                 .font(ThemeFont.caption)

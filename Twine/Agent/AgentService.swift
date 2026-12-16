@@ -83,19 +83,22 @@ final class AgentService {
         if AppSettings.shared.allowsAgents {
             guard listener == nil else { return }
             let server = self.server
-            listener = Listener(path: AgentSocket.url.path) { line in
+            listener = Listener(path: AgentSocket.url.path, answer: { line in
                 await server.handle(line)
-            }
+            }, counted: { count in
+                // In order, so the last count told is the one that stays.
+                DispatchQueue.main.async { MainActor.assumeIsolated { AgentPresence.shared.connections = count } }
+            })
             if listener?.start() != true { listener = nil }
         } else {
-            listener?.stop()
-            listener = nil
+            stop()
         }
     }
 
     func stop() {
         listener?.stop()
         listener = nil
+        AgentPresence.shared.connections = 0
     }
 
     var isListening: Bool { listener != nil }
@@ -105,17 +108,22 @@ final class AgentService {
 /// queue of its own; only the answering happens on the main thread.
 private nonisolated final class Listener: @unchecked Sendable {
     typealias Answer = @MainActor (Data) async -> Data?
+    /// Told, on the queue, how many AI apps are connected whenever that
+    /// changes (`AgentPresence`, the mark beside the project's name).
+    typealias Counted = @Sendable (Int) -> Void
 
     private let path: String
     private let answer: Answer
+    private let counted: Counted
     private let queue = DispatchQueue(label: "com.nidhin.twine.agent")
     private var fd: Int32 = -1
     private var accepting: DispatchSourceRead?
     private var connections: [Int32: Connection] = [:]
 
-    init(path: String, answer: @escaping Answer) {
+    init(path: String, answer: @escaping Answer, counted: @escaping Counted) {
         self.path = path
         self.answer = answer
+        self.counted = counted
     }
 
     func start() -> Bool {
@@ -154,6 +162,7 @@ private nonisolated final class Listener: @unchecked Sendable {
             accepting = nil
             for connection in connections.values { connection.close() }
             connections = [:]
+            counted(0)
             if fd >= 0 { close(fd); fd = -1 }
             unlink(path)
         }
@@ -164,9 +173,11 @@ private nonisolated final class Listener: @unchecked Sendable {
         guard client >= 0 else { return }
         AgentSocket.noSignalOnWrite(client)
         let connection = Connection(fd: client, queue: queue, answer: answer) { [weak self] in
-            self?.connections[client] = nil
+            guard let self, connections.removeValue(forKey: client) != nil else { return }
+            counted(connections.count)
         }
         connections[client] = connection
+        counted(connections.count)
         connection.start()
     }
 }
