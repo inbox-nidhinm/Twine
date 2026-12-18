@@ -69,7 +69,8 @@ struct ActionInspector: View {
 
             if let sound {
                 PanelDivider()
-                LayerSoundSection(layer: sound, controller: controller)
+                // The selected Play bars' own level, not their whole layer's.
+                LayerSoundSection(layer: sound, bars: actions, controller: controller)
             }
 
             // A preset bar can become another where it stands.

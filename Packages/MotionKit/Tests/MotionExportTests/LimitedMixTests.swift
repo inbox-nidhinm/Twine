@@ -30,7 +30,11 @@ private func drain(_ mix: LimitedMix) -> (first: Double?, samples: [Float]) {
     return (first, out)
 }
 
-@Suite struct LimitedMixTests {
+/// One at a time: each of these waits on AVFoundation while holding one of
+/// the few threads a test run has, and with the export tests doing the same
+/// beside them, two more here made ten on a ten-core Mac and the whole run
+/// stood still (18 December 2026).
+@Suite(.serialized) struct LimitedMixTests {
     @Test func loudOverlapsStayUnderTheCeilingFromWhereReadingStarts() throws {
         // Three clips of a tone at 0.8, all at once: 2.4 at its peak unlimited.
         let file = try tone(seconds: 2, level: 0.8)
@@ -55,6 +59,39 @@ private func drain(_ mix: LimitedMix) -> (first: Double?, samples: [Float]) {
         let (_, samples) = drain(try #require(LimitedMix(mix, from: 0)))
         let peak = samples.map { abs($0) }.max() ?? 0
         #expect(abs(peak - 0.3) < 0.01)
+    }
+
+    @Test func clipsOfOneFileKeepTheirOwnLevels() throws {
+        // The same file three times, one after another, each at its own level.
+        let file = try tone(seconds: 1, level: 0.5)
+        let id = UUID()
+        let levels = [1.0, 0.25, 0.6]
+        let clips = levels.enumerated().map { i, level in
+            AudioClip(mediaID: id, start: Double(i), sourceStart: 0, duration: 1, volume: level)
+        }
+        let mix = AudioComposition(clips: clips, media: [id: file])
+        let (_, samples) = drain(try #require(LimitedMix(mix, from: 0)))
+        for (i, level) in levels.enumerated() {
+            // The middle of each second, both channels.
+            let part = samples[(i * 96_000 + 24_000)..<(i * 96_000 + 72_000)]
+            let peak = part.map { abs($0) }.max() ?? 0
+            #expect(abs(Double(peak) - 0.5 * level) < 0.01, "clip \(i) at \(level) peaked at \(peak)")
+        }
+    }
+
+    @Test func aFadeOnOneClipLeavesAnotherOfItsFileAlone() throws {
+        // Two of one file at once: one fades to nothing, one stays at a fifth.
+        let file = try tone(seconds: 2, level: 0.5)
+        let id = UUID()
+        let fade = [VolumePoint(time: 0, volume: 1), VolumePoint(time: 1, volume: 0)]
+        let clips = [AudioClip(mediaID: id, start: 0, sourceStart: 0, duration: 2, volume: 1, envelope: fade),
+                     AudioClip(mediaID: id, start: 0, sourceStart: 0, duration: 2, volume: 0.2)]
+        let mix = AudioComposition(clips: clips, media: [id: file])
+        let (_, samples) = drain(try #require(LimitedMix(mix, from: 0)))
+        let start = samples[0..<4_800].map { abs($0) }.max() ?? 0
+        let end = samples[(96_000 + 48_000)...].map { abs($0) }.max() ?? 0
+        #expect(abs(Double(start) - 0.6) < 0.03, "both at first: \(start)")
+        #expect(abs(Double(end) - 0.1) < 0.01, "only the quiet one once the other has faded: \(end)")
     }
 
     @Test func thereIsNothingToReadPastTheEnd() throws {

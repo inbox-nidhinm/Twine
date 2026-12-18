@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 417
+    static let pushes = 418
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -88,6 +88,7 @@ enum VersionHistory {
             "The ⌘K search keeps its group names while you type: what matches sits under Actions, Presets, Layers, Edit and so on, the group with the best match first.",
             "The ⌘K search's rows have a small gap between them, as the layers panel's do; the pointer over the gap still counts as the row above or below, so the highlight never drops.",
         ], fixes: [
+            "Copies of a sound's bar in the timeline each keep a volume of their own. A duplicated Play bar stays on the same sound, which had one volume for all its bars, so turning one copy down turned every copy down. Now the Volume slider under a selected bar sets that bar alone, and a new copy starts at the level of the bar it was made from. With the sound selected and no bar, the slider sets all its bars together. Projects made before sound as they did.",
             "The playhead's line is one straight line from its pill down through the tracks. In the ruler it sat half a point to the left of the line in the tracks, and the line under the ruler cut across it.",
             "The ⌘K search shows each result's icon in a small box of its own, as the design draws it, with more room under each group's name, and no longer repeats the group at the end of every row: only a shortcut shows there.",
             "In the comments list, Resolve and Delete light up a step brighter than the row under the pointer, where they were darker than it.",

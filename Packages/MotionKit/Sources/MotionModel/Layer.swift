@@ -470,6 +470,33 @@ public struct AudioContent: Codable, Sendable, Equatable {
     }
 }
 
+extension LayerContent {
+    /// A sound's or a video's level and whether it is muted; nil for
+    /// anything that makes no sound.
+    public var sound: (volume: Double, isMuted: Bool)? {
+        switch self {
+        case .audio(let a): return (a.volume, a.isMuted)
+        case .video(let v): return (v.volume, v.isMuted)
+        default: return nil
+        }
+    }
+
+    /// The content at another level, muted or not; itself when it makes
+    /// no sound.
+    public func withSound(volume: Double, isMuted: Bool) -> LayerContent {
+        switch self {
+        case .audio(var a):
+            (a.volume, a.isMuted) = (volume, isMuted)
+            return .audio(a)
+        case .video(var v):
+            (v.volume, v.isMuted) = (volume, isMuted)
+            return .video(v)
+        default:
+            return self
+        }
+    }
+}
+
 /// Children are drawn in array order, so the last child is in front. The
 /// renderer gives every group a container layer of its own, which is what lets
 /// group opacity, group transforms and, later, group motion blur apply to the

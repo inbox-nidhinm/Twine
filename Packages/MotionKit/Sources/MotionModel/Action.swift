@@ -731,9 +731,15 @@ public struct PathAction: Codable, Sendable, Equatable {
 /// stopped on. Every media layer gets one when it is imported.
 public struct PlayAction: Codable, Sendable, Equatable {
     public var trimStart: Double
+    /// This bar's own level, 0 to 1, when its layer has several bars and
+    /// they are not all heard alike (18 December 2026: a sound's bar
+    /// duplicated in the timeline shared its layer's one level with every
+    /// copy). Nil, and left out of files, while it is the layer's.
+    public var volume: Double?
 
-    public init(trimStart: Double = 0) {
+    public init(trimStart: Double = 0, volume: Double? = nil) {
         self.trimStart = trimStart
+        self.volume = volume
     }
 }
 

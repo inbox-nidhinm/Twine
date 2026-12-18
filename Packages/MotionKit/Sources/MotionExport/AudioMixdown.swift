@@ -266,12 +266,17 @@ public final class AudioComposition: @unchecked Sendable {
         sources = opened.values.map(\.0)
     }
 
+    /// A file's sound tracks, waited for here. Asked for with a completion
+    /// handler, which AVFoundation calls on a queue of its own: asked for in
+    /// a `Task`, the answer needed one of Swift's own few threads, and when
+    /// every one of them was already waiting here (ten sound tests at once
+    /// on a ten-core Mac, 18 December 2026) none was left and all waited
+    /// for ever.
     private static func audioTracks(of asset: AVURLAsset) -> [AVAssetTrack] {
         let box = TrackBox()
         let wait = DispatchSemaphore(value: 0)
-        let job = AssetBox(asset: asset)
-        Task.detached {
-            box.tracks = (try? await job.asset.loadTracks(withMediaType: .audio)) ?? []
+        asset.loadTracks(withMediaType: .audio) { tracks, _ in
+            box.tracks = tracks ?? []
             wait.signal()
         }
         wait.wait()
@@ -281,8 +286,4 @@ public final class AudioComposition: @unchecked Sendable {
 
 private final class TrackBox: @unchecked Sendable {
     var tracks: [AVAssetTrack] = []
-}
-
-private struct AssetBox: @unchecked Sendable {
-    let asset: AVURLAsset
 }

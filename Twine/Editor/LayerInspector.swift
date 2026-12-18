@@ -42,12 +42,12 @@ struct LayerInspector: View {
                 VideoSection(layer: layer, video: v, controller: controller)
             }
             switch layer.content {
-            case .video(let v) where controller.project.hasSound(layer):
+            case .video where controller.project.hasSound(layer):
                 // Only a clip with a sound track has a sound to set.
                 PanelDivider()
-                SoundSection(layer: layer, volume: v.volume, isMuted: v.isMuted, controller: controller)
-            case .audio(let a):
-                SoundSection(layer: layer, volume: a.volume, isMuted: a.isMuted, controller: controller)
+                SoundSection(layer: layer, controller: controller)
+            case .audio:
+                SoundSection(layer: layer, controller: controller)
             default:
                 EmptyView()
             }
@@ -575,65 +575,56 @@ struct BlendOpacityRow: View {
 
 /// A layer's Sound section when it has a sound (a sound, or a video with a
 /// sound track), for Animate's inspector too, the user's choice on 29
-/// September 2026: the level every Volume action starts from.
+/// September 2026: the level every Volume action starts from. With `bars`,
+/// the selected Play bars, it is their own level (18 December 2026).
 struct LayerSoundSection: View {
     let layer: Layer
+    var bars: [Action] = []
     let controller: EditorController
 
     var body: some View {
-        switch layer.content {
-        case .video(let v) where controller.project.hasSound(layer):
-            SoundSection(layer: layer, volume: v.volume, isMuted: v.isMuted, controller: controller)
-        case .audio(let a):
-            SoundSection(layer: layer, volume: a.volume, isMuted: a.isMuted, controller: controller)
-        default:
-            EmptyView()
+        if controller.project.hasSound(layer) {
+            SoundSection(layer: layer, bars: bars, controller: controller)
         }
     }
 }
 
-/// A video's or a sound's level, for preview and export alike.
+/// A video's or a sound's level, for preview and export alike: the layer's,
+/// which all its Play bars take, or with `bars` those bars' own, so copies
+/// of a bar on one layer can each be heard at a level of their own
+/// (`SoundLevels`).
 private struct SoundSection: View {
     let layer: Layer
-    let volume: Double
-    let isMuted: Bool
+    var bars: [Action] = []
     let controller: EditorController
+
+    private var level: Double {
+        let project = controller.project
+        if let bar = bars.first, let own = SoundLevels.level(of: bar, in: project) { return own }
+        return SoundLevels.level(of: layer, in: project) ?? 1
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.space8) {
             HeaderRow(title: "Sound") {}
-            SliderRow(label: "Volume", value: min(volume, 1) * 100, range: 0...100, readout: { "\(Int($0.rounded()))%" },
+            SliderRow(label: "Volume", value: level * 100, range: 0...100, readout: { "\(Int($0.rounded()))%" },
                       onChange: { v in
-                          var l = controller.project.layer(withID: layer.id) ?? layer
                           // There is no mute button (the user asked for the
                           // slider alone), so moving it brings back a sound
                           // muted before.
-                          l.content = Self.with(l.content) { level, muted in
-                              level = min(max(v, 0), 100) / 100
-                              muted = false
-                          }
-                          controller.update([l])
+                          let project = controller.project
+                          let command = bars.isEmpty
+                              ? SoundLevels.setting(v / 100, onLayer: layer.id, in: project)
+                              : SoundLevels.setting(v / 100, onBars: Set(bars.map(\.id)), in: project)
+                          if let command { controller.update(command) }
                       },
                       onBegin: { controller.begin("Volume") },
                       onEnd: { controller.end() })
-                .opacity(isMuted ? 0.4 : 1)
+                .opacity(layer.content.sound?.isMuted == true ? 0.4 : 1)
+                .help(bars.isEmpty ? "The level of every Play bar of this sound" : "The level of the selected Play bar")
                 .gridBody()
         }
         .padding(.bottom, Theme.panelPad)
-    }
-
-    /// The content with its volume and mute changed, whichever kind it is.
-    static func with(_ content: LayerContent, _ change: (inout Double, inout Bool) -> Void) -> LayerContent {
-        switch content {
-        case .video(var v):
-            change(&v.volume, &v.isMuted)
-            return .video(v)
-        case .audio(var a):
-            change(&a.volume, &a.isMuted)
-            return .audio(a)
-        default:
-            return content
-        }
     }
 }
 

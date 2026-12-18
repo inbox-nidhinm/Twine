@@ -42,6 +42,7 @@ Separate steps with `;`. Prefix a mouse or key step with held keys: `shift+`, `c
 | `import PATH`, `save`, `psave` | Imports media (an `.svg` comes in as layers); saves, logging `SAVE` with how long the save took from start to finish (it is written on a background thread); `psave` saves and logs how long the main thread was held, by the call and at most after it |
 | `quit` | Quits as Quit Twine does, at once. Right after an edit or a `save`, to check the project on disk has the edit (`closewindow` does the same by the window's close button) |
 | `selectlayer NAME`, `layeractions` | Selects a layer by name; picks every action of the selected layers |
+| `pickbar N`, `level P`, `levels` | Picks the selected layers' Nth Play bar (from 0, in the order they start); sets the picked Play bars' level to P percent, or with none picked the selected layer's, as the Sound section's slider does; logs `LEVELS`: every sound's own level, each of its bars' (starred where the bar holds its own) and the clips as heard |
 | `groupscene`, `copyactions`, `pasteactions`, `duplicateactions`, `scenes` | Group into Scene, Copy, Paste (onto the selected layers) and Duplicate on the picked actions; logs every scene with its members' names, layers and starts |
 | `actions`, `spec`, `text` | Logs every action, the selected actions' specs, the selected text layer |
 | `path`, `path xy` | Logs the selected shape's points, style and box, and whether its points are showing or being drawn; `xy` adds each point's and handle's place in the window, to click on |

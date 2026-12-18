@@ -945,6 +945,42 @@ enum SelfTest {
             case "layeractions":
                 // Picks every action of the selected layers, as a marquee over their rows does.
                 controller.selectActions(Set(controller.project.actions.filter { controller.editor.selection.contains($0.targetLayerID) }.map(\.id)))
+            case "pickbar":
+                // Picks the selected layers' Nth Play bar (from 0, in the
+                // order they start), as a click on it does.
+                let bars = controller.project.actions.filter {
+                    guard case .play = $0.spec else { return false }
+                    return controller.editor.selection.contains($0.targetLayerID)
+                }.sorted { ($0.start, $0.rowOrder) < ($1.start, $1.rowOrder) }
+                let i = Int(n.first ?? 0)
+                if bars.indices.contains(i) { controller.selectActions([bars[i].id]) } else { log("no bar \(i)") }
+            case "level":
+                // Sets the selected Play bars' level in percent, or with no
+                // bar picked the selected layer's, as the Sound section's
+                // slider does (its drag is SwiftUI's, which posted events
+                // do not reliably reach).
+                let bars = Set(controller.selectedActions.map(\.id))
+                let command = bars.isEmpty
+                    ? controller.selection.first.flatMap { SoundLevels.setting((n.first ?? 100) / 100, onLayer: $0, in: controller.project) }
+                    : SoundLevels.setting((n.first ?? 100) / 100, onBars: bars, in: controller.project)
+                controller.begin("Volume")
+                if let command { controller.update(command) } else { log("LEVEL nothing to set") }
+                controller.end()
+            case "levels":
+                // Every sound's own level, then each of its Play bars' (a
+                // star where the bar holds one of its own), then the clips
+                // as they are heard.
+                let p = controller.project
+                var lines: [String] = []
+                p.forEachLayer { layer in
+                    guard let sound = layer.content.sound else { return }
+                    let bars = p.actions.filter { $0.targetLayerID == layer.id }.sorted { $0.start < $1.start }.compactMap { a -> String? in
+                        guard case .play(let play) = a.spec, let level = SoundLevels.level(of: a, in: p) else { return nil }
+                        return String(format: "%.2f@%.2f", level, a.start) + (play.volume == nil ? "" : "*")
+                    }
+                    lines.append("\(layer.name)=\(String(format: "%.2f", sound.volume))[\(bars.joined(separator: " "))]")
+                }
+                log("LEVELS " + lines.joined(separator: " ") + " heard=" + audioClips(p).map { String(format: "%.2f", $0.volume) }.joined(separator: ","))
             case "groupscene": controller.groupSelectedActionsIntoScene()
             case "copyactions": controller.copySelectedActions()
             case "pasteactions": controller.pasteActions()

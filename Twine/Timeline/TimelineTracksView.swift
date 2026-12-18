@@ -590,8 +590,9 @@ final class TimelineTracksView: NSView {
         var level: ((Double) -> Double)?
         let fades = controller.project.actions(on: action.targetLayerID).filter { $0.isEnabled && $0.drives(.volume) }
         if !fades.isEmpty, let layer = controller.project.layer(withID: action.targetLayerID) {
-            let envelope = volumeEnvelope(of: layer, fades)
-            let design = LayerState(design: layer).volume ?? 1
+            // From this bar's own level, as it is heard.
+            let design = soundLevel(of: play, on: layer)
+            let envelope = volumeEnvelope(of: layer.atLevel(design), fades)
             let loudest = max(envelope.map(\.volume).max() ?? 0, design, 1e-6)
             let curve = AudioClip(mediaID: asset.id, start: 0, sourceStart: 0, duration: 0, volume: design, envelope: envelope)
             level = { time in min(max(curve.volume(at: time) / loudest, 0), 1) }

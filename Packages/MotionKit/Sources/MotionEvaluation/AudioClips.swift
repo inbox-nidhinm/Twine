@@ -52,8 +52,9 @@ public struct VolumePoint: Sendable, Equatable {
 /// audio layer, or on a video whose file has sound. A later Play on the same
 /// layer cuts off an earlier one, as it does for the picture. Layers switched
 /// off (or inside a group or frame that is), muted or at no volume are silent, and nothing plays past the end of
-/// its file or of the composition. Volume actions give the level as it
-/// changes. Preview and export both play exactly this.
+/// its file or of the composition. Each Play is heard from its own level
+/// (`soundLevel(of:on:)`), and Volume actions give the level as it changes from
+/// there. Preview and export both play exactly this.
 public func audioClips(_ project: Project) -> [AudioClip] {
     let assets = Dictionary(project.media.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
     let tracks = Dictionary(grouping: project.actions.filter(\.isEnabled), by: \.targetLayerID)
@@ -72,16 +73,12 @@ public func audioClips(_ project: Project) -> [AudioClip] {
     }
     gather(project.layers)
     for layer in heard {
-        let mediaID: UUID, volume: Double, muted: Bool
-        switch layer.content {
-        case .audio(let a): (mediaID, volume, muted) = (a.mediaID, min(a.volume, 1), a.isMuted)
-        case .video(let v): (mediaID, volume, muted) = (v.mediaID, min(v.volume, 1), v.isMuted)
-        default: continue
-        }
+        guard let sound = layer.content.sound, !sound.isMuted, let mediaID = layer.mediaIDs.first,
+              let asset = assets[mediaID], asset.kind == .audio || asset.hasAudio else { continue }
         let fades = (tracks[layer.id] ?? []).filter { $0.drives(.volume) }
-        let envelope = fades.isEmpty ? [] : volumeEnvelope(of: layer, fades)
-        guard !muted, volume > 0 || envelope.contains(where: { $0.volume > 0 }), let asset = assets[mediaID],
-              asset.kind == .audio || asset.hasAudio else { continue }
+        // The fades from each level a bar starts at, worked out once a level:
+        // a dozen bars of one click mostly share theirs.
+        var envelopes: [Double: [VolumePoint]] = [:]
         let plays = (tracks[layer.id] ?? []).compactMap { a -> (Action, PlayAction)? in
             if case .play(let p) = a.spec { return (a, p) }
             return nil
@@ -93,11 +90,39 @@ public func audioClips(_ project: Project) -> [AudioClip] {
             if let length = asset.duration { end = min(end, action.start + max(length - play.trimStart, 0)) }
             let duration = end - action.start
             guard duration > 1e-6 else { continue }
+            let volume = soundLevel(of: play, on: layer)
+            var envelope: [VolumePoint] = []
+            if !fades.isEmpty {
+                if let known = envelopes[volume] {
+                    envelope = known
+                } else {
+                    envelope = volumeEnvelope(of: layer.atLevel(volume), fades)
+                    envelopes[volume] = envelope
+                }
+            }
+            guard volume > 0 || envelope.contains(where: { $0.volume > 0 }) else { continue }
             clips.append(AudioClip(mediaID: mediaID, start: action.start, sourceStart: play.trimStart,
                                    duration: duration, volume: volume, envelope: envelope))
         }
     }
     return clips
+}
+
+/// The level a Play bar is heard at on its layer, before any Volume action:
+/// its own when it has one, else the layer's, and never above the file's.
+public func soundLevel(of play: PlayAction, on layer: Layer) -> Double {
+    min(max(play.volume ?? layer.content.sound?.volume ?? 0, 0), 1)
+}
+
+extension Layer {
+    /// The layer with its sound at `level`: what a Play bar with a level of
+    /// its own stands on, for its Volume actions to start from.
+    public func atLevel(_ level: Double) -> Layer {
+        guard let sound = content.sound, sound.volume != level else { return self }
+        var layer = self
+        layer.content = content.withSound(volume: level, isMuted: sound.isMuted)
+        return layer
+    }
 }
 
 /// A layer's level over time from its Volume actions, as points close enough
