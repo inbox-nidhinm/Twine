@@ -84,7 +84,11 @@ final class AgentService {
             guard listener == nil else { return }
             let server = self.server
             listener = Listener(path: AgentSocket.url.path, answer: { line in
-                await server.handle(line)
+                // Only tool calls reach the socket: the bridge answers the
+                // handshake and pings itself.
+                AgentPresence.shared.callBegan()
+                defer { AgentPresence.shared.callEnded() }
+                return await server.handle(line)
             }, counted: { count in
                 // In order, so the last count told is the one that stays.
                 DispatchQueue.main.async { MainActor.assumeIsolated { AgentPresence.shared.connections = count } }

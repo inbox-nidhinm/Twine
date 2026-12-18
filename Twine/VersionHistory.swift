@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 416
+    static let pushes = 417
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -41,7 +41,7 @@ enum VersionHistory {
 
     static let builds: [Build] = [
         .init(date: "11 December 2026", title: "New design system", features: [
-            "While Claude is working in Twine, its logo moves in a small round mark beside the project's name, from its first change until its session ends, when the mark goes.",
+            "While Claude is working in Twine, its logo moves in a small round mark beside the project's name. The mark comes with each thing Claude does in the project and goes 30 seconds after the last, or at once when its session ends.",
             "The shape menu opens with its icons straight above the shape button's icon in the tool bar.",
             "An action's swap button sits beside its To or By fields, where it was on the line above them, so they line up with the From fields.",
             "AI apps read Twine for far fewer tokens. Every tool's reply is sent without the spaces and line breaks that only made it readable to people, about 40% shorter. Reading the project can ask for what is inside one group or frame, for only so many levels of children (deeper groups say how many children they hold) or for only the layers or only the actions; a big project's outline lists at most 300 layers, in pages of 300 when they sit side by side, and leaves out more than 200 actions, saying so, where a 5,000 layer project's whole outline was about a quarter of a million tokens, more than an AI can hold. Arranging layers (to front, into a group, out of one) gives back only the layers it moved and where each now sits, where it gave the whole project's layers every time: on a 200 layer project, 200 bytes where it was 55,000.",

@@ -3,16 +3,17 @@ import AppKit
 import QuartzCore
 import Theme
 
-/// The round mark beside a project's name while an AI app is connected to
+/// The round mark beside a project's name while an AI app is working in
 /// Twine (16 December 2026, the user's request: an agent at work was
-/// invisible). Claude's animated logo on the soft highlight, as long as a
-/// connection is open; gone the moment the last one closes. Claude is the
-/// only AI app in use, so the mark is always Claude's.
+/// invisible). Claude's animated logo on the soft highlight, from a tool
+/// call until `AgentPresence.rest` after the last one, or until its
+/// connection closes. Claude is the only AI app in use, so the mark is
+/// always Claude's.
 struct AgentMark: View {
     @State private var presence = AgentPresence.shared
 
     var body: some View {
-        if presence.isConnected {
+        if presence.isWorking {
             ClaudeSpark()
                 .frame(width: Theme.agentMarkGlyph, height: Theme.agentMarkGlyph)
                 .frame(width: Theme.agentMark, height: Theme.agentMark)
@@ -27,15 +28,46 @@ struct AgentMark: View {
     }
 }
 
-/// Whether an AI app is connected to Twine's socket. `AgentService` keeps
-/// it: a bridge connects at its first tool call and stays until its AI app
-/// session ends, so this is how long the agent is with the project.
+/// Whether an AI app is at work in Twine. `AgentService` keeps it. A bridge
+/// connects at its first tool call and stays until its AI app's session
+/// ends, which can be hours after its work: Claude keeps a finished session
+/// open in its sidebar (18 December 2026, the mark stayed up all afternoon
+/// for one call). So working means a call is being answered, or was in the
+/// last `rest`, with a connection still open.
 @Observable
 final class AgentPresence {
     static let shared = AgentPresence()
 
-    var connections = 0
-    var isConnected: Bool { connections > 0 }
+    /// How long after its last call an agent still counts as working: the
+    /// gap between calls while it thinks is mostly well under this.
+    static let rest: Duration = .seconds(30)
+
+    var connections = 0 {
+        didSet { if connections == 0 { calls = 0; recent = false; ending?.cancel() } }
+    }
+    /// Calls being answered now.
+    private var calls = 0
+    /// A call finished less than `rest` ago.
+    private var recent = false
+    @ObservationIgnored private var ending: Task<Void, Never>?
+
+    var isWorking: Bool { connections > 0 && (calls > 0 || recent) }
+
+    func callBegan() {
+        calls += 1
+        ending?.cancel()
+    }
+
+    func callEnded() {
+        calls = max(0, calls - 1)
+        recent = true
+        ending?.cancel()
+        ending = Task { [weak self] in
+            try? await Task.sleep(for: Self.rest)
+            guard !Task.isCancelled else { return }
+            self?.recent = false
+        }
+    }
 }
 
 /// Claude's spark drawing itself in and holding, over and over: the
