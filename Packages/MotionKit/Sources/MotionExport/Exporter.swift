@@ -69,6 +69,46 @@ public struct ExportOutcome: Sendable, Equatable {
     }
 }
 
+/// Frames from somewhere other than a Twine project, for the same exporter:
+/// another app's own renderer draws each one, and everything else (the
+/// codecs, GIF and WebM, the sound, timing, cancelling, the file put in place
+/// only when whole) is Twine's. Braid, the 3D app beside Twine, exports
+/// through this.
+public struct ExportFrames {
+    /// The picture's size, rate and length, and whether its background is
+    /// see-through.
+    public var composition: Composition
+    /// The sound, already laid out in time.
+    public var clips: [AudioClip]
+    /// Each sound file's name, for an error that has to name one.
+    public var soundNames: [UUID: String]
+    /// Draws the moment `time` (seconds into the composition) into a
+    /// 32BGRA buffer of the export's size, colour premultiplied as Core
+    /// Animation's is. `seeThrough` says whether the background is left
+    /// clear: false whenever the format cannot keep it.
+    public var draw: (_ time: Double, _ seeThrough: Bool, _ buffer: CVPixelBuffer) throws -> Void
+
+    public init(composition: Composition, clips: [AudioClip] = [], soundNames: [UUID: String] = [:],
+                draw: @escaping (_ time: Double, _ seeThrough: Bool, _ buffer: CVPixelBuffer) throws -> Void) {
+        self.composition = composition
+        self.clips = clips
+        self.soundNames = soundNames
+        self.draw = draw
+    }
+}
+
+/// What a movie, GIF or WebM is written from: a Twine project drawn by
+/// Twine's own renderer, or frames someone else draws.
+private struct FrameSource {
+    var composition: Composition
+    var clips: [AudioClip]
+    var names: [UUID: String]
+    /// Makes whatever draws a frame of this size. Called only once the
+    /// encoder has agreed to the size, so a size it refuses never takes the
+    /// memory for a picture that large.
+    var makeDraw: (_ width: Int, _ height: Int) throws -> (Double, CVPixelBuffer) throws -> Void
+}
+
 /// Writes exports. Everything here blocks until the file is written, and is
 /// meant to run off the main thread. Frames are drawn one after another from
 /// `evaluate`, never from playback, so a slow machine takes longer but writes
@@ -108,21 +148,26 @@ public enum Exporter {
         let temporary = folder.appendingPathComponent(url.lastPathComponent)
 
         let library = MediaLibrary(locate: { media[$0] })
+        let drawn = project
+        let source = FrameSource(
+            composition: project.composition, clips: settings.includesAudio && settings.format.carriesSound ? audioClips(project) : [],
+            names: Dictionary(project.media.map { ($0.id, $0.originalName) }, uniquingKeysWith: { a, _ in a }),
+            makeDraw: { width, height in
+                guard let renderer = OffscreenRenderer(pixelWidth: width, pixelHeight: height) else { throw ExportError.noGPU }
+                renderer.media = library
+                let evaluation = EvaluationCache()
+                return { time, buffer in
+                    renderer.render(evaluate(drawn, at: time, motionBlur: .export, cache: evaluation), into: buffer)
+                }
+            })
         var outcome = ExportOutcome()
         if settings.format.isLottie {
             outcome.leftOut = try writeLottie(project, settings: settings, frames: frames, library: library, media: media,
                                               name: url.deletingPathExtension().lastPathComponent, to: temporary,
                                               job: job, progress: progress)
-        } else if settings.format == .gif {
-            try writeGIF(project, settings: settings, frames: frames, library: library, to: temporary, job: job,
-                         progress: progress)
-        } else if settings.format == .webm {
-            guard let ffmpeg else { throw ExportError.failed("WebM needs ffmpeg, which isn't installed on this Mac.") }
-            try writeWebM(project, settings: settings, frames: frames, library: library, media: media, ffmpeg: ffmpeg,
-                          folder: folder, to: temporary, job: job, progress: progress)
         } else if settings.format.isMovie {
-            try writeMovie(project, settings: settings, frames: frames, library: library, media: media, to: temporary,
-                           job: job, progress: progress)
+            try write(source, settings: settings, frames: frames, media: media, ffmpeg: ffmpeg, folder: folder,
+                      to: temporary, job: job, progress: progress)
         } else {
             try writeStill(project, settings: settings, library: library, at: time, to: temporary)
             progress(1)
@@ -135,6 +180,85 @@ public enum Exporter {
             try fileManager.moveItem(at: temporary, to: url)
         }
         return outcome
+    }
+
+    /// The same for frames drawn by someone else (see `ExportFrames`): every
+    /// format but Lottie, which holds vectors and has no frames to take.
+    public static func export(_ source: ExportFrames, settings: ExportSettings, at time: Double = 0,
+                              frames: Range<Int>? = nil, to url: URL,
+                              media: [UUID: URL] = [:], ffmpeg: URL? = nil, job: ExportJob = ExportJob(),
+                              progress: (Double) -> Void = { _ in }) throws {
+        guard !settings.format.isLottie else {
+            throw ExportError.failed("A Lottie is made of vectors, and there are only pictures to make it from.")
+        }
+        var composition = settings.exported(source.composition)
+        if !settings.format.keepsTransparency { composition.background.isTransparent = false }
+        let seeThrough = composition.background.isTransparent
+        let fileManager = FileManager.default
+        var isFolder: ObjCBool = false
+        if fileManager.fileExists(atPath: url.path, isDirectory: &isFolder), isFolder.boolValue {
+            throw ExportError.failed("\(url.lastPathComponent) is a folder, and an export never replaces a folder.")
+        }
+        let folder = try fileManager.url(for: .itemReplacementDirectory, in: .userDomainMask,
+                                         appropriateFor: url, create: true)
+        defer { try? fileManager.removeItem(at: folder) }
+        let temporary = folder.appendingPathComponent(url.lastPathComponent)
+
+        let draw = source.draw
+        let frameSource = FrameSource(composition: composition, clips: source.clips, names: source.soundNames,
+                                      makeDraw: { _, _ in { time, buffer in try draw(time, seeThrough, buffer) } })
+        if settings.format.isMovie {
+            try write(frameSource, settings: settings, frames: frames, media: media, ffmpeg: ffmpeg, folder: folder,
+                      to: temporary, job: job, progress: progress)
+        } else {
+            let (width, height) = settings.pixelSize(of: composition)
+            let buffer = try pixelBuffer(width: width, height: height)
+            try draw(composition.frameRate.snapped(time), seeThrough, buffer)
+            try writeStill(buffer, to: temporary)
+            progress(1)
+        }
+        if job.isCancelled { throw ExportError.cancelled }
+
+        if fileManager.fileExists(atPath: url.path) {
+            _ = try fileManager.replaceItemAt(url, withItemAt: temporary)
+        } else {
+            try fileManager.moveItem(at: temporary, to: url)
+        }
+    }
+
+    /// A movie, GIF or WebM of `source`, by whichever writer the format needs.
+    private static func write(_ source: FrameSource, settings: ExportSettings, frames: Range<Int>?,
+                              media: [UUID: URL], ffmpeg: URL?, folder: URL, to url: URL, job: ExportJob,
+                              progress: (Double) -> Void) throws {
+        if settings.format == .gif {
+            try writeGIF(source, settings: settings, frames: frames, to: url, job: job, progress: progress)
+        } else if settings.format == .webm {
+            guard let ffmpeg else { throw ExportError.failed("WebM needs ffmpeg, which isn't installed on this Mac.") }
+            try writeWebM(source, settings: settings, frames: frames, media: media, ffmpeg: ffmpeg,
+                          folder: folder, to: url, job: job, progress: progress)
+        } else {
+            try writeMovie(source, settings: settings, frames: frames, media: media, to: url, job: job,
+                           progress: progress)
+        }
+    }
+
+    /// A frame someone else drew, as a PNG. The buffer is BGRA with
+    /// premultiplied colour, which is how the picture is read.
+    private static func writeStill(_ buffer: CVPixelBuffer, to url: URL) throws {
+        CVPixelBufferLockBaseAddress(buffer, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+        let width = CVPixelBufferGetWidth(buffer), height = CVPixelBufferGetHeight(buffer)
+        let info = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+        guard let base = CVPixelBufferGetBaseAddress(buffer), let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: base, width: width, height: height, bitsPerComponent: 8,
+                                      bytesPerRow: CVPixelBufferGetBytesPerRow(buffer), space: space, bitmapInfo: info),
+              let image = context.makeImage(),
+              let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)
+        else { throw ExportError.failed("The frame couldn't be drawn.") }
+        CGImageDestinationAddImage(destination, image, nil)
+        guard CGImageDestinationFinalize(destination) else {
+            throw ExportError.failed("The picture couldn't be saved.")
+        }
     }
 
     // MARK: Lottie
@@ -180,10 +304,10 @@ public enum Exporter {
 
     // MARK: Movie
 
-    private static func writeMovie(_ project: Project, settings: ExportSettings, frames: Range<Int>?,
-                                   library: MediaLibrary, media: [UUID: URL], to url: URL, job: ExportJob,
+    private static func writeMovie(_ source: FrameSource, settings: ExportSettings, frames: Range<Int>?,
+                                   media: [UUID: URL], to url: URL, job: ExportJob,
                                    progress: (Double) -> Void) throws {
-        let composition = project.composition
+        let composition = source.composition
         let timing = ExportTiming(composition, frames: frames)
         let (width, height) = settings.pixelSize(of: composition)
 
@@ -211,13 +335,11 @@ public enum Exporter {
         writer.add(input)
         // Only once the encoder has agreed to the size, so a size it refuses
         // never takes the memory for a picture that large.
-        guard let renderer = OffscreenRenderer(pixelWidth: width, pixelHeight: height) else { throw ExportError.noGPU }
-        renderer.media = library
+        let draw = try source.makeDraw(width, height)
 
         // The sound, mixed from its clips and read alongside the frames.
-        let names = Dictionary(project.media.map { ($0.id, $0.originalName) }, uniquingKeysWith: { a, _ in a })
         let sound = settings.includesAudio
-            ? try AudioMixdown(clips: audioClips(project), media: media, names: names, start: timing.startTime,
+            ? try AudioMixdown(clips: source.clips, media: media, names: source.names, start: timing.startTime,
                                duration: timing.duration.seconds, compressed: !isMOV(settings.format))
             : nil
         if let sound {
@@ -241,7 +363,6 @@ public enum Exporter {
         // the half-written movie goes: a failed frame used to leave the
         // sound reading its files on its own queue.
         do {
-            let evaluation = EvaluationCache()
             for frame in 0..<timing.frameCount {
                 while !input.isReadyForMoreMediaData {
                     if job.isCancelled || writer.status == .failed { break }
@@ -258,7 +379,7 @@ public enum Exporter {
                 guard let pool = adaptor.pixelBufferPool,
                       CVPixelBufferPoolCreatePixelBuffer(nil, pool, &made) == kCVReturnSuccess, let buffer = made
                 else { throw ExportError.failed("There wasn't enough memory for the next frame.") }
-                renderer.render(evaluate(project, at: timing.time(ofFrame: frame), motionBlur: .export, cache: evaluation), into: buffer)
+                try draw(timing.time(ofFrame: frame), buffer)
                 if settings.format.keepsTransparency { unpremultiply(buffer) }
                 describe(buffer)
                 guard adaptor.append(buffer, withPresentationTime: timing.presentationTime(ofFrame: frame)) else {
@@ -295,24 +416,22 @@ public enum Exporter {
 
     // MARK: GIF
 
-    private static func writeGIF(_ project: Project, settings: ExportSettings, frames: Range<Int>?,
-                                 library: MediaLibrary, to url: URL, job: ExportJob,
+    private static func writeGIF(_ source: FrameSource, settings: ExportSettings, frames: Range<Int>?,
+                                 to url: URL, job: ExportJob,
                                  progress: (Double) -> Void) throws {
-        let composition = project.composition
+        let composition = source.composition
         let timing = ExportTiming(composition, frames: frames)
         let (width, height) = settings.pixelSize(of: composition)
-        guard let renderer = OffscreenRenderer(pixelWidth: width, pixelHeight: height) else { throw ExportError.noGPU }
-        renderer.media = library
+        let draw = try source.makeDraw(width, height)
         let buffer = try pixelBuffer(width: width, height: height)
         let gif = try GIFWriter(url: url, width: width, height: height, transparent: composition.background.isTransparent)
         // Frame times in hundredths, each frame's delay the step between its
         // start and the next's, rounded from the exact times so they never drift.
         func hundredths(_ frame: Int) -> Int { Int((timing.presentationTime(ofFrame: frame).seconds * 100).rounded()) }
         do {
-            let evaluation = EvaluationCache()
             for frame in 0..<timing.frameCount {
                 if job.isCancelled { throw ExportError.cancelled }
-                renderer.render(evaluate(project, at: timing.time(ofFrame: frame), motionBlur: .export, cache: evaluation), into: buffer)
+                try draw(timing.time(ofFrame: frame), buffer)
                 CVPixelBufferLockBaseAddress(buffer, .readOnly)
                 defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
                 guard let base = CVPixelBufferGetBaseAddress(buffer) else { throw ExportError.failed("The frame couldn't be drawn.") }
@@ -338,20 +457,19 @@ public enum Exporter {
 
     /// VP9 from ffmpeg, fed the drawn frames as they are made; the sound is
     /// mixed first into a WAV beside it, which ffmpeg makes Opus.
-    private static func writeWebM(_ project: Project, settings: ExportSettings, frames: Range<Int>?,
-                                  library: MediaLibrary, media: [UUID: URL], ffmpeg: URL, folder: URL,
+    private static func writeWebM(_ source: FrameSource, settings: ExportSettings, frames: Range<Int>?,
+                                  media: [UUID: URL], ffmpeg: URL, folder: URL,
                                   to url: URL, job: ExportJob, progress: (Double) -> Void) throws {
-        let composition = project.composition
+        let composition = source.composition
         let timing = ExportTiming(composition, frames: frames)
         let (width, height) = settings.pixelSize(of: composition)
         let alpha = composition.background.isTransparent
-        guard let renderer = OffscreenRenderer(pixelWidth: width, pixelHeight: height) else { throw ExportError.noGPU }
-        renderer.media = library
+        let draw = try source.makeDraw(width, height)
         let buffer = try pixelBuffer(width: width, height: height)
 
         let wav = folder.appendingPathComponent("sound.wav")
         let hasSound = settings.includesAudio
-            ? try writeSound(project, from: timing, to: wav, media: media, job: job)
+            ? try writeSound(source, from: timing, to: wav, media: media, job: job)
             : false
         if job.isCancelled { throw ExportError.cancelled }
 
@@ -395,11 +513,10 @@ public enum Exporter {
         let rowBytes = width * 4
         var row = Data(count: rowBytes * height)
         do {
-            let evaluation = EvaluationCache()
             for frame in 0..<timing.frameCount {
                 if job.isCancelled { throw ExportError.cancelled }
                 guard process.isRunning else { throw ExportError.failed(reason()) }
-                renderer.render(evaluate(project, at: timing.time(ofFrame: frame), motionBlur: .export, cache: evaluation), into: buffer)
+                try draw(timing.time(ofFrame: frame), buffer)
                 if alpha { unpremultiply(buffer) }
                 CVPixelBufferLockBaseAddress(buffer, .readOnly)
                 if let base = CVPixelBufferGetBaseAddress(buffer) {
@@ -429,10 +546,9 @@ public enum Exporter {
 
     /// The mixed sound for the export's frames as 16-bit WAV at `url`.
     /// False when there is no sound.
-    private static func writeSound(_ project: Project, from timing: ExportTiming, to url: URL,
+    private static func writeSound(_ source: FrameSource, from timing: ExportTiming, to url: URL,
                                    media: [UUID: URL], job: ExportJob) throws -> Bool {
-        let names = Dictionary(project.media.map { ($0.id, $0.originalName) }, uniquingKeysWith: { a, _ in a })
-        guard let sound = try AudioMixdown(clips: audioClips(project), media: media, names: names, start: timing.startTime,
+        guard let sound = try AudioMixdown(clips: source.clips, media: media, names: source.names, start: timing.startTime,
                                            duration: timing.duration.seconds, compressed: false) else { return false }
         let writer: AVAssetWriter
         do { writer = try AVAssetWriter(outputURL: url, fileType: .wav) } catch {

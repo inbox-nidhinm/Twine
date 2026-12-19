@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 418
+    static let pushes = 419
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -88,6 +88,7 @@ enum VersionHistory {
             "The ⌘K search keeps its group names while you type: what matches sits under Actions, Presets, Layers, Edit and so on, the group with the best match first.",
             "The ⌘K search's rows have a small gap between them, as the layers panel's do; the pointer over the gap still counts as the row above or below, so the highlight never drops.",
         ], fixes: [
+            "Stopping an export with sound just as it begins no longer risks ending Twine. The sound's reader was told to stop from two places at the same moment, the thread drawing the frames and the sound's own; now it is told once.",
             "Copies of a sound's bar in the timeline each keep a volume of their own. A duplicated Play bar stays on the same sound, which had one volume for all its bars, so turning one copy down turned every copy down. Now the Volume slider under a selected bar sets that bar alone, and a new copy starts at the level of the bar it was made from. With the sound selected and no bar, the slider sets all its bars together. Projects made before sound as they did.",
             "The playhead's line is one straight line from its pill down through the tracks. In the ruler it sat half a point to the left of the line in the tracks, and the line under the ruler cut across it.",
             "The ⌘K search shows each result's icon in a small box of its own, as the design draws it, with more room under each group's name, and no longer repeats the group at the end of every row: only a shortcut shows there.",
@@ -100,6 +101,7 @@ enum VersionHistory {
             "Heavy projects answer sooner. Zooming in past 100% no longer draws every shape again at each step of a pinch: the picture is stretched while the zoom moves and drawn sharp once it rests, which took a step from 22 ms to 2 in a project of 25,000 path points. Selecting many layers at once, as a drag round them or Select All does, is three to four times quicker (124 ms to 29 for 300 layers in a project of 2,500), and the layers panel no longer works itself out again at every selection.",
             "A project with Page Curls no longer swells in memory as it plays, nor waits at each frame of a curl. Core Animation was packing the curl's whole filter up for the screen at every frame, 16 MB for a 1920 by 1080 page; now it is sent once and only how far the curl has gone after that. A heavy project with three curls stood at about 1.5 GB after a play and now stands at about 600 MB.",
         ], misc: [
+            "The exporter can write frames that something other than Twine's own renderer draws, with the same file writing, sound and timing. Braid, the 3D app beside Twine, exports its movies and stills through it.",
             "A new app icon: Twine's mark in grained deep olive on a grained bright olive tile.",
             "Icons are drawn 16 points across with a 1.3 point line.",
             "Grain is off unless switched on in Settings: the new design's surfaces are flat.",

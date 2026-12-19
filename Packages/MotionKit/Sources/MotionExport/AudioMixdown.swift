@@ -1,5 +1,6 @@
 import Foundation
 import AVFoundation
+import Synchronization
 import MotionEvaluation
 
 /// The composition's sound for one export: every clip laid on its own track
@@ -23,6 +24,8 @@ final class AudioMixdown: @unchecked Sendable {
     /// Limited sound waiting for the writer to take it.
     private var waiting: [Float]?
     private var finishedReading = false
+    /// Whether the reader has been told to stop.
+    private let stopped = Mutex(false)
     private var framesWritten: Int64 = 0
     private static let rate = 48000.0
     /// Why the sound could not be written, if it could not.
@@ -85,7 +88,7 @@ final class AudioMixdown: @unchecked Sendable {
         input.requestMediaDataWhenReady(on: queue) { [self] in
             while input.isReadyForMoreMediaData {
                 if job.isCancelled {
-                    reader.cancelReading()
+                    stopReading()
                     finish()
                     return
                 }
@@ -134,7 +137,20 @@ final class AudioMixdown: @unchecked Sendable {
     }
 
     func cancel() {
-        reader.cancelReading()
+        stopReading()
+    }
+
+    /// Stops the reader, once. A cancelled export stops it from two places,
+    /// the thread drawing the frames and the sound's own queue, and told
+    /// twice at the same moment AVFoundation lets go of what it has already
+    /// let go, which ends the app (18 December 2026: Braid's self-test,
+    /// cancelling an export with sound as it began).
+    private func stopReading() {
+        let first = stopped.withLock { was -> Bool in
+            defer { was = true }
+            return !was
+        }
+        if first { reader.cancelReading() }
     }
 
     /// Waits until every sample is written or reading stopped, or until
