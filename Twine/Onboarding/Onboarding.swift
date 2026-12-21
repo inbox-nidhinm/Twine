@@ -248,7 +248,7 @@ struct OnboardingView: View {
     private var title: String { Self.titles[state.page] }
 
     private static let titles = [
-        "Twine, a motion design tool where layers move by actions, not keyframes.",
+        "Simple and local motion design tool.",
         "Choose a folder to keep your projects in. Twine saves them as you work.",
     ]
 
