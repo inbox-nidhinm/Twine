@@ -2,7 +2,35 @@
 
 A native macOS app for motion design with Figma import via plugin.
 
-## Running it
+## Installing
+
+Twine needs **macOS 26 (Tahoe) or later**, on Apple silicon or Intel. Each release on the [Releases page](https://github.com/inbox-nidhinm/Twine/releases/latest) has the app as `Twine-vX.zip`, ready to run, and the Figma plugin as `Twine-Figma-Plugin-vX.zip`.
+
+From Terminal, with the [GitHub CLI](https://cli.github.com):
+
+```bash
+gh release download --repo inbox-nidhinm/Twine --pattern 'Twine-v*.zip' --dir /tmp/twine
+ditto -x -k /tmp/twine/Twine-v*.zip /Applications
+open /Applications/Twine.app
+```
+
+Or with curl alone:
+
+```bash
+url=$(curl -fsSL https://api.github.com/repos/inbox-nidhinm/Twine/releases/latest | grep -o 'https://[^"]*/Twine-v[^"]*\.zip' | head -1)
+curl -fsSL -o /tmp/Twine.zip "$url"
+ditto -x -k /tmp/Twine.zip /Applications
+open /Applications/Twine.app
+```
+
+A copy downloaded this way opens straight away. Twine is not notarised by Apple, so a copy downloaded in a web browser is stopped the first time it opens: click Done, then open System Settings > Privacy & Security, click **Open Anyway** beside the message about Twine, and confirm. After that it opens normally. (Right-clicking and choosing Open no longer gets past this since macOS 15.)
+
+WebM export uses [ffmpeg](https://ffmpeg.org) when it is installed (`brew install ffmpeg`); the other formats need nothing extra.
+
+
+## Building from source
+
+Building needs Xcode 26 or later.
 
 ```bash
 ./make-app.sh

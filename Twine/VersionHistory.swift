@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 419
+    static let pushes = 420
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -107,6 +107,7 @@ enum VersionHistory {
             "Grain is off unless switched on in Settings: the new design's surfaces are flat.",
             "Projects are saved in file format 15, for comments, which an older Twine cannot open.",
             "The design system is now the Thread Design System page of the Twine Figma file, drawn to match the app in light and dark, with captures of the app itself; it is the reference for changes to the look.",
+            "The README says how to install Twine from the latest release, with Terminal commands that need no Xcode, and how to open it the first time on macOS 15 and later (Open Anyway in Privacy & Security, where right-clicking and choosing Open no longer works).",
         ]),
         .init(date: "8 December 2026", title: "Project tabs", features: [
             "Several projects open at once, each in a tab. A bar along the top of the window holds the window's buttons, Home as the first tab, a tab for every open project and a plus button. Opening a project, from Home, the Finder, File > Open or an AI app, adds a tab and shows it; one already open shows its tab again. Hover a tab for its close button, and drag tabs sideways to put them in another order; Home stays first. The bar is a little lighter than the canvas, its tabs run its full height with a line between each, and each tab is as wide as its name.",
