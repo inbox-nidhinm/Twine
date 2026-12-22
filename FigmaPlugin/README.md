@@ -34,8 +34,9 @@ Twine also pastes Figma's own copy, with no plugin: select, press ⌘C in Figma,
 ## Files
 
 - `code.js` reads the selection (Figma's plugin sandbox).
-- `ui.src.html` is the panel. After editing it, run `python3 build.py` here, which writes `ui.html` with `AABridgeSlab.woff2` embedded (Figma wants the panel as one file). It is the web copy of the app's display face, `Packages/MotionKit/Sources/Theme/Resources/Fonts/AABridgeSlab.ttf`. Both come from the AA-Bridge repo (the submodule at `Vendor/AA-Bridge`): when it is checked out, `build.py` first refreshes them with `Tools/update-fonts.sh`; when it is not, the copies already here are used. AA Bridge Slab is under the SIL Open Font License, in `Packages/MotionKit/Sources/Theme/Resources/Fonts/AABridgeSlab-OFL.txt`.
-- `icon.png` is the icon to give Figma when publishing.
+- `ui.src.html` is the panel. After editing it, run `python3 build.py` here, which writes `ui.html` with `AABridgeSlab.woff2` and `mark.png` embedded (Figma wants the panel as one file). It is the web copy of the app's display face, `Packages/MotionKit/Sources/Theme/Resources/Fonts/AABridgeSlab.ttf`. Both come from the AA-Bridge repo (the submodule at `Vendor/AA-Bridge`): when it is checked out, `build.py` first refreshes them with `Tools/update-fonts.sh`; when it is not, the copies already here are used. AA Bridge Slab is under the SIL Open Font License, in `Packages/MotionKit/Sources/Theme/Resources/Fonts/AABridgeSlab-OFL.txt`.
+- `icon.png` is the icon to give Figma when publishing. `mark.png` is the app icon at 80, shown in the panel when nothing is selected (made with `sips -z 80 80 Artwork/AppIcon.png --out FigmaPlugin/mark.png`); `build.py` embeds it.
+- The panel is light or dark as Figma is.
 - `test/run.js` runs `code.js` against a stand-in for Figma and writes `test/sample-payload.json`, which Twine's tests read, so the two halves are checked against each other: `node FigmaPlugin/test/run.js`.
 
 The copy is JSON on the clipboard, `{"format": "twine.figma", "version": 1, ...}`, read by `FigmaImport` in `Packages/MotionKit/Sources/MotionImport/FigmaImport.swift`.

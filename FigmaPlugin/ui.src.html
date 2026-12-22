@@ -1,10 +1,11 @@
 <!doctype html>
 <!--
-  The Twine plugin's panel, drawn as the app draws its panels (the design is
-  on Page 3 of the Twine Figma file). Edit this file, then run
+  The Twine plugin's panel, drawn as the app draws its panels: the Thread
+  Design System page of the Twine Figma file, in light and dark. Edit this file, then run
   `python3 build.py` in this folder, which writes ui.html with AA Bridge Slab
-  embedded, as Figma needs the panel in one file. Figma's own window title
-  already says Twine, so the panel has no header of its own.
+  and mark.png (the app icon) embedded, as Figma needs the panel in one file.
+  Figma's own window title already says Twine, so the panel has no header of
+  its own.
 -->
 <html>
 <head>
@@ -15,47 +16,65 @@
     font-weight: 100 700;
     src: url(data:font/woff2;base64,{{AA_BRIDGE_SLAB}}) format("woff2");
   }
-  /* The app's own values (Packages/MotionKit/Sources/Theme). */
+  /* The app's own values: the Thread Colours in Packages/MotionKit/Sources/Theme,
+     light, and dark when Figma is (themeColors puts figma-dark on <html>). */
   :root {
-    --canvas: #1E1E1E;
-    --panel: #2C2C2C;
-    --raised: #383838;
-    --edge: rgba(255, 255, 255, 0.12);
-    --dashes: rgba(255, 255, 255, 0.16);
-    --accent: #217FD8;
-    --accent-hover: #4D99E0;
-    --busy: #33506C;
-    --text: #FFFFFF;
-    --text-secondary: #B3B3B3;
-    --text-tertiary: #808080;
+    --surface-sunken: #f2f2ec;
+    --ink-primary: #292929;
+    --ink-secondary: #72726e;
+    --ink-tertiary: #acada8;
+    --ink-primary-inverse: #fcfcf8;
+    --ink-accent: #788c15;
+    --ink-on-accent: #fcfcf8;
+    --ink-danger: #bd4a30;
+    --fill-highlight: rgba(98, 90, 34, 0.06);
+    --fill-highlight-strong: rgba(86, 81, 46, 0.12);
+    --fill-primary: #292929;
+    --fill-primary-hover: #3f3f3e;
+    --fill-accent: #5b6f00;
+    --border-hairline: rgba(71, 67, 42, 0.2);
+    --border-control: #d4d3ca;
+    --shadow: rgba(0, 0, 0, 0.1);
+  }
+  html.figma-dark {
+    --surface-sunken: #212121;
+    --ink-primary: #fcfcf8;
+    --ink-secondary: #9e9e99;
+    --ink-tertiary: #818179;
+    --ink-primary-inverse: #292929;
+    --ink-accent: #b2c248;
+    --ink-danger: #ec7558;
+    --fill-highlight: rgba(255, 255, 255, 0.06);
+    --fill-highlight-strong: rgba(255, 255, 255, 0.15);
+    --fill-primary: #eaebe5;
+    --fill-primary-hover: #d6d7d0;
+    --border-hairline: rgba(255, 255, 255, 0.15);
+    --border-control: #424242;
+    --shadow: rgba(0, 0, 0, 0.3);
   }
   * { box-sizing: border-box; margin: 0; }
   html, body { height: 100%; }
+  /* One flush panel, as the editor's are. */
   body {
-    background: var(--canvas);
-    color: var(--text);
+    background: var(--surface-sunken);
+    color: var(--ink-primary);
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
-    padding: 8px;
+    padding: 12px;
     user-select: none;
     overflow: hidden;
-  }
-  .panel {
-    height: 100%;
-    background: var(--panel);
-    border: 1px solid var(--edge);
-    border-radius: 10px;
-    padding: 12px;
     display: flex;
     flex-direction: column;
     gap: 12px;
   }
+  /* The selection's picture, boxed as a project card's is on Home. */
   .well {
     position: relative;
     flex: none;
     height: 210px;
     border-radius: 8px;
-    background: var(--raised);
+    background: var(--fill-highlight);
+    box-shadow: inset 0 0 0 0.5px var(--border-hairline);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -65,19 +84,28 @@
   }
   .well.empty {
     background: transparent;
-    border: 1px dashed var(--dashes);
+    box-shadow: none;
+    border: 1px dashed var(--border-hairline);
+    gap: 12px;
+  }
+  .mark {
+    width: 40px;
+    height: 40px;
+    border-radius: 9px;
+    box-shadow: 0 0 0 0.5px var(--border-hairline);
   }
   .hint, .error {
     font-size: 11px;
     line-height: 15px;
-    color: var(--text-tertiary);
+    color: var(--ink-secondary);
     text-align: center;
     max-width: 220px;
   }
+  .error { color: var(--ink-danger); }
   .thumb {
     position: relative;
     border-radius: 4px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 10px 15px var(--shadow), 0 4px 6px var(--shadow);
     overflow: hidden;
   }
   .thumb img { position: absolute; display: block; }
@@ -91,14 +119,15 @@
   /* The face has no tabular figures, so each digit sits in a box as wide as
      its zero, its widest digit, and the number never shifts as it counts. */
   .percent .digit { display: inline-block; width: 1ch; text-align: center; }
+  /* As an export's progress bar. */
   .track {
     width: 160px;
     height: 4px;
     border-radius: 2px;
-    background: rgba(255, 255, 255, 0.12);
+    background: var(--fill-highlight-strong);
     overflow: hidden;
   }
-  .track div { height: 100%; border-radius: 2px; background: var(--accent); }
+  .track div { height: 100%; border-radius: 2px; background: var(--ink-accent); }
   .check {
     position: absolute;
     top: 10px;
@@ -106,7 +135,8 @@
     width: 24px;
     height: 24px;
     border-radius: 12px;
-    background: var(--accent);
+    background: var(--fill-accent);
+    color: var(--ink-on-accent);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -121,38 +151,45 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .meta { font-size: 11px; line-height: 14px; color: var(--text-secondary); }
-  .meta.done { color: var(--accent); }
+  .meta { font-size: 11px; line-height: 14px; color: var(--ink-secondary); }
+  .meta.done { color: var(--ink-accent); }
   .space { flex: 1; }
+  /* A primary pill across the panel, as Export is; an outline pill while
+     it copies and once it has. */
   button {
     flex: none;
-    height: 36px;
+    height: 32px;
+    padding: 0 14px;
     border: 0;
-    border-radius: 5px;
-    background: var(--accent);
-    color: var(--text);
+    border-radius: 16px;
+    background: var(--fill-primary);
+    color: var(--ink-primary-inverse);
     font: inherit;
-    font-size: 13px;
+    font-size: 11px;
     font-weight: 600;
     cursor: pointer;
   }
-  button:hover:not(:disabled) { background: var(--accent-hover); }
-  button:disabled { background: var(--raised); color: var(--text-tertiary); cursor: default; }
-  button.busy, button.busy:disabled { background: var(--busy); color: rgba(255, 255, 255, 0.7); }
-  button.done, button.done:disabled { background: var(--busy); color: var(--text); }
+  button:hover:not(:disabled) { background: var(--fill-primary-hover); }
+  button:disabled { opacity: 0.4; cursor: default; }
+  button.busy, button.done, button.busy:disabled, button.done:disabled {
+    opacity: 1;
+    background: transparent;
+    box-shadow: inset 0 0 0 0.5px var(--border-control);
+    font-weight: 400;
+  }
+  button.busy, button.busy:disabled { color: var(--ink-secondary); }
+  button.done, button.done:disabled { color: var(--ink-primary); }
   textarea { position: fixed; left: -9999px; top: 0; opacity: 0; }
 </style>
 </head>
 <body>
-  <div class="panel">
-    <div class="well empty" id="well"><div class="hint">Select a frame or layers</div></div>
-    <div class="details" id="details" hidden>
-      <div class="name" id="name"></div>
-      <div class="meta" id="meta"></div>
-    </div>
-    <div class="space"></div>
-    <button id="copy" disabled>Copy</button>
+  <div class="well empty" id="well"></div>
+  <div class="details" id="details" hidden>
+    <div class="name" id="name"></div>
+    <div class="meta" id="meta"></div>
   </div>
+  <div class="space"></div>
+  <button id="copy" disabled>Copy</button>
 <script>
   // idle, copying, copied or failed; what is selected; how far a copy is.
   const state = { phase: "idle", count: 0, name: "", width: 0, height: 0, layers: 0, percent: 0, error: "", preview: null };
@@ -194,7 +231,7 @@
 
   function check() {
     const badge = element("div", "check");
-    badge.innerHTML = '<svg width="12" height="9" viewBox="0 0 12 9" fill="none"><path d="M1 4.5L4.5 8L11 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    badge.innerHTML = '<svg width="12" height="9" viewBox="0 0 12 9" fill="none"><path d="M1 4.5L4.5 8L11 1" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     return badge;
   }
 
@@ -221,6 +258,10 @@
       well.appendChild(line);
     } else if (!selected) {
       well.className = "well empty";
+      const mark = element("img", "mark");
+      mark.src = "data:image/png;base64,{{TWINE_MARK}}";
+      mark.alt = "";
+      well.appendChild(mark);
       const hint = element("div", "hint");
       hint.textContent = "Select a frame or layers";
       well.appendChild(hint);

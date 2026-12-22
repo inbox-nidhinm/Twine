@@ -18,7 +18,7 @@ const VERSION = 1;
 // Pictures Figma draws, at twice their size, so they stay sharp.
 const PICTURE_SCALE = 2;
 
-figma.showUI(__html__, { width: 339, height: 380, themeColors: false });
+figma.showUI(__html__, { width: 339, height: 380, themeColors: true });
 
 // The panel's preview: at most this many layers drawn, each at most this
 // many pixels on its longer side (twice the size shown, so it stays sharp).
