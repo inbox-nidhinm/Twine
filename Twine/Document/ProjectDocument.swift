@@ -164,14 +164,7 @@ final class ProjectDocument: NSDocument {
               let file = fileWrapper.fileWrappers?[ProjectFormat.documentFileName], file.isRegularFile,
               let data = file.regularFileContents
         else { throw ProjectFileError.missingDocument }
-        // A sound or video that lost its Play bar gets one back, so it shows
-        // in the timeline, and an older Typewriter types rather than fades;
-        // the file changes only when next saved.
-        // Masks kept the old way become mask groups (`MaskConversion`).
-        // Older templates' slot lists become their frames' children first, so
-        // no Play bar is given to a slot's video.
-        var project = MaskConversion.converted(Presets.withTypewriters(MediaPlays.withPlayBars(
-            TemplateSlots.converted(try ProjectFormat.decode(data)))))
+        var project = try ProjectOpening.project(from: data)
         // Files nothing in the project uses any more (their layer deleted,
         // their picture replaced) leave it here, where no undo step can
         // want them back: they used to stay in the project for good. As
@@ -304,11 +297,7 @@ final class ProjectDocument: NSDocument {
     /// path in it reached outside the package) or what is there is not an
     /// ordinary file, such as a link, which could lead anywhere on the Mac.
     nonisolated static func packageFile(_ name: String, in folder: URL) -> URL? {
-        guard FileSafety.isPlainName(name) else { return nil }
-        let url = folder.appendingPathComponent(name)
-        guard let kind = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
-              kind.isRegularFile == true, kind.isSymbolicLink != true else { return nil }
-        return url
+        FileSafety.packageFile(name, in: folder)
     }
 
     /// Every file the project uses, for an export to read on its own thread.

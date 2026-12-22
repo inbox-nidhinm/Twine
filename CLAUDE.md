@@ -58,6 +58,7 @@ Ad-hoc signed (`CODE_SIGN_IDENTITY = "-"`), no App Sandbox (ffmpeg and any chose
 | `Packages/MotionSound` | Its own package: `PeakLimiter`, the limiter every mix goes through. Shared with Thread, the video editor (22 December 2026), which keeps Twine as a submodule pinned to a commit: change its API with that in mind. MotionExport re-exports it. | Foundation |
 | `Packages/MotionKit/Sources/CZstd` | The official Zstandard decoder (zstd 1.5.7, vendored unedited, BSD), for Figma's copies | C only |
 | `Packages/MotionKit/Sources/MotionAgent` | `TwineAgent` (the AI tools, every change an `EditorCommand`), `MCPServer` (MCP's JSON-RPC, one message a line, no state), `AgentHost` (what the app provides), `JSONValue` (merge patches), `AgentCatalog` (`describe`) | Foundation, MotionModel, MotionEvaluation, MotionEditing, MotionExport |
+| `Packages/MotionEngine` | A second package over the same files (its `Sources` are links into MotionKit's MotionModel, MotionEvaluation, MotionEditing and MotionRendering), for Thread, which draws Twine projects as clips and has a `Theme` of its own. A new file in those four needs nothing; a new dependency of theirs goes in both `Package.swift` files | as in MotionKit |
 | `Packages/MotionKit/Sources/Theme` | Tokens, type, grain, icons (`Icons.swift` is generated) | SwiftUI, AppKit |
 | `Twine/` | The app: AppKit lifecycle, `NSDocument`, SwiftUI views | everything |
 

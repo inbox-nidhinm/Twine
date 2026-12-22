@@ -29,6 +29,17 @@ public enum FileSafety {
             && !name.contains("/") && !name.contains(":") && !name.contains("\0")
     }
 
+    /// The file `name` in a package's media `folder`, or nil when the name
+    /// is not a plain file name or what is there is not an ordinary file,
+    /// such as a link, which could lead anywhere on the Mac.
+    public static func packageFile(_ name: String, in folder: URL) -> URL? {
+        guard isPlainName(name) else { return nil }
+        let url = folder.appendingPathComponent(name)
+        guard let kind = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+              kind.isRegularFile == true, kind.isSymbolicLink != true else { return nil }
+        return url
+    }
+
     /// The widest or tallest picture taken in from inside another file (an
     /// SVG's or a Figma paste's), and the most pixels: a picture of a few
     /// kilobytes can claim a size that takes gigabytes to show, every time
