@@ -18,6 +18,10 @@ let package = Package(
         .library(name: "MotionAgent", targets: ["MotionAgent"]),
         .library(name: "Theme", targets: ["Theme"]),
     ],
+    dependencies: [
+        // The limiter, shared with Thread.
+        .package(path: "../MotionSound"),
+    ],
     targets: [
         // Pure value types. Foundation only: no UI, no rendering.
         .target(name: "MotionModel"),
@@ -33,7 +37,8 @@ let package = Package(
         // Steps through a composition frame by frame, drawing each through
         // the offscreen renderer, and writes a movie or a still. Never tied to
         // a clock, so an export is the same every time.
-        .target(name: "MotionExport", dependencies: ["MotionModel", "MotionEvaluation", "MotionRendering"]),
+        .target(name: "MotionExport", dependencies: ["MotionModel", "MotionEvaluation", "MotionRendering",
+                                                      .product(name: "MotionSound", package: "MotionSound")]),
         // Reads SVG files into editable layers, and draws the parts it cannot
         // make editable (text, mostly) as pictures, with the system's own SVG
         // drawing, which is why it alone may use AppKit.

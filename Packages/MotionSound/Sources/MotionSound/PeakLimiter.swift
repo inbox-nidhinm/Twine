@@ -2,6 +2,8 @@ import Foundation
 
 /// Keeps a mix's peaks under a ceiling, so clips that overlap loudly never
 /// clip. Sound that stays under the ceiling passes through unchanged.
+/// Shared with Thread, the video editor, which plays its mix through it
+/// (22 December 2026).
 ///
 /// A look-ahead brickwall. Each frame has a target: the gain that brings its
 /// loudest channel down to the ceiling, or 1. A frame's gain starts from the
@@ -12,13 +14,13 @@ import Foundation
 /// average cannot rise above what that frame needs: nothing goes over, and
 /// the gain glides down over the look-ahead instead of jumping. The output
 /// runs `lookahead - 1` frames behind the input; `flush` sends the rest.
-struct PeakLimiter {
+public struct PeakLimiter: Sendable {
     /// −1 dBFS: a little under full scale, so encoders and players that
     /// overshoot between samples stay clean.
-    static let defaultCeiling: Float = 0.891
-    let ceiling: Float
-    let channels: Int
-    let lookahead: Int
+    public static let defaultCeiling: Float = 0.891
+    public let ceiling: Float
+    public let channels: Int
+    public let lookahead: Int
     private let release: Float
 
     /// Frames taken but not yet sent, interleaved, and each one's target.
@@ -35,7 +37,7 @@ struct PeakLimiter {
     private var taken = 0
     private var sent = 0
 
-    init(ceiling: Float = PeakLimiter.defaultCeiling, channels: Int = 2, sampleRate: Double = 48000,
+    public init(ceiling: Float = PeakLimiter.defaultCeiling, channels: Int = 2, sampleRate: Double = 48000,
          lookaheadSeconds: Double = 0.005, releaseSeconds: Double = 0.15) {
         self.ceiling = ceiling
         self.channels = channels
@@ -46,7 +48,7 @@ struct PeakLimiter {
     }
 
     /// Takes interleaved frames and returns those now ready, limited.
-    mutating func process(_ input: [Float]) -> [Float] {
+    public mutating func process(_ input: [Float]) -> [Float] {
         let count = input.count / channels
         var out: [Float] = []
         out.reserveCapacity(count * channels)
@@ -70,7 +72,7 @@ struct PeakLimiter {
     }
 
     /// Everything still held back, limited.
-    mutating func flush() -> [Float] {
+    public mutating func flush() -> [Float] {
         var out: [Float] = []
         while sent < taken { send(into: &out) }
         compact()
