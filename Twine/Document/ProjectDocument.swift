@@ -620,7 +620,8 @@ enum Thumbnail {
     /// Video decoders of the thumbnail's own: sharing the canvas's would send
     /// its decoder back to the start on every save, and reading from there
     /// again costs the next frame on the canvas a noticeable pause.
-    static let videos = MediaLibrary(locate: { located[$0] })
+    static let videos = MediaLibrary(locate: { located[$0] }, followsTags: { tagged.contains($0) })
+    private static var tagged: Set<UUID> = []
     private static var located: [UUID: URL] = [:]
 
     /// Pictures come from `pictures` (the editor's, already read, so a save
@@ -634,6 +635,7 @@ enum Thumbnail {
             renderer = OffscreenRenderer(pixelWidth: width, pixelHeight: height)
         }
         located = media
+        tagged = Set(project.media.filter(\.followsTags).map(\.id))
         // Only this project's videos stay open: kept across projects, the
         // readers of every video thumbnailed in a session piled up.
         videos.keep(only: Set(project.media.map(\.id)))

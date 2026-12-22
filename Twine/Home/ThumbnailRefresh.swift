@@ -65,7 +65,7 @@ extension Library {
         let media = Dictionary(project.media.compactMap { asset in
             ProjectDocument.packageFile(asset.fileName, in: folder).map { (asset.id, $0) }
         }, uniquingKeysWith: { a, _ in a })
-        let pictures = MediaLibrary(locate: { media[$0] })
+        let pictures = MediaLibrary(locate: { media[$0] }, followsTags: project.followsTags)
         guard let png = Thumbnail.png(of: project, pictures: pictures, media: media) else { return false }
         let file = url.appendingPathComponent(ProjectFormat.thumbnailFileName)
         let fm = FileManager.default

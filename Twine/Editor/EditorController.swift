@@ -22,7 +22,8 @@ final class EditorController {
     weak var document: ProjectDocument?
     /// Pictures and video frames for the canvas.
     /// The project's media, and the samples empty template slots show.
-    private(set) lazy var media = MediaLibrary { [weak self] id in TemplateSampleFiles.url(for: id) ?? self?.document?.mediaURL(for: id) }
+    private(set) lazy var media = MediaLibrary(locate: { [weak self] id in TemplateSampleFiles.url(for: id) ?? self?.document?.mediaURL(for: id) },
+                                               followsTags: { [weak self] in self?.project.followsTags($0) ?? false })
     /// Sounds' loudness, for the timeline's Play bars.
     let waveforms = Waveforms()
 

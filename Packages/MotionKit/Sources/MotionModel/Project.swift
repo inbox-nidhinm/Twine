@@ -146,10 +146,16 @@ public struct MediaAsset: Codable, Sendable, Equatable, Identifiable {
     /// Seconds, for video and audio.
     public var duration: Double?
     public var hasAudio: Bool
+    /// A video shown in the colours its file's tags ask for, as Thread and
+    /// QuickTime show it, rather than by its stored values as they are, as
+    /// Twine shows every other (`VideoFrames`). Set on the footage Thread
+    /// puts into a project, so a clip looks the same in both. Left out of
+    /// files while off.
+    public var followsTags: Bool
 
     public init(id: UUID = UUID(), kind: MediaKind, fileName: String, originalName: String,
                 contentHash: String, pixelWidth: Int? = nil, pixelHeight: Int? = nil,
-                duration: Double? = nil, hasAudio: Bool = false) {
+                duration: Double? = nil, hasAudio: Bool = false, followsTags: Bool = false) {
         self.id = id
         self.kind = kind
         self.fileName = fileName
@@ -159,7 +165,45 @@ public struct MediaAsset: Codable, Sendable, Equatable, Identifiable {
         self.pixelHeight = pixelHeight
         self.duration = duration
         self.hasAudio = hasAudio
+        self.followsTags = followsTags
     }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, kind, fileName, originalName, contentHash, pixelWidth, pixelHeight, duration, hasAudio, followsTags
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        kind = try c.decode(MediaKind.self, forKey: .kind)
+        fileName = try c.decode(String.self, forKey: .fileName)
+        originalName = try c.decode(String.self, forKey: .originalName)
+        contentHash = try c.decode(String.self, forKey: .contentHash)
+        pixelWidth = try c.decodeIfPresent(Int.self, forKey: .pixelWidth)
+        pixelHeight = try c.decodeIfPresent(Int.self, forKey: .pixelHeight)
+        duration = try c.decodeIfPresent(Double.self, forKey: .duration)
+        hasAudio = try c.decode(Bool.self, forKey: .hasAudio)
+        followsTags = try c.decodeIfPresent(Bool.self, forKey: .followsTags) ?? false
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(kind, forKey: .kind)
+        try c.encode(fileName, forKey: .fileName)
+        try c.encode(originalName, forKey: .originalName)
+        try c.encode(contentHash, forKey: .contentHash)
+        try c.encodeIfPresent(pixelWidth, forKey: .pixelWidth)
+        try c.encodeIfPresent(pixelHeight, forKey: .pixelHeight)
+        try c.encodeIfPresent(duration, forKey: .duration)
+        try c.encode(hasAudio, forKey: .hasAudio)
+        if followsTags { try c.encode(true, forKey: .followsTags) }
+    }
+}
+
+extension Project {
+    /// Whether a video is shown as its file's tags say (`followsTags`).
+    public func followsTags(_ mediaID: UUID) -> Bool { media.first { $0.id == mediaID }?.followsTags ?? false }
 }
 
 public enum MediaKind: String, Codable, Sendable {

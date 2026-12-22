@@ -167,7 +167,8 @@ final class AppAgentHost: AgentHost {
             throw AgentError("Twine could not draw (no Metal device)")
         }
         if videosFor != document.fileURL || videos == nil {
-            videos = MediaLibrary { [weak document] id in TemplateSampleFiles.url(for: id) ?? document?.mediaURL(for: id) }
+            videos = MediaLibrary(locate: { [weak document] id in TemplateSampleFiles.url(for: id) ?? document?.mediaURL(for: id) },
+                                  followsTags: { [weak controller] in controller?.project.followsTags($0) ?? false })
             videosFor = document.fileURL
         }
         renderer.media = AgentMedia(pictures: controller.media, videos: videos!)

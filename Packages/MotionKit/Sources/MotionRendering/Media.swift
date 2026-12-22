@@ -88,9 +88,17 @@ public final class MediaLibrary: MediaProvider {
     /// is closed: its decoder and frames take memory.
     static let idleRequests = 600
 
-    /// `locate` finds a file by its media id, or nil if it is missing.
-    public init(locate: @escaping (UUID) -> URL?) {
+    /// `locate` finds a file by its media id, or nil if it is missing;
+    /// `followsTags` says which videos are shown as their tags ask
+    /// (`MediaAsset.followsTags`).
+    public init(locate: @escaping (UUID) -> URL?, followsTags: @escaping (UUID) -> Bool = { _ in false }) {
         self.locate = locate
+        self.followsTags = followsTags
+    }
+
+    private let followsTags: (UUID) -> Bool
+    private func open(_ mediaID: UUID) -> VideoFrames? {
+        locate(mediaID).flatMap { VideoFrames($0, followsTags: followsTags(mediaID)) }
     }
 
     public func image(_ mediaID: UUID) -> CGImage? {
@@ -226,7 +234,7 @@ public final class MediaLibrary: MediaProvider {
         asked += 1
         var readers = videos[mediaID] ?? []
         if videos[mediaID] == nil {
-            if let first = locate(mediaID).flatMap(VideoFrames.init) { readers = [Reader(frames: first, used: asked)] }
+            if let first = open(mediaID) { readers = [Reader(frames: first, used: asked)] }
             videos[mediaID] = readers
         }
         guard !readers.isEmpty else { return nil }
@@ -238,7 +246,7 @@ public final class MediaLibrary: MediaProvider {
         // One that has not started yet (the file's first) costs what a new
         // one would, and is here already.
         var index = best?.index ?? readers.firstIndex { $0.frames.restarts == 0 }
-        if index == nil, readers.count < Self.mostReaders, let url = locate(mediaID), let made = VideoFrames(url) {
+        if index == nil, readers.count < Self.mostReaders, let made = open(mediaID) {
             readers.append(Reader(frames: made, used: asked))
             index = readers.count - 1
         }
@@ -384,12 +392,15 @@ final class VideoFrames {
     private let track: AVAssetTrack
     private let duration: Double
     private let transform: CGAffineTransform
+    private let followsTags: Bool
     private var reader: AVAssetReader?
     private var output: AVAssetReaderTrackOutput?
     /// The frame showing now, and the next one, read but not yet due.
     private var current: (time: Double, buffer: CVPixelBuffer)?
     private var pending: (time: Double, buffer: CVPixelBuffer)?
     private var image: CGImage?
+    /// What converted frames are drawn into.
+    private var pool: CVPixelBufferPool?
     private var readFrom = 0.0
     /// Whether `current` is the first frame the reader gave since it was
     /// last started: with nothing before it back to `readFrom`.
@@ -403,7 +414,8 @@ final class VideoFrames {
     private let context = CIContext(options: [.cacheIntermediates: false,
                                               .workingColorSpace: CGColorSpace(name: CGColorSpace.sRGB)!])
 
-    init?(_ url: URL) {
+    init?(_ url: URL, followsTags: Bool = false) {
+        self.followsTags = followsTags
         let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
         // Loaded synchronously: these reads happen on a worker thread in
         // export and once per file on the canvas.
@@ -537,11 +549,14 @@ final class VideoFrames {
     /// or the decoder guesses: that is how an export writes them (sRGB values
     /// in a Rec. 709 file), so a movie made here comes back in unchanged, and
     /// a clip shows the colours its pixels hold rather than a conversion from
-    /// a guessed standard.
+    /// a guessed standard. One that `followsTags` is converted, on the
+    /// graphics chip, from what its tags say: Rec. 709 with none, as Core
+    /// Image reads such video for Thread.
     private func picture() -> CGImage? {
         if let image { return image }
-        guard let buffer = current?.buffer else { return nil }
+        guard var buffer = current?.buffer else { return nil }
         let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
+        if followsTags, let converted = converted(buffer, to: sRGB) { buffer = converted }
         CVBufferSetAttachment(buffer, kCVImageBufferCGColorSpaceKey, sRGB, .shouldPropagate)
         if transform.isIdentity {
             var made: CGImage?
@@ -554,6 +569,26 @@ final class VideoFrames {
                                           format: .BGRA8, colorSpace: sRGB)
         }
         return image
+    }
+
+    private func converted(_ buffer: CVPixelBuffer, to space: CGColorSpace) -> CVPixelBuffer? {
+        var tags = CVBufferCopyAttachments(buffer, .shouldPropagate) as? [CFString: Any] ?? [:]
+        if tags[kCVImageBufferTransferFunctionKey] == nil { tags[kCVImageBufferTransferFunctionKey] = kCVImageBufferTransferFunction_ITU_R_709_2 }
+        if tags[kCVImageBufferColorPrimariesKey] == nil { tags[kCVImageBufferColorPrimariesKey] = kCVImageBufferColorPrimaries_ITU_R_709_2 }
+        if tags[kCVImageBufferYCbCrMatrixKey] == nil { tags[kCVImageBufferYCbCrMatrixKey] = kCVImageBufferYCbCrMatrix_ITU_R_709_2 }
+        guard let own = CVImageBufferCreateColorSpaceFromAttachments(tags as CFDictionary)?.takeRetainedValue() else { return nil }
+        let width = CVPixelBufferGetWidth(buffer), height = CVPixelBufferGetHeight(buffer)
+        if pool == nil {
+            CVPixelBufferPoolCreate(nil, nil, [
+                kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey: width, kCVPixelBufferHeightKey: height,
+                kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary, kCVPixelBufferMetalCompatibilityKey: true,
+            ] as CFDictionary, &pool)
+        }
+        var made: CVPixelBuffer?
+        guard let pool, CVPixelBufferPoolCreatePixelBuffer(nil, pool, &made) == kCVReturnSuccess, let made else { return nil }
+        context.render(CIImage(cvPixelBuffer: buffer, options: [.colorSpace: own]), to: made,
+                       bounds: CGRect(x: 0, y: 0, width: width, height: height), colorSpace: space)
+        return made
     }
 }
 

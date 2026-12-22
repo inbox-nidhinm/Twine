@@ -147,7 +147,7 @@ public enum Exporter {
         defer { try? fileManager.removeItem(at: folder) }
         let temporary = folder.appendingPathComponent(url.lastPathComponent)
 
-        let library = MediaLibrary(locate: { media[$0] })
+        let library = MediaLibrary(locate: { media[$0] }, followsTags: project.followsTags)
         let drawn = project
         let source = FrameSource(
             composition: project.composition, clips: settings.includesAudio && settings.format.carriesSound ? audioClips(project) : [],
