@@ -1620,6 +1620,19 @@ final class EditorController {
         perform(command)
     }
 
+    /// Whether a layer can be a guide, or is one: not a mask, nor a
+    /// template's slot, which what they belong to would miss.
+    func canBeGuide(_ layer: Layer) -> Bool {
+        layer.isGuide || (!layer.isMask && !project.templateSlotIDs.contains(layer.id))
+    }
+
+    /// The selection becomes guides, or stops being any when all of it is.
+    func toggleGuideSelection() {
+        let layers = selectedLayers.filter(canBeGuide)
+        guard !layers.isEmpty else { return NSSound.beep() }
+        perform(.setGuide(Set(layers.map(\.id)), !layers.allSatisfy(\.isGuide)))
+    }
+
     func ungroupSelection() {
         let groups = selectedLayers.filter(\.isGroup)
         guard !groups.isEmpty else { return NSSound.beep() }

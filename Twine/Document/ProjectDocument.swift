@@ -644,7 +644,7 @@ enum Thumbnail {
         let rate = project.composition.frameRate
         let last = rate.time(ofFrame: max(project.composition.frameCount - 1, 0))
         let moment = min(max(project.thumbnailTime ?? 0, 0), last)
-        guard let image = renderer?.image(of: evaluate(project, at: moment)) else { return nil }
+        guard let image = renderer?.image(of: evaluate(project.withoutGuides, at: moment)) else { return nil }
         let data = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil)
         else { return nil }

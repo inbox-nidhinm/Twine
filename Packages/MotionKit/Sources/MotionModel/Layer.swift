@@ -39,6 +39,11 @@ public struct Layer: Codable, Sendable, Equatable, Identifiable {
     /// well as by how much it covers, black hiding and white showing, as
     /// Figma's luminance mask (9 December 2026). Left out of files when off.
     public var masksByLuminance: Bool = false
+    /// Seen on the canvas to work against, and left out of everything the
+    /// project makes: exports, its thumbnail, and its clip in Thread, whose
+    /// Add Graphics in Twine puts the footage in as one (23 December 2026).
+    /// Left out of files when off. Never on a mask.
+    public var isGuide: Bool = false
     /// How the layer mixes with what is behind it. A group or frame left
     /// at Normal lets its children blend with what is behind it too, as
     /// Figma's Pass Through does.
@@ -75,7 +80,7 @@ public struct Layer: Codable, Sendable, Equatable, Identifiable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, isVisible, isLocked, isSoloed, transform, size, opacity, effects, isMask, mask, masksByLuminance, blendMode
+        case id, name, isVisible, isLocked, isSoloed, transform, size, opacity, effects, isMask, mask, masksByLuminance, isGuide, blendMode
         case keepsProportions, content
     }
 
@@ -93,6 +98,7 @@ public struct Layer: Codable, Sendable, Equatable, Identifiable {
         isMask = try c.decodeIfPresent(Bool.self, forKey: .isMask) ?? false
         legacyMask = try c.decodeIfPresent(MaskReference.self, forKey: .mask)
         masksByLuminance = try c.decodeIfPresent(Bool.self, forKey: .masksByLuminance) ?? false
+        isGuide = try c.decodeIfPresent(Bool.self, forKey: .isGuide) ?? false
         // Blend modes arrived after the first files.
         blendMode = try c.decodeIfPresent(BlendMode.self, forKey: .blendMode) ?? .normal
         keepsProportions = try c.decodeIfPresent(Bool.self, forKey: .keepsProportions) ?? false
@@ -112,6 +118,7 @@ public struct Layer: Codable, Sendable, Equatable, Identifiable {
         try c.encode(effects, forKey: .effects)
         if isMask { try c.encode(isMask, forKey: .isMask) }
         if masksByLuminance { try c.encode(masksByLuminance, forKey: .masksByLuminance) }
+        if isGuide { try c.encode(isGuide, forKey: .isGuide) }
         // Left out at Normal, so files without blending read as before.
         if blendMode != .normal { try c.encode(blendMode, forKey: .blendMode) }
         // Left out when off, as it is for nearly every layer.

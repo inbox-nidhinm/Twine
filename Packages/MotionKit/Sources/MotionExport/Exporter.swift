@@ -130,7 +130,7 @@ public enum Exporter {
                               frames: Range<Int>? = nil, to url: URL,
                               media: [UUID: URL] = [:], ffmpeg: URL? = nil, job: ExportJob = ExportJob(),
                               progress: (Double) -> Void = { _ in }) throws -> ExportOutcome {
-        var project = project
+        var project = project.withoutGuides
         project.composition = settings.exported(project.composition)
         if !settings.format.keepsTransparency {
             project.composition.background.isTransparent = false

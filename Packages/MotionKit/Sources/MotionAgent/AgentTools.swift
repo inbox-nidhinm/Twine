@@ -71,7 +71,7 @@ extension TwineAgent {
                           "layers": array(object("{type, ref, ...settings}"), "Many layers at once; type is needed in each, or beside layers")])),
         AgentTool("update_layers", """
             Changes layers, all as one undo step. Each update has the layer's id and any of the add_layer settings (x, y, width, \
-            height, rotation, scale, opacity, name, fill, stroke, text, font settings, visible, locked), and patch, a JSON merge \
+            height, rotation, scale, opacity, name, fill, stroke, text, font settings, visible, locked, guide), and patch, a JSON merge \
             patch over its file JSON (get_project with its id shows it). Moving a layer carries its Move actions along.
             """,
                   schema(["updates": array(object("{id, ...changes}"), "One per layer")], required: ["updates"])),

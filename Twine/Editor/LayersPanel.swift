@@ -401,10 +401,10 @@ private struct LayerRow: View {
                 Color.clear.frame(width: Theme.disclosure, height: Theme.hairline)
             }
             // An empty slot reads as a picture still to come.
-            IconView(isMask ? .mask : row.isSlot && layer.slotMedia == nil ? .image : layer.icon, size: Theme.iconRow)
+            IconView(isMask ? .mask : layer.isGuide ? .guide : row.isSlot && layer.slotMedia == nil ? .image : layer.icon, size: Theme.iconRow)
                 .opacity(row.isSlot && layer.slotMedia == nil ? 0.45 : 1)
                 .foregroundStyle(selected ? Theme.inkPrimary : Theme.inkSecondary)
-                .tip(isMask ? "Mask" : "")
+                .tip(isMask ? "Mask" : layer.isGuide ? "Guide" : "")
             name
             Spacer(minLength: 0)
             if isAnimated {
@@ -611,6 +611,10 @@ extension EditorController {
         if layer.isGroup { entries.append(.item("Ungroup", shortcut: "⇧⌘G") { self.ungroupSelection() }) }
         entries.append(layer.isMask ? .item("Remove Mask") { self.removeMask(layer.id) }
                                     : .item("Use as Mask", shortcut: "⌃⌘M") { self.useSelectionAsMask() })
+        if canBeGuide(layer) {
+            let guides = switched(by: layer)
+            entries.append(.item(layer.isGuide ? "Remove Guide" : "Use as Guide") { self.perform(.setGuide(guides, !layer.isGuide)) })
+        }
         // Style is the design's, so it is copied and pasted in Design.
         if editor.mode == .design, LayerStyle.takes(layer) {
             entries += [.separator, .item("Copy Style", shortcut: "⌥⌘C") { self.copyStyle(of: layer) }]

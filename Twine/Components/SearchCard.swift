@@ -513,6 +513,7 @@ extension MainMenu {
         #selector(EditorWindowController.ungroupLayers(_:)): .ungroup,
         #selector(EditorWindowController.frameLayers(_:)): .frame,
         #selector(EditorWindowController.useAsMask(_:)): .mask,
+        #selector(EditorWindowController.toggleGuide(_:)): .guide,
         #selector(EditorWindowController.toggleLock(_:)): .lock,
         #selector(EditorWindowController.toggleHide(_:)): .eye,
         #selector(EditorWindowController.bringForward(_:)): .bringForward,
@@ -565,6 +566,7 @@ extension MainMenu {
     private static let keywords: [String: [String]] = [
         "Smart Guides": ["snapping", "snap"],
         "Use as Mask": ["mask", "clip"],
+        "Use as Guide": ["guide", "reference", "remove guide"],
         "Zoom to Fit": ["fit"],
         "Export…": ["render", "movie", "video", "gif", "save as"],
         "Export Current Frame…": ["png", "still", "image"],

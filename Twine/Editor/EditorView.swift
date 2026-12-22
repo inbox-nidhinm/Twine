@@ -25,7 +25,7 @@ struct EditorView: View {
                     workspace
                     if editor.showExport {
                         ExportPanel(title: document.name, session: editor.exports, controller: controller, editor: editor,
-                                    hasSound: !audioClips(store.project).isEmpty)
+                                    hasSound: !audioClips(store.project.withoutGuides).isEmpty)
                             .transition(.opacity.combined(with: .scale(scale: 0.98)))
                     }
                 }

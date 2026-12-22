@@ -241,6 +241,7 @@ extension FileSafety {
             // one (which only a damaged file does) once stopped the app as
             // soon as the project was drawn.
             if l.isMask, !l.canMask { l.isMask = false }
+            if l.isMask { l.isGuide = false }
             switch l.content {
             case .text(var text):
                 let featuresHeld = text.features.map(TextFeatures.isHeld) ?? true

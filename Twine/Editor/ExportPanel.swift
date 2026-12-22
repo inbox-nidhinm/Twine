@@ -260,7 +260,7 @@ struct ExportPanel: View {
             return
         }
         let token = lottieCheck
-        let project = controller.project
+        let project = controller.project.withoutGuides
         let exported = settings.exported(project.composition)
         let frames = session.range.map { ExportTiming.frames(from: $0.lowerBound, to: $0.upperBound, in: exported) }
         var timed = project
@@ -576,7 +576,7 @@ private struct ExportPreview: NSViewRepresentable {
     }
 
     func updateNSView(_ view: ExportPreviewView, context: Context) {
-        var project = controller.project
+        var project = controller.project.withoutGuides
         if !keepsTransparency { project.composition.background.isTransparent = false }
         view.show(design ? evaluateDesign(project, cache: view.evaluation) : evaluate(project, at: time, cache: view.evaluation))
     }

@@ -83,6 +83,13 @@ struct LayerInspector: View {
                 PanelDivider()
                 MaskSection(layer: layer, controller: controller)
             }
+            if layer.isGuide {
+                PanelDivider()
+                HeaderRow(title: "Guide") {
+                    IconButton(icon: .minus, help: "Remove guide") { controller.perform(.setGuide([layer.id], false)) }
+                }
+                .sectionPadding()
+            }
             PanelDivider()
         }
     }

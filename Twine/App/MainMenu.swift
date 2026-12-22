@@ -106,6 +106,7 @@ enum MainMenu {
         menu.addItem(item("Ungroup", #selector(EditorWindowController.ungroupLayers(_:)), "g", [.command, .shift]))
         menu.addItem(item("Frame Selection", #selector(EditorWindowController.frameLayers(_:)), "g", [.command, .option]))
         menu.addItem(item("Use as Mask", #selector(EditorWindowController.useAsMask(_:)), "m", [.command, .control]))
+        menu.addItem(item("Use as Guide", #selector(EditorWindowController.toggleGuide(_:))))
         menu.addItem(item("Lock or Unlock", #selector(EditorWindowController.toggleLock(_:)), "l", [.command, .shift]))
         menu.addItem(item("Hide or Show", #selector(EditorWindowController.toggleHide(_:)), "h", [.command, .shift]))
         menu.addItem(.separator())

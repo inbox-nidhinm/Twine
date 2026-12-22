@@ -155,7 +155,8 @@ func kitchenSinkProject() -> Project {
     @Test func fileCarriesItsFormatVersion() throws {
         let data = try ProjectFormat.encode(Project())
         let object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
-        #expect(object["formatVersion"] as? Int == ProjectFormat.currentVersion)
+        // The last format before guides: one without a guide is written as it.
+        #expect(object["formatVersion"] as? Int == ProjectFormat.versionWithoutGuides)
         #expect(object["project"] is [String: Any])
     }
 

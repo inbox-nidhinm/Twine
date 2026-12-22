@@ -230,6 +230,7 @@ final class EditorWindowController: NSWindowController, NSMenuItemValidation {
     @objc func ungroupLayers(_ sender: Any?) { controller.ungroupSelection() }
     @objc func frameLayers(_ sender: Any?) { controller.frameSelection() }
     @objc func useAsMask(_ sender: Any?) { controller.useSelectionAsMask() }
+    @objc func toggleGuide(_ sender: Any?) { controller.toggleGuideSelection() }
     @objc func bringForward(_ sender: Any?) { controller.restack(.forward) }
     @objc func sendBackward(_ sender: Any?) { controller.restack(.backward) }
     @objc func bringToFront(_ sender: Any?) { controller.restack(.front) }
@@ -302,7 +303,8 @@ final class EditorWindowController: NSWindowController, NSMenuItemValidation {
         case #selector(exportFile(_:)), #selector(exportFrame(_:)):
             return !editor.exports.isExporting
         case #selector(delete(_:)), #selector(copy(_:)), #selector(cut(_:)), #selector(duplicateLayers(_:)),
-             #selector(groupLayers(_:)), #selector(frameLayers(_:)), #selector(useAsMask(_:)), #selector(toggleLock(_:)), #selector(toggleHide(_:)),
+             #selector(groupLayers(_:)), #selector(frameLayers(_:)), #selector(useAsMask(_:)), #selector(toggleGuide(_:)),
+             #selector(toggleLock(_:)), #selector(toggleHide(_:)),
              #selector(flipHorizontal(_:)), #selector(flipVertical(_:)), #selector(bringForward(_:)), #selector(sendBackward(_:)),
              #selector(bringToFront(_:)), #selector(sendToBack(_:)):
             return hasSelection

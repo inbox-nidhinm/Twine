@@ -24,6 +24,7 @@ public enum Masking {
         guard var mask = project.layer(withID: back), mask.canMask else { throw Refusal.cannotMask(back) }
         if ids.count == 1 {
             mask.isMask = true
+            mask.isGuide = false
             return .batch([.updateLayers([mask])], name: "Use as Mask")
         }
         let (grouping, _) = try Arrangement.group(ids, in: project, name: MaskConversion.groupName)
@@ -32,6 +33,7 @@ public enum Masking {
         try grouping.apply(to: &draft)
         guard var grouped = draft.layer(withID: back) else { throw EditorError.notFound(back) }
         grouped.isMask = true
+        grouped.isGuide = false
         return .batch([grouping, .updateLayers([grouped])], name: "Use as Mask")
     }
 

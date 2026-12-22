@@ -24,6 +24,9 @@ public enum EditorCommand: Sendable {
     case setVisible(Set<UUID>, Bool)
     case setLocked(Set<UUID>, Bool)
     case setSoloed(Set<UUID>, Bool)
+    /// Masks and templates' slots are passed over: without them, what they
+    /// belong to would look different where guides are left out.
+    case setGuide(Set<UUID>, Bool)
     /// Replaces layers wholesale with edited copies of themselves, matched by
     /// id. This is how property edits arrive until the property commands do.
     case updateLayers([Layer])
@@ -56,6 +59,7 @@ public enum EditorCommand: Sendable {
         case .setVisible(_, let on): return on ? "Show" : "Hide"
         case .setLocked(_, let on): return on ? "Lock" : "Unlock"
         case .setSoloed(_, let on): return on ? "Solo" : "Unsolo"
+        case .setGuide(_, let on): return on ? "Use as Guide" : "Remove Guide"
         case .updateLayers: return "Edit Layer"
         case .addMedia: return "Import"
         case .insertActions(let actions): return actions.count == 1 ? "Add Action" : "Add Actions"
@@ -193,6 +197,9 @@ public enum EditorCommand: Sendable {
             try Self.each(ids, in: &p) { $0.isLocked = on }
         case .setSoloed(let ids, let on):
             try Self.each(ids, in: &p) { $0.isSoloed = on }
+        case .setGuide(let ids, let on):
+            let slots = on ? p.templateSlotIDs : []
+            try Self.each(ids.subtracting(slots), in: &p) { $0.isGuide = on && !$0.isMask }
 
         case .updateLayers(let layers):
             // Many at once go in one walk of the tree, when none sits
