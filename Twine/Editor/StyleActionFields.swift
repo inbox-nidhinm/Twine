@@ -693,7 +693,7 @@ private struct WordsField: View {
             .focusRing(focused)
             .onAppear { draft = text }
             .onChange(of: text) { _, now in if !focused { draft = now } }
-            .onSubmit { if draft != text { commit(draft) } }
+            .onSubmit(UnitField.returned)
             .onChange(of: focused) { _, now in if !now, draft != text { commit(draft) } }
     }
 }

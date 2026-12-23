@@ -96,6 +96,7 @@ struct SceneNameCard: View {
                 .onSubmit {
                     controller.renameScene(scene.id, to: name)
                     close()
+                    UnitField.returned()
                 }
                 .onAppear {
                     name = scene.name

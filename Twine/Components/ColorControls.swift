@@ -88,7 +88,7 @@ struct HexField: View {
                 .autocorrectionDisabled()
                 .liftedFieldText()
                 .focused($focused)
-                .onSubmit(apply)
+                .onSubmit(UnitField.returned)
                 .onExitCommand {
                     text = color.hex6
                     UnitField.leaveField()

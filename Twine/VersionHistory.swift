@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 426
+    static let pushes = 427
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -89,6 +89,7 @@ enum VersionHistory {
             "The ⌘K search keeps its group names while you type: what matches sits under Actions, Presets, Layers, Edit and so on, the group with the best match first.",
             "The ⌘K search's rows have a small gap between them, as the layers panel's do; the pointer over the gap still counts as the row above or below, so the highlight never drops.",
         ], fixes: [
+            "Return in a field saves what you typed and leaves the field, so the next key is a shortcut again.",
             "Stopping an export with sound just as it begins no longer risks ending Twine. The sound's reader was told to stop from two places at the same moment, the thread drawing the frames and the sound's own; now it is told once.",
             "Copies of a sound's bar in the timeline each keep a volume of their own. A duplicated Play bar stays on the same sound, which had one volume for all its bars, so turning one copy down turned every copy down. Now the Volume slider under a selected bar sets that bar alone, and a new copy starts at the level of the bar it was made from. With the sound selected and no bar, the slider sets all its bars together. Projects made before sound as they did.",
             "The playhead's line is one straight line from its pill down through the tracks. In the ruler it sat half a point to the left of the line in the tracks, and the line under the ruler cut across it.",

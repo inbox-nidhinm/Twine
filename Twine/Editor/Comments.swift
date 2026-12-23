@@ -328,7 +328,7 @@ private struct OpenComment: View {
                     .focused($focused)
                     .onAppear { draft = comment.text }
                     .onChange(of: comment.text) { _, now in if !focused { draft = now } }
-                    .onSubmit { controller.setCommentText(comment.id, draft) }
+                    .onSubmit(UnitField.returned)
                     .onChange(of: focused) { _, now in if !now { controller.setCommentText(comment.id, draft) } }
                     .onExitCommand(perform: close)
             }

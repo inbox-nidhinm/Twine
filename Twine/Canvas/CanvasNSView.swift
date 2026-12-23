@@ -1979,8 +1979,9 @@ final class CanvasNSView: NSView {
         if pathKeyDown(event) { return }
         if cropKeyDown(event) { return }
         if gradientKeyDown(event) { return }
-        // Return on one selected text layer starts typing into it.
-        if event.keyCode == 36, selection.count == 1, let id = selection.first,
+        // Return on one selected text layer starts typing into it. Not one
+        // still held from leaving a field in the inspector.
+        if event.keyCode == 36, !event.isARepeat, selection.count == 1, let id = selection.first,
            controller.project.layer(withID: id)?.isText == true, !controller.isLocked(id) {
             return beginTextEditing(id, selectAll: true)
         }

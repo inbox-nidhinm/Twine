@@ -424,7 +424,7 @@ struct UnitField: View {
                 .foregroundStyle(Theme.inkPrimary)
                 .liftedFieldText()
                 .focused($focused)
-                .onSubmit(apply)
+                .onSubmit(UnitField.returned)
                 .onExitCommand {
                     text = shown(value)
                     Self.leaveField()
@@ -573,12 +573,20 @@ struct UnitField: View {
         return rounded
     }
 
-    /// Escape in a field: what was typed is dropped, and the keyboard goes
-    /// back to the canvas, so the next key is a shortcut again.
+    /// Return or Escape in a field: the keyboard goes back to the canvas, so
+    /// the next key is a shortcut again. Leaving is what commits, as a click
+    /// elsewhere does, so Return only leaves (committing first as well would
+    /// add a typed `+10` twice), and Escape puts the old value back before
+    /// it does.
     static func leaveField() {
         let window = MainWindow.window
         window.makeFirstResponder(window.preferredResponder)
     }
+
+    /// Return in a field, a turn later: AppKit gives a field its keyboard
+    /// back after Return when nothing else has taken it, as in Settings,
+    /// where there is no canvas.
+    static func returned() { DispatchQueue.main.async { leaveField() } }
 }
 
 /// A number that may be left empty. Empty shows `placeholder` greyed, the
@@ -623,7 +631,7 @@ struct OptionalField: View {
                 .foregroundStyle(Theme.inkPrimary)
                 .liftedFieldText()
                 .focused($focused)
-                .onSubmit(apply)
+                .onSubmit(UnitField.returned)
                 .onExitCommand {
                     text = value.map(format) ?? ""
                     UnitField.leaveField()
