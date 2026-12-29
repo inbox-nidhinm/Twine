@@ -48,7 +48,8 @@ extension Project {
             case .group(let group):
                 group.frame?.fills.forEach { add($0.paint) }
                 group.frame?.strokes.forEach { add($0.paint) }
-            case .video, .audio, .model: break
+            case .model(let model): if let color = model.color { add(color) }
+            case .video, .audio: break
             }
             add(layer.effects)
         }

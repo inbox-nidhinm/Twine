@@ -30,13 +30,13 @@ import simd
     @Test func drawingByTriangles() throws {
         for rings in [50, 160, 350, 500, 700] {
             let mesh = try Self.ball(rings: rings)
-            for (name, box) in [("1080p", 1080.0), ("4K", 2160.0)] {
+            for (name, box, kind) in [("1080p", 1080.0, ObjectPass.Kind.seen), ("4K", 2160.0, .seen), ("1080p shading", 1080.0, .shading), ("4K shading", 2160.0, .shading)] {
                 let pass = ObjectPass()
                 var times: [Double] = []
                 var shown: ObjectPass.Picture?
                 for i in 0..<60 {
                     let start = CFAbsoluteTimeGetCurrent()
-                    shown = pass.picture(mesh, turn: Turn3D(x: 20, y: Double(i) * 3), box: Size2(box, box), pixels: 1)
+                    shown = pass.picture(mesh, as: ModelContent(mediaID: UUID(), turn: Turn3D(x: 20, y: Double(i) * 3), perspective: 0.3), box: Size2(box, box), pixels: 1, kind: kind)
                     times.append((CFAbsoluteTimeGetCurrent() - start) * 1000)
                 }
                 #expect(shown != nil)

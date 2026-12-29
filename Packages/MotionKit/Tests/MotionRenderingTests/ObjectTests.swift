@@ -1,4 +1,7 @@
+import CoreGraphics
 import Foundation
+import ImageIO
+import QuartzCore
 import Testing
 import MotionModel
 import MotionEvaluation
@@ -29,14 +32,7 @@ import simd
             "buffers": [["byteLength": 168]],
         ]
         change(&json)
-        var text = try JSONSerialization.data(withJSONObject: json)
-        while text.count % 4 != 0 { text.append(0x20) }
-        var file = Data()
-        func word(_ v: Int) { withUnsafeBytes(of: UInt32(v).littleEndian) { file.append(contentsOf: $0) } }
-        word(0x46546C67); word(2); word(12 + 8 + text.count + 8 + numbers.count)
-        word(text.count); word(0x4E4F534A); file.append(text)
-        word(numbers.count); word(0x004E4942); file.append(numbers)
-        return file
+        return try file(json, numbers)
     }
 
     private func written(_ data: Data, as name: String = "slab.glb") throws -> URL {
@@ -203,5 +199,297 @@ import simd
     @Test func aMissingFileIsAGreyBoxAsForAVideo() throws {
         let at = try drawn(project(.none, id: UUID()), MediaLibrary(locate: { _ in nil })).1
         #expect(at(200, 200).a > 250 && at(95, 200).a == 0)
+    }
+
+    // MARK: Colours, light, perspective and shading
+
+    /// A picture in quarters: red, green, blue and see-through white, from
+    /// the top left across and down.
+    static func quarters() throws -> Data {
+        var bytes = [UInt8]()
+        for y in 0..<64 { for x in 0..<64 { bytes += y < 32 ? (x < 32 ? [255, 0, 0, 255] : [0, 255, 0, 255]) : (x < 32 ? [0, 0, 255, 255] : [64, 64, 64, 64]) } }
+        let image = try #require(bytes.withUnsafeMutableBytes {
+            CGContext(data: $0.baseAddress, width: 64, height: 64, bitsPerComponent: 8, bytesPerRow: 256, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.makeImage()
+        })
+        let data = NSMutableData()
+        let to = try #require(CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil))
+        CGImageDestinationAddImage(to, image, nil)
+        try #require(CGImageDestinationFinalize(to))
+        return data as Data
+    }
+
+    /// The slab with a material, and with its places read as colours too
+    /// when `colors` is given.
+    static func card(material: [String: Any], colored: Bool = false) throws -> Data {
+        let png = try quarters()
+        return try glb { json in
+            json["materials"] = [material]
+            json["textures"] = [["source": 0]]
+            json["images"] = [["uri": "data:image/png;base64," + png.base64EncodedString()]]
+            var primitive: [String: Any] = ["attributes": ["POSITION": 0], "indices": 1, "material": 0]
+            if colored { primitive["attributes"] = ["POSITION": 0, "COLOR_0": 0] }
+            json["meshes"] = [["primitives": [primitive]]]
+        }
+    }
+
+    private func look(_ change: (inout ModelContent) -> Void = { _ in }, file: URL, masking: Bool = false) throws -> (Int, Int) -> P.Pixel {
+        let id = UUID()
+        var p = project(.none, masking: masking, id: id)
+        change(&p.layers[0].model!)
+        return try drawn(p, MediaLibrary(locate: { $0 == id ? file : nil })).1
+    }
+
+    @Test func itsMaterialsColourIsShownUnlessAnotherIsSet() throws {
+        let red = try written(Self.card(material: ["pbrMetallicRoughness": ["baseColorFactor": [1, 0, 0, 1]]]))
+        let own = try look(file: red)(200, 200)
+        #expect(own.r > 180 && own.g < 5 && own.b < 5 && own.a == 255)
+        let blue = try look({ $0.color = RGBA(hex: "0000FF") }, file: red)(200, 200)
+        #expect(blue.b > 180 && blue.r < 5)
+        // With no material, plain grey.
+        let grey = try look(file: try written(Self.glb()))(200, 200)
+        #expect(grey.r == grey.g && grey.g == grey.b && grey.r > 150)
+    }
+
+    @Test func seeThroughPartsAreSeenThroughAndSolidInAMask() throws {
+        let glass = try written(Self.card(material: ["alphaMode": "BLEND", "pbrMetallicRoughness": ["baseColorFactor": [1, 1, 1, 0.25]]]))
+        // The slab's front and back, each a quarter solid.
+        let seen = try look(file: glass)(200, 200)
+        #expect(abs(Double(seen.a) / 255 - 0.4375) < 0.02)
+        let masked = try look(file: glass, masking: true)(150, 200)
+        #expect(masked.a == 255 && masked.r > 250)
+        // Opaque unless it says otherwise, whatever its colour's fourth number.
+        #expect(try look(file: try written(Self.card(material: ["pbrMetallicRoughness": ["baseColorFactor": [1, 1, 1, 0.25]]])))(200, 200).a == 255)
+        // Leaves: gone where the opacity is under the line.
+        #expect(try look(file: try written(Self.card(material: ["alphaMode": "MASK", "pbrMetallicRoughness": ["baseColorFactor": [1, 1, 1, 0.25]]])))(200, 200).a == 0)
+    }
+
+    @Test func picturesFromAGLBAndAUSDZAreTheRightWayUp() throws {
+        let png = try Self.quarters()
+        // GLB counts a picture down from its top, USD up from its foot.
+        var numbers = Data()
+        for v: Float in [-1, 1, 0, 1, 1, 0, -1, -1, 0, 1, -1, 0, 0, 0, 1, 0, 0, 1, 1, 1] { withUnsafeBytes(of: v.bitPattern.littleEndian) { numbers.append(contentsOf: $0) } }
+        for v: UInt16 in [0, 2, 1, 1, 2, 3] { withUnsafeBytes(of: v.littleEndian) { numbers.append(contentsOf: $0) } }
+        let start = numbers.count
+        numbers.append(png)
+        while numbers.count % 4 != 0 { numbers.append(0) }
+        let json: [String: Any] = [
+            "asset": ["version": "2.0"], "scene": 0, "scenes": [["nodes": [0]]], "nodes": [["mesh": 0]],
+            "meshes": [["primitives": [["attributes": ["POSITION": 0, "TEXCOORD_0": 1], "indices": 2, "material": 0]]]],
+            "materials": [["alphaMode": "BLEND", "pbrMetallicRoughness": ["baseColorTexture": ["index": 0]]]],
+            "textures": [["source": 0]], "images": [["bufferView": 3, "mimeType": "image/png"]],
+            "accessors": [["bufferView": 0, "componentType": 5126, "count": 4, "type": "VEC3"], ["bufferView": 1, "componentType": 5126, "count": 4, "type": "VEC2"],
+                          ["bufferView": 2, "componentType": 5123, "count": 6, "type": "SCALAR"]],
+            "bufferViews": [["buffer": 0, "byteLength": 48], ["buffer": 0, "byteOffset": 48, "byteLength": 32], ["buffer": 0, "byteOffset": 80, "byteLength": 12],
+                            ["buffer": 0, "byteOffset": start, "byteLength": png.count]],
+            "buffers": [["byteLength": numbers.count]],
+        ]
+        let glb = try written(Self.file(json, numbers))
+        let usda = """
+        #usda 1.0
+        ( upAxis = "Y" )
+        def Mesh "Card" ( prepend apiSchemas = ["MaterialBindingAPI"] ) {
+            int[] faceVertexCounts = [3, 3]
+            int[] faceVertexIndices = [0, 2, 1, 1, 2, 3]
+            point3f[] points = [(-1, 1, 0), (1, 1, 0), (-1, -1, 0), (1, -1, 0)]
+            texCoord2f[] primvars:st = [(0, 1), (1, 1), (0, 0), (1, 0)] ( interpolation = "vertex" )
+            rel material:binding = </Look>
+        }
+        def Material "Look" {
+            token outputs:surface.connect = </Look/Surface.outputs:surface>
+            def Shader "Surface" {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor.connect = </Look/Picture.outputs:rgb>
+                token outputs:surface
+            }
+            def Shader "Spots" {
+                uniform token info:id = "UsdPrimvarReader_float2"
+                string inputs:varname = "st"
+                float2 outputs:result
+            }
+            def Shader "Picture" {
+                uniform token info:id = "UsdUVTexture"
+                asset inputs:file = @quarters.png@
+                float2 inputs:st.connect = </Look/Spots.outputs:result>
+                float3 outputs:rgb
+            }
+        }
+        """
+        let usdz = try written(Self.zip([("card.usda", Data(usda.utf8)), ("quarters.png", png)]), as: "card.usdz")
+        for file in [glb, usdz] {
+            let at = try look(file: file), name = file.pathExtension
+            let (tl, tr, bl) = (at(130, 130), at(270, 130), at(130, 270))
+            #expect(tl.r > 180 && tl.g < 20 && tl.b < 20, "\(name) top left \(tl)")
+            #expect(tr.g > 180 && tr.r < 20 && tr.b < 20, "\(name) top right \(tr)")
+            #expect(bl.b > 180 && bl.r < 20 && bl.g < 20, "\(name) bottom left \(bl)")
+        }
+        let through = try look(file: glb)(270, 270)
+        #expect(abs(through.a - 64) < 4)
+    }
+
+    /// A GLB of `json` and its numbers.
+    static func file(_ json: [String: Any], _ numbers: Data) throws -> Data {
+        var text = try JSONSerialization.data(withJSONObject: json)
+        while text.count % 4 != 0 { text.append(0x20) }
+        var file = Data()
+        func word(_ v: Int) { withUnsafeBytes(of: UInt32(v).littleEndian) { file.append(contentsOf: $0) } }
+        word(0x46546C67); word(2); word(12 + 8 + text.count + 8 + numbers.count)
+        word(text.count); word(0x4E4F534A); file.append(text)
+        word(numbers.count); word(0x004E4942); file.append(numbers)
+        return file
+    }
+
+    /// Files stored whole in a zip, each starting on 64 bytes, as USDZ is.
+    static func zip(_ files: [(String, Data)]) -> Data {
+        func crc(_ data: Data) -> UInt32 {
+            ~data.reduce(~UInt32(0)) { c, b in (0..<8).reduce(c ^ UInt32(b)) { c, _ in c & 1 == 1 ? (c >> 1) ^ 0xEDB88320 : c >> 1 } }
+        }
+        var out = Data(), list = Data()
+        func put(_ v: UInt32, _ bytes: Int, _ to: inout Data) { for i in 0..<bytes { to.append(UInt8(truncatingIfNeeded: v >> UInt32(i * 8))) } }
+        for (name, data) in files {
+            let at = UInt32(out.count), pad = (64 - (out.count + 30 + name.utf8.count + 4) % 64) % 64
+            func head(_ to: inout Data) {
+                put(0, 2, &to); put(0, 2, &to); put(0, 2, &to); put(33, 2, &to); put(crc(data), 4, &to)
+                put(UInt32(data.count), 4, &to); put(UInt32(data.count), 4, &to); put(UInt32(name.utf8.count), 2, &to)
+            }
+            put(0x04034b50, 4, &out); put(10, 2, &out); head(&out); put(UInt32(pad + 4), 2, &out)
+            out.append(contentsOf: name.utf8)
+            put(0x1986, 2, &out); put(UInt32(pad), 2, &out); out.append(Data(count: pad)); out.append(data)
+            put(0x02014b50, 4, &list); put(10, 2, &list); put(10, 2, &list); head(&list)
+            put(0, 2, &list); put(0, 2, &list); put(0, 2, &list); put(0, 2, &list); put(0, 4, &list); put(at, 4, &list)
+            list.append(contentsOf: name.utf8)
+        }
+        let start = UInt32(out.count)
+        out.append(list)
+        put(0x06054b50, 4, &out); put(0, 4, &out); put(UInt32(files.count), 2, &out); put(UInt32(files.count), 2, &out)
+        put(UInt32(list.count), 4, &out); put(start, 4, &out); put(0, 2, &out)
+        return out
+    }
+
+    @Test func aBrokenPictureLeavesTheShape() throws {
+        for image in [["uri": "data:image/png;base64,AAAA"], ["uri": "../../secret.png"], ["bufferView": 99], ["bufferView": 0]] as [[String: Any]] {
+            let file = try Self.glb { json in
+                json["materials"] = [["pbrMetallicRoughness": ["baseColorTexture": ["index": 0]]]]
+                json["textures"] = [["source": 0]]
+                json["images"] = [image]
+                json["meshes"] = [["primitives": [["attributes": ["POSITION": 0], "indices": 1, "material": 0]]]]
+            }
+            #expect(try ObjectFile.read(try written(file)).triangles == 12)
+        }
+    }
+
+    /// Any byte of a file with materials wrong: refused or read, never a stop.
+    @Test func damagedLooksAreNotFollowed() throws {
+        let good = try Self.card(material: ["alphaMode": "BLEND", "pbrMetallicRoughness": ["baseColorTexture": ["index": 0], "baseColorFactor": [1, 0.5, 0, 1]]], colored: true)
+        for _ in 0..<200 {
+            var bad = good
+            for _ in 0..<3 { bad[Int.random(in: 0..<bad.count)] = UInt8.random(in: 0...255) }
+            _ = try? ObjectFile.read(try written(bad))
+        }
+    }
+
+    @Test func theLightComesFromWhereItIsSet() throws {
+        let slab = try written(Self.glb())
+        // Turned to show two faces, each lit when the light is on its side.
+        func faces(_ angle: Double) throws -> (left: Int, right: Int) {
+            let at = try look({ $0.turn = Turn3D(y: 45); $0.light = ObjectLight(angle: angle, height: 20) }, file: slab)
+            return (at(130, 200).r, at(280, 200).r)
+        }
+        let fromLeft = try faces(-90), fromRight = try faces(90)
+        #expect(fromLeft.left > fromLeft.right + 60 && fromRight.right > fromRight.left + 60)
+    }
+
+    @Test func perspectiveSpreadsWhatIsNearAndIsNeverCut() throws {
+        let slab = try written(Self.glb())
+        // The slab's front is nearer than its middle: wider than flat.
+        #expect(try look(file: slab)(92, 200).a == 0 && look({ $0.perspective = 1 }, file: slab)(80, 200).a == 255)
+        let mesh = try ObjectFile.read(slab)
+        for turn in [Turn3D.none, Turn3D(y: 45), Turn3D(x: 50, y: 130, z: 20)] {
+            for p in [0.0, 0.5, 1] {
+                let pass = ObjectPass()
+                let picture = try #require(pass.picture(mesh, as: ModelContent(mediaID: UUID(), turn: turn, perspective: p), box: Size2(100, 100), pixels: 1))
+                let s = picture.surface
+                s.lock(options: .readOnly, seed: nil)
+                defer { s.unlock(options: .readOnly, seed: nil) }
+                let bytes = s.baseAddress.assumingMemoryBound(to: UInt8.self)
+                func alpha(_ x: Int, _ y: Int) -> UInt8 { bytes[y * s.bytesPerRow + x * 4 + 3] }
+                #expect((0..<s.width).allSatisfy { alpha($0, 0) == 0 && alpha($0, s.height - 1) == 0 })
+                #expect((0..<s.height).allSatisfy { alpha(0, $0) == 0 && alpha(s.width - 1, $0) == 0 })
+                #expect(alpha(s.width / 2, s.height / 2) == 255)
+            }
+        }
+    }
+
+    @Test func shadingLiesOverWhatIsMaskedAndNowhereElse() throws {
+        let slab = try written(Self.glb())
+        func at(_ shading: Double, _ light: Double) throws -> (Int, Int) -> P.Pixel {
+            try look({ $0.turn = Turn3D(y: 45); $0.shading = shading; $0.light = ObjectLight(angle: light, height: 10) }, file: slab, masking: true)
+        }
+        let plain = try at(0, -90), lit = try at(1, 90), half = try at(0.5, 90)
+        // The left face is away from a light on the right.
+        #expect(plain(130, 200).r > 250)
+        #expect(lit(130, 200).r < 200 && lit(130, 200).a == 255 && lit(130, 200).b < 10)
+        #expect(half(130, 200).r > lit(130, 200).r + 15 && half(130, 200).r < 245)
+        // The same outline, and nothing where nothing was.
+        for x in stride(from: 60, to: 340, by: 1) { #expect(abs(lit(x, 200).a - plain(x, 200).a) < 3, "\(x)") }
+    }
+
+    /// A picture that covers only part of the mask is shaded only there.
+    @Test func shadingKeepsToTheLayerItShades() throws {
+        let id = UUID(), url = try written(Self.glb())
+        var p = project(Turn3D(y: 45), masking: true, id: id)
+        p.layers[0].model?.shading = 1
+        p.layers[0].model?.light = ObjectLight(angle: 90, height: 10)
+        p.layers.removeLast()
+        p.layers[1] = Layer(name: "Small", content: p.layers[1].content, size: Size2(60, 60), position: Vec2(140, 200))
+        let at = try drawn(p, MediaLibrary(locate: { $0 == id ? url : nil })).1
+        #expect(at(140, 200).a == 255 && at(140, 200).r < 200 && at(140, 150).a == 0 && at(200, 200).a == 0)
+    }
+
+    @Test func shadingComesAndGoesWithoutBeingLeftBehind() throws {
+        let id = UUID(), url = try written(Self.glb())
+        let renderer = CoreAnimationRenderer()
+        renderer.media = MediaLibrary(locate: { $0 == id ? url : nil })
+        var p = project(Turn3D(y: 45), masking: true, id: id)
+        func shades() -> Int {
+            func count(_ l: CALayer) -> Int { (l.compositingFilter == nil ? 0 : 1) + (l.sublayers ?? []).reduce(0) { $0 + count($1) } }
+            return count(renderer.rootLayer)
+        }
+        renderer.render(evaluateDesign(p))
+        #expect(shades() == 0)
+        p.layers[0].model?.shading = 1
+        renderer.render(evaluateDesign(p))
+        // One over each of the two layers, from one drawing of the light.
+        #expect(shades() == 2 && renderer.objects.drawings == 2)
+        p.layers[0].model?.shading = 0.4
+        renderer.render(evaluateDesign(p))
+        #expect(renderer.objects.drawings == 2, "only fainter, so not drawn again")
+        p.layers[0].isMask = false
+        renderer.render(evaluateDesign(p))
+        #expect(shades() == 0)
+        p.layers[0].isMask = true
+        p.layers[0].model?.shading = 0
+        renderer.render(evaluateDesign(p))
+        #expect(shades() == 0)
+    }
+
+    /// On the canvas a blurred layer is wrapped in copies and unwrapped
+    /// again: its shading stays over it, once, all the way through.
+    @Test func shadingStaysOverALayerThatBlurs() throws {
+        let id = UUID(), url = try written(Self.glb())
+        let renderer = CoreAnimationRenderer()
+        renderer.media = MediaLibrary(locate: { $0 == id ? url : nil })
+        var p = project(Turn3D(y: 45), masking: true, id: id)
+        p.layers[0].model?.shading = 1
+        var slide = Action(target: p.layers[1].id, start: 0.5, duration: 1, easing: .linear, spec: .move(MoveAction(mode: .to, end: Vec2(300, 200))))
+        slide.motionBlur = 1
+        p.actions = [slide]
+        // The blur's own copies add up with a blend of their own.
+        func shades(_ l: CALayer) -> [CALayer] { (l.compositingFilter == nil || l.superlayer is CAReplicatorLayer ? [] : [l]) + (l.sublayers ?? []).flatMap(shades) }
+        for t in [0, 0.9, 1.0, 2.0, 0.9, 0] {
+            renderer.render(evaluate(p, at: t, motionBlur: .preview))
+            let found = shades(renderer.rootLayer)
+            #expect(found.count == 2 && found.allSatisfy { $0.contents != nil && $0.zPosition > 0 }, "at \(t)")
+        }
     }
 }

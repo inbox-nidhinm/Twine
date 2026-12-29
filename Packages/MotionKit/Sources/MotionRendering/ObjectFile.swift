@@ -1,12 +1,14 @@
+import CoreGraphics
 import Foundation
+import ImageIO
 import ModelIO
 import MetalKit
 import MotionModel
 import simd
 
 /// Reads a 3D object's file. The system reads USD, OBJ and STL; GLB, which
-/// it does not, is read here. Only the shape is read: every part of it, in
-/// its place, in one mesh.
+/// it does not, is read here. Every part of it is read, in its place, into
+/// one mesh, with its colours and pictures.
 public enum ObjectFile {
     public static let extensions = ["glb", "usdz", "usdc", "usda", "usd", "obj", "stl"]
     /// The largest file read, in bytes.
@@ -24,7 +26,8 @@ public enum ObjectFile {
         } else {
             try gather(url, into: &parts)
         }
-        return try ObjectMesh(places: parts.places, normals: parts.normals, indices: parts.indices)
+        return try ObjectMesh(places: parts.places, normals: parts.normals, indices: parts.indices, spots: parts.spots, colors: parts.colors,
+                              parts: parts.runs, materials: parts.materials, pictures: parts.pictures)
     }
 
     /// Everything read so far, in the object's own space.
@@ -32,9 +35,18 @@ public enum ObjectFile {
         var places: [SIMD3<Float>] = []
         var normals: [SIMD3<Float>] = []
         var indices: [UInt32] = []
+        /// Empty until a part has any, and then one for each place.
+        var spots: [SIMD2<Float>] = []
+        var colors: [SIMD4<UInt8>] = []
+        /// Which material each part's indices are of; -1 for none.
+        var runs: [(material: Int, count: Int)] = []
+        var materials: [ObjectMaterial] = []
+        var pictures: [CGImage] = []
 
-        /// Adds a part placed by `m`. `normals` may be empty.
-        mutating func add(_ p: [SIMD3<Float>], normals n: [SIMD3<Float>], indices i: [UInt32], placed m: simd_float4x4) throws {
+        /// Adds a part placed by `m`. `normals`, `spots` and `colors` may be
+        /// empty. `runs` splits `indices` by material, in order.
+        mutating func add(_ p: [SIMD3<Float>], normals n: [SIMD3<Float>], spots s: [SIMD2<Float>] = [], colors c: [SIMD4<UInt8>] = [],
+                          indices i: [UInt32], runs r: [(material: Int, count: Int)], placed m: simd_float4x4) throws {
             guard indices.count + i.count <= ObjectMesh.mostTriangles * 3,
                   places.count + p.count <= ObjectMesh.mostTriangles * 3 else { throw ObjectFileError.tooLarge }
             guard i.allSatisfy({ Int($0) < p.count }) else { throw ObjectFileError.damaged }
@@ -46,7 +58,16 @@ public enum ObjectFile {
                                        SIMD3(m.columns.2.x, m.columns.2.y, m.columns.2.z))
             let turn = abs(linear.determinant) > 1e-20 ? linear.inverse.transpose : linear
             normals += p.indices.map { $0 < n.count ? turn * n[$0] : .zero }
+            if !s.isEmpty || !spots.isEmpty {
+                spots += Array(repeating: .zero, count: Int(base) - spots.count)
+                spots += p.indices.map { $0 < s.count && s[$0].x.isFinite && s[$0].y.isFinite ? s[$0] : .zero }
+            }
+            if !c.isEmpty || !colors.isEmpty {
+                colors += Array(repeating: SIMD4(repeating: 255), count: Int(base) - colors.count)
+                colors += p.indices.map { $0 < c.count ? c[$0] : SIMD4(repeating: 255) }
+            }
             indices += i.map { base + $0 }
+            runs += r
         }
     }
 
@@ -57,8 +78,35 @@ public enum ObjectFile {
         let layout = MDLVertexDescriptor()
         layout.attributes[0] = MDLVertexAttribute(name: MDLVertexAttributePosition, format: .float3, offset: 0, bufferIndex: 0)
         layout.attributes[1] = MDLVertexAttribute(name: MDLVertexAttributeNormal, format: .float3, offset: 12, bufferIndex: 0)
-        layout.layouts[0] = MDLVertexBufferLayout(stride: 24)
+        layout.attributes[2] = MDLVertexAttribute(name: MDLVertexAttributeTextureCoordinate, format: .float2, offset: 24, bufferIndex: 0)
+        layout.attributes[3] = MDLVertexAttribute(name: MDLVertexAttributeColor, format: .float3, offset: 32, bufferIndex: 0)
+        layout.layouts[0] = MDLVertexBufferLayout(stride: 44)
+        // An OBJ's colours are in a file beside it, which a project does not
+        // take along; an STL has none.
+        let hasLook = url.pathExtension.lowercased().hasPrefix("usd")
         let asset = MDLAsset(url: url, vertexDescriptor: nil, bufferAllocator: nil)
+        // Only a USDZ holds its pictures. The others would name files of
+        // their own choosing, anywhere on the Mac.
+        let hasPictures = url.pathExtension.lowercased() == "usdz"
+        if hasPictures { asset.loadTextures() }
+        var known: [ObjectIdentifier: Int] = [:], drawn: [ObjectIdentifier: Int] = [:], kept: [MDLMaterial] = []
+        func look(_ material: MDLMaterial?) -> Int {
+            guard hasLook, let material else { return -1 }
+            if let i = known[ObjectIdentifier(material)] { return i }
+            guard let made = Self.look(material, picture: { texture in
+                guard hasPictures else { return nil }
+                if let i = drawn[ObjectIdentifier(texture)] { return i }
+                guard parts.pictures.count < Self.mostPictures, let image = texture.imageFromTexture()?.takeUnretainedValue() else { return nil }
+                parts.pictures.append(image)
+                drawn[ObjectIdentifier(texture)] = parts.pictures.count - 1
+                return parts.pictures.count - 1
+            }) else { return -1 }
+            parts.materials.append(made)
+            // Held, or another could be made in its place in memory.
+            kept.append(material)
+            known[ObjectIdentifier(material)] = parts.materials.count - 1
+            return parts.materials.count - 1
+        }
         // Files with z up (many from CAD and Blender) stand up here too.
         let upright = asset.upAxis.z > 0.5
             ? simd_float4x4([1, 0, 0, 0], [0, 0, -1, 0], [0, 1, 0, 0], [0, 0, 0, 1]) : matrix_identity_float4x4
@@ -75,19 +123,25 @@ public enum ObjectFile {
                 if count > 0 { throw ObjectFileError.tooLarge }
                 return
             }
+            // Asked before the layout is set, which gives every mesh all four.
+            let hasSpots = mesh.vertexAttributeData(forAttributeNamed: MDLVertexAttributeTextureCoordinate) != nil
+            let hasColors = hasLook && mesh.vertexAttributeData(forAttributeNamed: MDLVertexAttributeColor) != nil
             mesh.vertexDescriptor = layout
-            guard let buffer = mesh.vertexBuffers.first, buffer.length >= count * 24 else { throw ObjectFileError.damaged }
+            guard let buffer = mesh.vertexBuffers.first, buffer.length >= count * 44 else { throw ObjectFileError.damaged }
             let map = buffer.map()
-            var p: [SIMD3<Float>] = [], n: [SIMD3<Float>] = []
+            var p: [SIMD3<Float>] = [], n: [SIMD3<Float>] = [], s: [SIMD2<Float>] = [], c: [SIMD4<UInt8>] = []
             p.reserveCapacity(count)
             n.reserveCapacity(count)
             for i in 0..<count {
-                let v = map.bytes + i * 24
+                let v = map.bytes + i * 44
                 func number(_ k: Int) -> Float { v.loadUnaligned(fromByteOffset: k * 4, as: Float.self) }
                 p.append(SIMD3(number(0), number(1), number(2)))
                 n.append(SIMD3(number(3), number(4), number(5)))
+                // USD counts a picture's height from its foot, Twine from its top.
+                if hasSpots { s.append(SIMD2(number(6), 1 - number(7))) }
+                if hasColors { c.append(byte(SIMD4(number(8), number(9), number(10), 1))) }
             }
-            var indices: [UInt32] = []
+            var indices: [UInt32] = [], runs: [(material: Int, count: Int)] = []
             for case let part as MDLSubmesh in mesh.submeshes ?? [] {
                 let triangles = part.geometryType == .triangles ? part
                     : MDLSubmesh(mdlSubmesh: part, indexType: .uInt32, geometryType: .triangles)
@@ -99,12 +153,83 @@ public enum ObjectFile {
                 guard list.length >= count * 4 else { throw ObjectFileError.damaged }
                 let map = list.map()
                 for i in 0..<count { indices.append(map.bytes.loadUnaligned(fromByteOffset: i * 4, as: UInt32.self)) }
+                runs.append((look(part.material), count))
             }
-            try parts.add(p, normals: n, indices: indices, placed: m)
+            try parts.add(p, normals: n, spots: s, colors: c, indices: indices, runs: runs, placed: m)
         }
         for i in 0..<asset.count {
             if let object = asset[i] { try visit(object, upright, 0) }
         }
+    }
+
+    /// A material's colour, opacity and picture, as the system read them.
+    private static func look(_ material: MDLMaterial, picture: (MDLTexture) -> Int?) -> ObjectMaterial? {
+        var look = ObjectMaterial(color: SIMD4(1, 1, 1, 1))
+        var found = false
+        if let base = material.property(with: .baseColor) {
+            switch base.type {
+            case .float3:
+                let v = base.float3Value
+                look.color = held(SIMD4(v.x, v.y, v.z, 1))
+                found = true
+            case .float4:
+                look.color = held(base.float4Value)
+                found = true
+            case .color:
+                if let linear = CGColorSpace(name: CGColorSpace.linearSRGB), let color = base.color?.converted(to: linear, intent: .defaultIntent, options: nil),
+                   let c = color.components, c.count == 4 {
+                    look.color = held(SIMD4(Float(c[0]), Float(c[1]), Float(c[2]), Float(c[3])))
+                    found = true
+                }
+            case .texture:
+                if let sampler = base.textureSamplerValue, let texture = sampler.texture, let i = picture(texture) {
+                    look.picture = i
+                    if let filter = sampler.hardwareFilter { look.edges = (edge(filter.sWrapMode), edge(filter.tWrapMode)) }
+                    found = true
+                }
+            default: break
+            }
+        }
+        if let opacity = material.property(with: .opacity), opacity.type == .float, opacity.floatValue.isFinite, opacity.floatValue < 1 {
+            look.color.w *= max(opacity.floatValue, 0)
+        }
+        look.blends = look.color.w < 1
+        return found ? look : nil
+    }
+
+    private static func edge(_ mode: MDLMaterialTextureWrapMode) -> ObjectMaterial.Edge {
+        switch mode {
+        case .clamp: .holds
+        case .mirror: .mirrors
+        default: .repeats
+        }
+    }
+
+    // MARK: Colours and pictures
+
+    /// The most pictures one object's file is read with; past it, the parts
+    /// that use the rest show their plain colour.
+    static let mostPictures = 256
+
+    /// A colour from a file, each part a number from 0 to 1.
+    static func held(_ c: SIMD4<Float>) -> SIMD4<Float> {
+        SIMD4((0..<4).map { c[$0].isFinite ? min(max(c[$0], 0), 1) : 1 })
+    }
+
+    /// A linear colour as sRGB bytes.
+    static func byte(_ c: SIMD4<Float>) -> SIMD4<UInt8> {
+        let c = held(c)
+        func srgb(_ v: Float) -> Float { v <= 0.0031308 ? v * 12.92 : 1.055 * pow(v, 1 / 2.4) - 0.055 }
+        return SIMD4(UInt8(srgb(c.x) * 255 + 0.5), UInt8(srgb(c.y) * 255 + 0.5), UInt8(srgb(c.z) * 255 + 0.5), UInt8(c.w * 255 + 0.5))
+    }
+
+    /// A picture's bytes read no larger than `most` on its longer side.
+    static func picture(_ data: Data, most: Int) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: most,
+            kCGImageSourceShouldCacheImmediately: true,
+        ] as CFDictionary)
     }
 }
 
@@ -165,6 +290,7 @@ struct GLB {
             let held = Set(nodes.flatMap { ($0["children"] as? [Any] ?? []).compactMap(Self.whole) })
             roots = nodes.indices.filter { !held.contains($0) }
         }
+        readLooks(into: &parts)
         // Each node is in one place, so none is met twice in a sound file.
         var met = Set<Int>()
         var waiting = roots.map { ($0, matrix_identity_float4x4) }
@@ -201,6 +327,9 @@ struct GLB {
                   let position = Self.whole(attributes["POSITION"]) else { continue }
             let places = try vectors(position)
             let normals = try Self.whole(attributes["NORMAL"]).map(vectors) ?? []
+            let material = Self.whole(part["material"]).flatMap { parts.materials.indices.contains($0) ? $0 : nil } ?? -1
+            let spots = try material >= 0 ? spots(attributes, material: material) : []
+            let colors = try Self.whole(attributes["COLOR_0"]).map(colors) ?? []
             var order: [UInt32]
             if let indices = Self.whole(part["indices"]) {
                 order = try numbers(indices, across: 1).map { UInt32($0) }
@@ -215,7 +344,90 @@ struct GLB {
                 }
             }
             order.removeLast(order.count % 3)
-            try parts.add(places, normals: normals, indices: order, placed: placed)
+            try parts.add(places, normals: normals, spots: spots, colors: colors, indices: order, runs: [(material, order.count)], placed: placed)
+        }
+    }
+
+    // MARK: Colours and pictures
+
+    /// The file's materials, one for one, with the pictures they use. One
+    /// that cannot be read is plain, never a refusal: the shape is whole.
+    private func readLooks(into parts: inout ObjectFile.Parts) {
+        let textures = list("textures"), images = list("images"), samplers = list("samplers")
+        var read: [Int: Int?] = [:]
+        let most = ObjectPicture.longestSide(of: images.count)
+        func edge(_ value: Any?) -> ObjectMaterial.Edge {
+            switch Self.whole(value) {
+            case 33071: .holds
+            case 33648: .mirrors
+            default: .repeats
+            }
+        }
+        for material in list("materials").prefix(65_536) {
+            let surface = material["pbrMetallicRoughness"] as? [String: Any] ?? [:]
+            let factor = Self.floats(surface["baseColorFactor"], 4) ?? [1, 1, 1, 1]
+            var look = ObjectMaterial(color: ObjectFile.held(SIMD4(factor[0], factor[1], factor[2], factor[3])))
+            switch material["alphaMode"] as? String {
+            case "BLEND": look.blends = true
+            case "MASK": look.cutoff = min(max((material["alphaCutoff"] as? NSNumber)?.floatValue ?? 0.5, 0.001), 1)
+            default: look.color.w = 1
+            }
+            if let used = surface["baseColorTexture"] as? [String: Any], let t = Self.whole(used["index"]), textures.indices.contains(t) {
+                let other = (textures[t]["extensions"] as? [String: Any])?["EXT_texture_webp"] as? [String: Any]
+                if let i = Self.whole(textures[t]["source"]) ?? Self.whole(other?["source"]), images.indices.contains(i) {
+                    if read[i] == nil {
+                        let picture = parts.pictures.count < ObjectFile.mostPictures ? bytes(of: images[i]).flatMap { ObjectFile.picture($0, most: most) } : nil
+                        if let picture { parts.pictures.append(picture) }
+                        read[i] = .some(picture == nil ? nil : parts.pictures.count - 1)
+                    }
+                    look.picture = read[i] ?? nil
+                }
+                if let s = Self.whole(textures[t]["sampler"]), samplers.indices.contains(s) {
+                    look.edges = (edge(samplers[s]["wrapS"]), edge(samplers[s]["wrapT"]))
+                }
+            }
+            parts.materials.append(look)
+        }
+    }
+
+    /// A picture's own bytes, from the file's numbers or written into its
+    /// JSON. One that names another file is left out: a GLB comes alone.
+    private func bytes(of image: [String: Any]) -> Data? {
+        let views = list("bufferViews")
+        if let v = Self.whole(image["bufferView"]), views.indices.contains(v), Self.whole(views[v]["buffer"]) ?? 0 == 0,
+           let length = Self.whole(views[v]["byteLength"]) {
+            let start = Self.whole(views[v]["byteOffset"]) ?? 0
+            guard length > 0, start <= bin.count, length <= bin.count - start else { return nil }
+            return bin.subdata(in: bin.startIndex + start..<bin.startIndex + start + length)
+        }
+        guard let uri = image["uri"] as? String, uri.hasPrefix("data:"), let comma = uri.firstIndex(of: ",") else { return nil }
+        return Data(base64Encoded: String(uri[uri.index(after: comma)...]))
+    }
+
+    /// Where each corner is on its material's picture.
+    private func spots(_ attributes: [String: Any], material: Int) throws -> [SIMD2<Float>] {
+        let materials = list("materials")
+        guard materials.indices.contains(material), let surface = materials[material]["pbrMetallicRoughness"] as? [String: Any],
+              let used = surface["baseColorTexture"] as? [String: Any] else { return [] }
+        let moved = (used["extensions"] as? [String: Any])?["KHR_texture_transform"] as? [String: Any] ?? [:]
+        let set = Self.whole(moved["texCoord"]) ?? Self.whole(used["texCoord"]) ?? 0
+        guard let accessor = Self.whole(attributes["TEXCOORD_\(set)"]) else { return [] }
+        let n = try numbers(accessor, across: 2)
+        let offset = Self.floats(moved["offset"], 2) ?? [0, 0], scale = Self.floats(moved["scale"], 2) ?? [1, 1]
+        let r = (moved["rotation"] as? NSNumber)?.floatValue ?? 0, c = cos(r), s = sin(r)
+        return stride(from: 0, to: n.count, by: 2).map {
+            let u = Float(n[$0]) * scale[0], v = Float(n[$0 + 1]) * scale[1]
+            return SIMD2(c * u + s * v + offset[0], c * v - s * u + offset[1])
+        }
+    }
+
+    private func colors(_ accessor: Int) throws -> [SIMD4<UInt8>] {
+        let accessors = list("accessors")
+        guard accessors.indices.contains(accessor) else { throw ObjectFileError.damaged }
+        let across = accessors[accessor]["type"] as? String == "VEC3" ? 3 : 4
+        let n = try numbers(accessor, across: across)
+        return stride(from: 0, to: n.count, by: across).map {
+            ObjectFile.byte(SIMD4(Float(n[$0]), Float(n[$0 + 1]), Float(n[$0 + 2]), across == 4 ? Float(n[$0 + 3]) : 1))
         }
     }
 
@@ -229,7 +441,7 @@ struct GLB {
         let accessors = list("accessors"), views = list("bufferViews")
         guard accessors.indices.contains(accessor) else { throw ObjectFileError.damaged }
         let a = accessors[accessor]
-        guard a["sparse"] == nil, let count = Self.whole(a["count"]), a["type"] as? String == (across == 1 ? "SCALAR" : "VEC3"),
+        guard a["sparse"] == nil, let count = Self.whole(a["count"]), a["type"] as? String == (across == 1 ? "SCALAR" : "VEC\(across)"),
               let type = Self.whole(a["componentType"]), let view = Self.whole(a["bufferView"]), views.indices.contains(view),
               Self.whole(views[view]["buffer"]) ?? 0 == 0 else { throw ObjectFileError.damaged }
         guard count <= ObjectMesh.mostTriangles * 3 else { throw ObjectFileError.tooLarge }
@@ -240,7 +452,7 @@ struct GLB {
         case 5125, 5126: wide = 4
         default: throw ObjectFileError.damaged
         }
-        guard across == 3 || [5121, 5123, 5125].contains(type) else { throw ObjectFileError.damaged }
+        guard across > 1 || [5121, 5123, 5125].contains(type) else { throw ObjectFileError.damaged }
         if (views[view]["extensions"] as? [String: Any])?.keys.contains(where: { $0.contains("meshopt") }) == true { throw ObjectFileError.compressed }
         let step = Self.whole(views[view]["byteStride"]) ?? wide * across
         let start = (Self.whole(views[view]["byteOffset"]) ?? 0) + (Self.whole(a["byteOffset"]) ?? 0)

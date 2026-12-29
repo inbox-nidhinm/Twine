@@ -219,8 +219,9 @@ public enum ResolvedContent: Sendable, Equatable {
     case text(ResolvedText)
     /// `sourceTime` is the moment in the clip to show.
     case video(mediaID: UUID, sourceTime: Double, fit: VideoFit)
-    /// A 3D object, turned about its middle.
-    case model(mediaID: UUID, turn: Turn3D)
+    /// A 3D object, its turn the one at this moment. Kept out of line: few
+    /// layers are one.
+    indirect case model(ModelContent)
     case group
 }
 

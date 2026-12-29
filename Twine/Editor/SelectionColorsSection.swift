@@ -164,7 +164,7 @@ struct SelectionColorsSection: View {
         var layers = Set<UUID>(), actions = Set<UUID>()
         for place in places {
             switch place {
-            case .fill(let l, _), .stroke(let l, _), .shadow(let l, _), .textColor(let l), .textStroke(let l): layers.insert(l)
+            case .fill(let l, _), .stroke(let l, _), .shadow(let l, _), .textColor(let l), .textStroke(let l), .objectColor(let l): layers.insert(l)
             case .actionStart(let a), .actionEnd(let a): actions.insert(a)
             }
         }

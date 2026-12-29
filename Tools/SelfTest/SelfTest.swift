@@ -1240,6 +1240,20 @@ enum SelfTest {
                 if v.count == 3, let id = controller.selection.first {
                     controller.edit(id) { $0.model?.turn = Turn3D(x: v[0], y: v[1], z: v[2]) }
                 } else { log("TURN3D none") }
+            case "object":
+                // The selected 3D object's look, as its section's fields set it: object perspective|light|colour|shading V [V].
+                if let id = controller.selection.first, parts.count > 2 {
+                    let v = Double(parts[2]) ?? 0
+                    controller.edit(id) { l in
+                        switch parts[1] {
+                        case "perspective": l.model?.perspective = v / 100
+                        case "light": l.model?.light = ObjectLight(angle: v, height: parts.count > 3 ? Double(parts[3]) ?? 40 : 40)
+                        case "colour": l.model?.color = RGBA(hex: parts[2])
+                        case "shading": l.model?.shading = v / 100
+                        default: log("OBJECT unknown \(parts[1])")
+                        }
+                    }
+                } else { log("OBJECT none") }
             case "pastefigma":
                 // As Paste with a copy from the Figma plugin on the clipboard,
                 // without touching the clipboard in use.

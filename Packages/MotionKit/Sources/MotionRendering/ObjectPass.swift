@@ -5,9 +5,9 @@ import Metal
 import MotionModel
 import simd
 
-/// Draws 3D objects, each into a picture its layer shows, seen straight on
-/// with no perspective: the shape of the picture is the object's outline,
-/// so a mask of one cuts to it. One a renderer, so the layers a mask covers
+/// Draws 3D objects, each into a picture its layer shows, seen straight on:
+/// the shape of the picture is the object's outline, so a mask of one cuts
+/// to it. One a renderer, so the layers a mask covers
 /// share the one drawing of it.
 final class ObjectPass {
     /// An object drawn at one turn: what the layer shows and where, in the
@@ -56,11 +56,28 @@ final class ObjectPass {
         func empty() { free = [] }
     }
 
+    /// What a drawing of an object is for.
+    enum Kind: Hashable {
+        /// The object as itself.
+        case seen
+        /// A mask: as itself, with its see-through parts solid, so what it
+        /// masks shows whole in a tower's windows.
+        case solid
+        /// Its light and dark alone, to lie over what it masks: black where
+        /// a surface is turned from the light, as solid as it is dark, and a
+        /// little white where it is turned to it.
+        case shading
+    }
+
     private struct Key: Hashable {
         var mesh: ObjectIdentifier
         var turn: SIMD3<Double>
+        var perspective: Double
+        var light: SIMD2<Double>
+        var color: SIMD3<Double>?
         var box: SIMD2<Double>
         var pixels: Double
+        var kind: Kind
     }
 
     private struct Kept {
@@ -69,8 +86,9 @@ final class ObjectPass {
 
     private let pool = Pool()
     private var kept: [Key: Kept] = [:]
-    private var colour: MTLTexture?
-    private var depth: MTLTexture?
+    /// What the last drawing was made in, and the last shading.
+    private var plain: Samples?
+    private var shaded: Samples?
     /// How many times an object has been drawn. For the tests.
     private(set) var drawings = 0
 
@@ -81,17 +99,21 @@ final class ObjectPass {
     func letGo() {
         pool.empty()
         kept = [:]
-        colour = nil
-        depth = nil
+        plain = nil
+        shaded = nil
     }
 
-    /// `mesh` turned, standing in a box of `box` points, at `pixels` a point.
-    func picture(_ mesh: ObjectMesh, turn: Turn3D, box: Size2, pixels: Double) -> Picture? {
+    /// `mesh` as `model` has it turned, lit and coloured, standing in a box
+    /// of `box` points, at `pixels` a point.
+    func picture(_ mesh: ObjectMesh, as model: ModelContent, box: Size2, pixels: Double, kind: Kind = .seen) -> Picture? {
         guard box.width > 0, box.height > 0, pixels > 0, pixels.isFinite else { return nil }
-        let key = Key(mesh: ObjectIdentifier(mesh), turn: SIMD3(turn.x, turn.y, turn.z), box: SIMD2(box.width, box.height), pixels: pixels)
+        // Shading has no colour of the object's in it.
+        let color = kind == .shading ? nil : model.color.map { SIMD3($0.r, $0.g, $0.b) }
+        let key = Key(mesh: ObjectIdentifier(mesh), turn: SIMD3(model.turn.x, model.turn.y, model.turn.z), perspective: model.perspective,
+                      light: SIMD2(model.light.angle, model.light.height), color: color, box: SIMD2(box.width, box.height), pixels: pixels, kind: kind)
         if let picture = kept[key]?.picture { return picture }
         kept = kept.filter { $0.value.picture != nil }
-        guard let made = draw(mesh, turn: turn, box: box, pixels: pixels) else { return nil }
+        guard let made = draw(mesh, as: model, box: box, pixels: pixels, kind: kind) else { return nil }
         kept[key] = Kept(picture: made)
         return made
     }
@@ -99,18 +121,35 @@ final class ObjectPass {
     private struct Uniforms {
         /// Turns and scales the object into pixels from its middle.
         var turn: simd_float3x3
+        /// Towards the light.
+        var light: SIMD3<Float>
+        /// The colour over the file's, linear; `recolors` when there is one.
+        var color: SIMD3<Float>
         /// The middle in the picture, half its size, and how far the object
         /// reaches in depth, all in pixels.
         var middle: SIMD2<Float>
         var half: SIMD2<Float>
         var scale: Float
         var deep: Float
+        /// How much nearer to the eye a pixel towards it is.
+        var near: Float
+        var recolors: UInt32
+        var shades: UInt32
     }
 
-    private func draw(_ mesh: ObjectMesh, turn: Turn3D, box: Size2, pixels: Double) -> Picture? {
-        guard let pipeline = Self.pipeline, let state = Self.depthState, let buffer = Self.queue?.makeCommandBuffer() else { return nil }
+    private struct PaintUniforms {
+        var color: SIMD4<Float>
+        var cutoff: Float
+        var hasPicture: UInt32
+        var solid: UInt32
+    }
+
+    private func draw(_ mesh: ObjectMesh, as model: ModelContent, box: Size2, pixels: Double, kind: Kind) -> Picture? {
+        guard let programs = Self.programs, let state = Self.depthState, let over = Self.overState, let blank = Self.blank,
+              let buffer = Self.queue?.makeCommandBuffer() else { return nil }
+        let turn = model.turn, shades = kind == .shading
         let fit = mesh.fit(in: box)
-        let reach = mesh.reach(turn) * fit
+        let reach = mesh.reach(turn, perspective: model.perspective) * fit
         guard reach.x.isFinite, reach.y.isFinite else { return nil }
         // As fine as asked, unless it would be larger than allowed.
         let wide = max(reach.x * 2, 0.01), tall = max(reach.y * 2, 0.01)
@@ -119,33 +158,67 @@ final class ObjectPass {
         // object's pictures are mostly one size and used again.
         func side(_ points: Double) -> Int { (Int((points * perPoint).rounded(.up)) + 4 + 31) / 32 * 32 }
         let width = side(wide), height = side(tall)
-        guard let target = pool.take(width: width, height: height), prepare(width: width, height: height) else { return nil }
+        guard let target = pool.take(width: width, height: height), let samples = samples(width: width, height: height, shading: shades) else { return nil }
         // On the layer's own pixels, so its edges are as sharp as a shape's.
         let middle = SIMD2(box.width, box.height) / 2 * perPoint
         let left = (middle.x - Double(width) / 2).rounded(), top = (middle.y - Double(height) / 2).rounded()
         let scale = fit * perPoint
-        var u = Uniforms(turn: ObjectMesh.matrix(turn),
+        let light = model.light.direction
+        let color = model.color.map { c in
+            let v = [c.r, c.g, c.b].map { v -> Float in
+                let v = v.isFinite ? min(max(v, 0), 1) : 0
+                return Float(v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4))
+            }
+            return SIMD3(v[0], v[1], v[2])
+        }
+        var u = Uniforms(turn: ObjectMesh.matrix(turn), light: SIMD3(Float(light.x), Float(light.y), Float(light.z)), color: color ?? .zero,
                          middle: SIMD2(Float(middle.x - left), Float(middle.y - top)),
                          half: SIMD2(Float(width), Float(height)) / 2, scale: Float(scale),
-                         deep: Float(scale) * simd_length(mesh.size) / 2 * 1.01)
+                         deep: Float(scale) * simd_length(mesh.size) / 2 * 1.01,
+                         near: Float(mesh.narrowing(model.perspective) / scale), recolors: color == nil ? 0 : 1, shades: shades ? 1 : 0)
         let pass = MTLRenderPassDescriptor()
-        pass.colorAttachments[0].texture = colour
-        pass.colorAttachments[0].resolveTexture = target.texture
+        pass.colorAttachments[0].texture = samples.colour
+        pass.colorAttachments[0].resolveTexture = shades ? samples.lit : target.texture
         pass.colorAttachments[0].loadAction = .clear
         pass.colorAttachments[0].storeAction = .multisampleResolve
         pass.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 0, 0)
-        pass.depthAttachment.texture = depth
+        pass.depthAttachment.texture = samples.depth
         pass.depthAttachment.loadAction = .clear
         pass.depthAttachment.clearDepth = 1
         pass.depthAttachment.storeAction = .dontCare
         guard let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return nil }
-        encoder.setRenderPipelineState(pipeline)
-        encoder.setDepthStencilState(state)
+        encoder.setViewport(MTLViewport(originX: 0, originY: 0, width: Double(width), height: Double(height), znear: 0, zfar: 1))
         encoder.setVertexBuffer(mesh.corners, offset: 0, index: 0)
         encoder.setVertexBytes(&u, length: MemoryLayout<Uniforms>.stride, index: 1)
-        encoder.drawIndexedPrimitives(type: .triangle, indexCount: mesh.triangles * 3, indexType: .uint32,
-                                      indexBuffer: mesh.indices, indexBufferOffset: 0)
+        encoder.setFragmentBytes(&u, length: MemoryLayout<Uniforms>.stride, index: 1)
+        for run in mesh.runs {
+            let paint = mesh.paints[run.material]
+            // Shown through, the far side of a part would come and go with
+            // the order of its triangles, so nothing see-through hides what
+            // is drawn after it.
+            let through = paint.look.blends && kind == .seen
+            encoder.setRenderPipelineState(through ? programs.through : programs.solid)
+            encoder.setDepthStencilState(through ? over : state)
+            var p = PaintUniforms(color: paint.look.color, cutoff: paint.look.cutoff, hasPicture: paint.picture == nil ? 0 : 1, solid: through ? 0 : 1)
+            encoder.setFragmentBytes(&p, length: MemoryLayout<PaintUniforms>.stride, index: 2)
+            encoder.setFragmentTexture(paint.picture ?? blank, index: 0)
+            encoder.setFragmentSamplerState(Self.sampler(paint.look.edges), index: 0)
+            encoder.drawIndexedPrimitives(type: .triangle, indexCount: run.count, indexType: .uint32,
+                                          indexBuffer: mesh.indices, indexBufferOffset: run.start * MemoryLayout<UInt32>.stride)
+        }
         encoder.endEncoding()
+        if shades {
+            let last = MTLRenderPassDescriptor()
+            last.colorAttachments[0].texture = target.texture
+            last.colorAttachments[0].loadAction = .dontCare
+            last.colorAttachments[0].storeAction = .store
+            guard let encoder = buffer.makeRenderCommandEncoder(descriptor: last) else { return nil }
+            encoder.setRenderPipelineState(programs.shading)
+            encoder.setFragmentTexture(samples.lit, index: 0)
+            encoder.setFragmentBytes(&u, length: MemoryLayout<Uniforms>.stride, index: 1)
+            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+            encoder.endEncoding()
+        }
         buffer.commit()
         // Whole before the screen is handed it.
         buffer.waitUntilCompleted()
@@ -155,34 +228,90 @@ final class ObjectPass {
                                              width: Double(width) / perPoint, height: Double(height) / perPoint), pool: pool)
     }
 
-    /// The four-sample colour and depth a drawing is made in, which never
-    /// leave the GPU's own memory.
-    private func prepare(width: Int, height: Int) -> Bool {
-        if colour?.width == width, colour?.height == height { return true }
-        func made(_ format: MTLPixelFormat) -> MTLTexture? {
-            let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: width, height: height, mipmapped: false)
-            d.textureType = .type2DMultisample
-            d.sampleCount = 4
-            d.usage = .renderTarget
+    /// What a drawing is made in: four samples of colour and depth, which
+    /// never leave the GPU's own memory.
+    private struct Samples {
+        var colour: MTLTexture
+        var depth: MTLTexture
+        /// What shading is worked out from, its samples put together.
+        var lit: MTLTexture?
+
+        init?(width: Int, height: Int, lit: Bool) {
             guard let device = ObjectMesh.device else { return nil }
-            d.storageMode = device.supportsFamily(.apple1) ? .memoryless : .private
-            return device.makeTexture(descriptor: d)
+            func made(_ format: MTLPixelFormat, samples: Int) -> MTLTexture? {
+                let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: width, height: height, mipmapped: false)
+                if samples > 1 {
+                    d.textureType = .type2DMultisample
+                    d.sampleCount = samples
+                    d.usage = .renderTarget
+                    d.storageMode = device.supportsFamily(.apple1) ? .memoryless : .private
+                } else {
+                    d.usage = [.renderTarget, .shaderRead]
+                    d.storageMode = .private
+                }
+                return device.makeTexture(descriptor: d)
+            }
+            guard let colour = made(.bgra8Unorm, samples: 4), let depth = made(.depth32Float, samples: 4) else { return nil }
+            self.colour = colour
+            self.depth = depth
+            if lit {
+                guard let made = made(.bgra8Unorm, samples: 1) else { return nil }
+                self.lit = made
+            }
         }
-        colour = made(.bgra8Unorm)
-        depth = made(.depth32Float)
-        return colour != nil && depth != nil
+    }
+
+    private func samples(width: Int, height: Int, shading: Bool) -> Samples? {
+        guard shading else {
+            if plain?.colour.width != width || plain?.colour.height != height { plain = Samples(width: width, height: height, lit: false) }
+            return plain
+        }
+        // One picture large enough for every angle of a turn: a new one for
+        // each cost more than all the rest at 4K. Let go when far too large.
+        if let now = shaded?.colour, now.width >= width, now.height >= height, now.width * now.height <= 4 * width * height { return shaded }
+        func room(_ side: Int) -> Int { min((side + side / 4 + 255) / 256 * 256, Int(Self.longestSide)) }
+        shaded = Samples(width: max(room(width), width), height: max(room(height), height), lit: true)
+        return shaded
     }
 
     private static let queue = ObjectMesh.device?.makeCommandQueue()
 
-    private static let depthState: MTLDepthStencilState? = {
+    private static let depthState = depth(writes: true)
+    private static let overState = depth(writes: false)
+
+    private static func depth(writes: Bool) -> MTLDepthStencilState? {
         let d = MTLDepthStencilDescriptor()
         d.depthCompareFunction = .less
-        d.isDepthWriteEnabled = true
+        d.isDepthWriteEnabled = writes
         return ObjectMesh.device?.makeDepthStencilState(descriptor: d)
+    }
+
+    /// Stands for the picture of a material with none. Never written to.
+    nonisolated(unsafe) private static let blank: MTLTexture? = {
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm_srgb, width: 1, height: 1, mipmapped: false)
+        d.usage = .shaderRead
+        return ObjectMesh.device?.makeTexture(descriptor: d)
     }()
 
-    private static let pipeline: MTLRenderPipelineState? = {
+    /// One for each way a picture goes on past its edges, across and down.
+    private static let samplers: [MTLSamplerState?] = (0..<9).map { i in
+        let modes: [MTLSamplerAddressMode] = [.repeat, .mirrorRepeat, .clampToEdge]
+        let d = MTLSamplerDescriptor()
+        d.minFilter = .linear
+        d.magFilter = .linear
+        d.mipFilter = .linear
+        d.maxAnisotropy = 8
+        d.sAddressMode = modes[i / 3]
+        d.tAddressMode = modes[i % 3]
+        return ObjectMesh.device?.makeSamplerState(descriptor: d)
+    }
+
+    private static func sampler(_ edges: (across: ObjectMaterial.Edge, down: ObjectMaterial.Edge)) -> MTLSamplerState? {
+        func place(_ e: ObjectMaterial.Edge) -> Int { e == .repeats ? 0 : e == .mirrors ? 1 : 2 }
+        return samplers[place(edges.across) * 3 + place(edges.down)]
+    }
+
+    private static let programs: (solid: MTLRenderPipelineState, through: MTLRenderPipelineState, shading: MTLRenderPipelineState)? = {
         guard let device = ObjectMesh.device, let library = try? device.makeLibrary(source: source, options: nil) else { return nil }
         let d = MTLRenderPipelineDescriptor()
         d.vertexFunction = library.makeFunction(name: "objectVertex")
@@ -190,38 +319,111 @@ final class ObjectPass {
         d.colorAttachments[0].pixelFormat = .bgra8Unorm
         d.depthAttachmentPixelFormat = .depth32Float
         d.rasterSampleCount = 4
-        return try? device.makeRenderPipelineState(descriptor: d)
+        guard let solid = try? device.makeRenderPipelineState(descriptor: d) else { return nil }
+        let c = d.colorAttachments[0]!
+        c.isBlendingEnabled = true
+        c.sourceRGBBlendFactor = .one
+        c.sourceAlphaBlendFactor = .one
+        c.destinationRGBBlendFactor = .oneMinusSourceAlpha
+        c.destinationAlphaBlendFactor = .oneMinusSourceAlpha
+        guard let through = try? device.makeRenderPipelineState(descriptor: d) else { return nil }
+        let s = MTLRenderPipelineDescriptor()
+        s.vertexFunction = library.makeFunction(name: "shadingVertex")
+        s.fragmentFunction = library.makeFunction(name: "shadingFragment")
+        s.colorAttachments[0].pixelFormat = .bgra8Unorm
+        guard let shading = try? device.makeRenderPipelineState(descriptor: s) else { return nil }
+        return (solid, through, shading)
     }()
 
-    /// Plain light grey with one soft light from the upper left, which stays
-    /// where it is while the object turns.
+    /// Each surface in its own colour under one soft light, which stays where
+    /// it is while the object turns, and a little light from everywhere.
     private static let source = """
     #include <metal_stdlib>
     using namespace metal;
 
-    struct Corner { float3 place; float3 normal; };
-    struct Uniforms { float3x3 turn; float2 middle; float2 half_; float scale; float deep; };
-    struct VOut { float4 position [[position]]; float3 normal; };
+    struct Corner { packed_float3 place; packed_float3 normal; float2 spot; uchar4 color; };
+    struct Uniforms {
+      float3x3 turn; float3 light; float3 color; float2 middle; float2 half_; float scale; float deep; float near;
+      uint recolors; uint shades;
+    };
+    struct Paint { float4 color; float cutoff; uint hasPicture; uint solid; };
+    struct VOut { float4 position [[position]]; float3 place; float3 normal; float2 spot; float4 color; };
+
+    float3 toLinear(float3 c) { return select(pow((c + 0.055) / 1.055, 2.4), c / 12.92, c <= 0.04045); }
+    float3 srgb(float3 c) { return select(1.055 * pow(max(c, 0.0), 1.0 / 2.4) - 0.055, c * 12.92, c <= 0.0031308); }
+
+    /// How bright a surface facing `n` is, 1 square on to the light.
+    float lightOn(float3 n, float3 light) { return 0.18 + 0.82 * saturate(dot(n, light)); }
 
     vertex VOut objectVertex(uint i [[vertex_id]], const device Corner* corners [[buffer(0)]], constant Uniforms& u [[buffer(1)]]) {
       // Files have y up, layers y down.
       const float3 down = float3(1, -1, 1);
-      float3 p = u.turn * (corners[i].place * down) * u.scale;
-      float2 at = (p.xy + u.middle) / u.half_ - 1.0;
+      float3 p = u.turn * (float3(corners[i].place) * down) * u.scale;
+      // The eye is straight in front of the middle: what is nearer to it
+      // spreads out from there. Depth runs from 0 nearest to 1 farthest.
+      float w = 1.0 - p.z * u.near;
+      float2 at = p.xy / u.half_ + (u.middle / u.half_ - 1.0) * w;
       VOut out;
-      out.position = float4(at.x, -at.y, 0.5 - 0.5 * p.z / u.deep, 1.0);
-      out.normal = u.turn * (corners[i].normal * down);
+      out.position = float4(at.x, -at.y, (1.0 + u.near * u.deep) * 0.5 * (1.0 - p.z / u.deep), w);
+      out.place = p;
+      out.normal = u.turn * (float3(corners[i].normal) * down);
+      out.spot = corners[i].spot;
+      float4 c = float4(corners[i].color) / 255.0;
+      out.color = float4(toLinear(c.rgb), c.a);
       return out;
     }
 
-    fragment float4 objectFragment(VOut in [[stage_in]]) {
+    fragment float4 objectFragment(VOut in [[stage_in]], constant Uniforms& u [[buffer(1)]], constant Paint& paint [[buffer(2)]],
+                                   texture2d<float> picture [[texture(0)]], sampler edges [[sampler(0)]]) {
+      // The surface's own flat side, towards the eye: lit as the side seen,
+      // whichever way round the file has it.
+      float3 flat_ = cross(dfdx(in.place), dfdy(in.place));
+      float l = length(flat_);
+      flat_ = l > 0.0 ? flat_ / l : float3(0, 0, 1);
+      float3 eye = float3(-in.place.xy * u.near, 1.0 - in.place.z * u.near);
+      if (dot(flat_, eye) < 0.0) { flat_ = -flat_; }
       float3 n = in.normal;
-      float l = length(n);
-      n = l > 0.0 ? n / l : float3(0, 0, 1);
-      // Seen from behind, a surface is lit as its other side.
-      if (n.z < 0.0) { n = -n; }
-      float light = 0.35 + 0.65 * saturate(dot(n, normalize(float3(-0.5, -0.6, 0.7))));
-      return float4(float3(light * 0.92), 1.0);
+      l = length(n);
+      n = l > 0.0 ? n / l : flat_;
+      if (dot(n, flat_) < 0.0) { n = -n; }
+
+      float4 c = paint.color * in.color;
+      if (paint.hasPicture != 0) { c *= picture.sample(edges, in.spot); }
+      if (paint.cutoff > 0.0 && c.a < paint.cutoff) { discard_fragment(); }
+      float light = lightOn(n, u.light);
+      if (u.shades != 0) { return float4(srgb(float3(light)), 1.0); }
+      if (u.recolors != 0) { c.rgb = u.color; }
+      float a = paint.solid != 0 ? 1.0 : saturate(c.a);
+      return float4(srgb(c.rgb * light) * a, a);
+    }
+
+    struct SOut { float4 position [[position]]; };
+
+    vertex SOut shadingVertex(uint i [[vertex_id]]) {
+      SOut out;
+      out.position = float4(i == 1 ? 3.0 : -1.0, i == 2 ? 3.0 : -1.0, 0.0, 1.0);
+      return out;
+    }
+
+    /// The light and dark as black and white to lay over a picture. At the
+    /// object's edge, where the drawing is part empty, the light is the
+    /// covered part's own, and it runs one pixel past it, so the mask's soft
+    /// edge has all of it and no line of bare picture shows round the shape.
+    fragment float4 shadingFragment(SOut in [[stage_in]], constant Uniforms& u [[buffer(1)]], texture2d<float> lit [[texture(0)]]) {
+      int2 at = int2(in.position.xy), most = int2(u.half_ * 2.0) - 1;
+      float4 c = lit.read(uint2(at));
+      if (c.a <= 0.0) {
+        for (int y = -1; y <= 1; y++) {
+          for (int x = -1; x <= 1; x++) { c += lit.read(uint2(clamp(at + int2(x, y), int2(0), most))); }
+        }
+      }
+      if (c.a <= 0.0) { return float4(0.0); }
+      // Left as it is: a surface between facing the viewer and facing the
+      // light. Mostly darkened, as white laid over a picture is a haze.
+      float seen = c.r / c.a, facing = srgb(float3(max(lightOn(float3(0, 0, 1), u.light), 0.3))).r;
+      float plain = mix(facing, 1.0, 0.5);
+      if (seen <= plain) { return float4(0.0, 0.0, 0.0, 1.0 - seen / plain); }
+      return float4(0.14 * (seen - plain) / max(1.0 - plain, 0.001));
     }
     """
 }

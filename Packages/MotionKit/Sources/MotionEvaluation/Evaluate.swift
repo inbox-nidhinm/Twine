@@ -509,8 +509,9 @@ private func resolve(_ layer: Layer, state: LayerState, parent: UUID?, pictures:
         content = .video(mediaID: video.mediaID, sourceTime: state.sourceTime ?? 0, fit: video.fit)
     case .audio:
         return nil
-    case .model(let model):
-        content = .model(mediaID: model.mediaID, turn: state.turn.turn ?? model.turn)
+    case .model(var model):
+        if let turn = state.turn.turn { model.turn = turn }
+        content = .model(model)
     case .group(let group):
         content = .group
         clips = group.clipsContent

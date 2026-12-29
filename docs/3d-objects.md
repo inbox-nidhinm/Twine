@@ -1,6 +1,6 @@
 # 3D objects: scope
 
-29 December 2026. Milestone 1 is built and waits for the user's verdict; how it works is in `decisions/objects.md`. The plan as it was agreed: The user's request: import 3D objects, animate them (rotate, scale and the rest), and use one as a mask whose picture or video stays still while the object turns.
+29 December 2026. Milestone 1 is done, and milestone 2 is built and waits for the user's verdict (Perspective is called Depth in the app); how it works is in `decisions/objects.md`. The plan as it was agreed: The user's request: import 3D objects, animate them (rotate, scale and the rest), and use one as a mask whose picture or video stays still while the object turns.
 
 ## What you would do in Twine
 

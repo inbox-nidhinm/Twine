@@ -668,6 +668,11 @@ public final class CoreAnimationRenderer: SceneRenderer {
                 made.node.setObjectPixels(objectPixels(of: source, in: scene))
             }
             made.update(source, mask: mask, bounds: node.container.bounds, media: media)
+            if case .model(let model) = source.content, model.shading > 0 {
+                node.setObjectShading(model, size: source.size, transform: mask.transform, pixels: made.node.objectPixels, media: media)
+            } else {
+                node.setObjectShading(nil, media: media)
+            }
             if node.container.mask !== made.root { node.container.mask = made.root }
             masked.insert(resolved.id)
         }
@@ -675,7 +680,10 @@ public final class CoreAnimationRenderer: SceneRenderer {
         // can still wear one.
         for id in masks.keys where !masked.contains(id) {
             masks[id] = nil
-            if let node = nodes[id], node.container.mask != nil { node.container.mask = nil }
+            if let node = nodes[id] {
+                if node.container.mask != nil { node.container.mask = nil }
+                node.setObjectShading(nil, media: media)
+            }
         }
     }
 
@@ -744,6 +752,8 @@ private final class MaskNode {
             root.filters = luminance ? Blending.luminanceToAlpha().map { [$0] } : nil
         }
         root.frame = bounds
+        // By its brightness, a see-through part counts as it looks.
+        node.setObjectKind(luminance ? .seen : .solid)
         node.update(source, media: media)
         node.container.transform = mask.transform.caTransform
     }
@@ -894,7 +904,12 @@ final class Node {
     /// it shows; and how many pixels a point it is drawn at.
     var objects: ObjectPass?
     private var object: ObjectPass.Picture?
-    private var objectPixels = 0.0
+    fileprivate private(set) var objectPixels = 0.0
+    /// What the object is drawn for.
+    private var objectKind = ObjectPass.Kind.seen
+    /// The light and dark of the 3D object that masks this layer, over all
+    /// it draws (`setObjectShading`).
+    private var objectShading: (layer: CALayer, picture: ObjectPass.Picture?, transform: Projective)?
     /// The object's file is still being read: looked at again when it comes.
     private var awaitsObject = false
 
@@ -902,6 +917,8 @@ final class Node {
         for paint in paintLayers { paint.letGoOfPicture() }
         mediaLayer?.contents = nil
         object = nil
+        objectShading?.layer.removeFromSuperlayer()
+        objectShading = nil
         last = nil
     }
     /// While a text preset moves a text's letters, words or lines one by
@@ -969,6 +986,12 @@ final class Node {
     func setObjectPixels(_ pixels: Double) {
         guard pixels != objectPixels else { return }
         objectPixels = pixels
+        last = nil
+    }
+
+    func setObjectKind(_ kind: ObjectPass.Kind) {
+        guard kind != objectKind else { return }
+        objectKind = kind
         last = nil
     }
 
@@ -1129,9 +1152,9 @@ final class Node {
             // and made a picture for nothing to show (a clip waiting off
             // stage for its turn, or after it). It is read when it shows.
             if layer.opacity > 0 { updateMedia(media?.videoFrame(id, at: time), size: layer.size, fit: fit) }
-        case .model(let id, let turn):
+        case .model(let model):
             if !signature.isEmpty { clearPaint() }
-            if layer.opacity > 0 { updateObject(id, turn: turn, size: layer.size, media: media) }
+            if layer.opacity > 0 { updateObject(model, size: layer.size, media: media) }
         }
         if case .text = layer.content {} else if !textLayers.isEmpty { clearText() }
         switch layer.content {
@@ -1431,9 +1454,9 @@ final class Node {
     /// The object as it is turned, reaching past the layer's box where the
     /// turn makes it wider. A grey box stands for a missing file, as for a
     /// video.
-    private func updateObject(_ id: UUID, turn: Turn3D, size: Size2, media: MediaProvider?) {
-        let mesh = media?.object(id)
-        awaitsObject = mesh == nil && media?.isBeingRead(id) == true
+    private func updateObject(_ model: ModelContent, size: Size2, media: MediaProvider?) {
+        let mesh = media?.object(model.mediaID)
+        awaitsObject = mesh == nil && media?.isBeingRead(model.mediaID) == true
         guard let mesh else {
             object = nil
             updateMedia(nil, size: size, fit: .fit)
@@ -1442,7 +1465,7 @@ final class Node {
         }
         // Held until the layer shows the next one.
         let before = object
-        object = objects?.picture(mesh, turn: turn, box: size, pixels: max(objectPixels, 0.05))
+        object = objects?.picture(mesh, as: model, box: size, pixels: max(objectPixels, 0.05), kind: objectKind)
         updateMedia(nil, size: size, fit: .fit)
         guard let mediaLayer else { return }
         mediaLayer.backgroundColor = nil
@@ -1453,6 +1476,45 @@ final class Node {
         mediaLayer.transform = flipsContents ? CATransform3DMakeScale(1, -1, 1) : CATransform3DIdentity
         mediaLayer.contents = object.surface
         withExtendedLifetime(before) {}
+    }
+
+    /// Lays the light and dark of the 3D object masking this layer over all
+    /// it draws; nil takes it away. Each layer a mask covers is shaded on
+    /// its own and only where it draws (`sourceAtop`), which comes to the
+    /// same as shading them all together. `transform` is from the object's
+    /// space into this layer's. Called after `update`, on every frame.
+    fileprivate func setObjectShading(_ model: ModelContent?, size: Size2 = Size2(0, 0), transform: Projective = .identity, pixels: Double = 1,
+                                      media: MediaProvider?) {
+        guard let model, model.shading > 0, let mesh = media?.object(model.mediaID),
+              let picture = objects?.picture(mesh, as: model, box: size, pixels: max(pixels, 0.05), kind: .shading),
+              let filter = PrivateFilter.make("sourceAtop") else {
+            objectShading?.layer.removeFromSuperlayer()
+            objectShading = nil
+            return
+        }
+        let made = objectShading ?? {
+            let l = CALayer()
+            l.anchorPoint = .zero
+            l.actions = Self.noActions
+            l.compositingFilter = filter
+            // Over everything else, whatever is put in after it.
+            l.zPosition = 1
+            return (l, nil, .identity)
+        }()
+        if made.picture !== picture || made.transform != transform {
+            let frame = picture.frame
+            made.layer.bounds = CGRect(origin: .zero, size: frame.size)
+            var place = CATransform3DMakeTranslation(frame.minX, frame.minY + (flipsContents ? frame.height : 0), 0)
+            if flipsContents { place = CATransform3DScale(place, 1, -1, 1) }
+            made.layer.transform = CATransform3DConcat(place, transform.caTransform)
+            if made.picture !== picture { made.layer.contents = picture.surface }
+        }
+        let strength = Float(min(model.shading, 1))
+        if made.layer.opacity != strength { made.layer.opacity = strength }
+        objectShading = (made.layer, picture, transform)
+        // Setting the layer's own sublayers, or wrapping them in copies for
+        // motion blur, leaves this one out or takes it along.
+        if made.layer.superlayer !== container { container.addSublayer(made.layer) }
     }
 
     private func clearText() {

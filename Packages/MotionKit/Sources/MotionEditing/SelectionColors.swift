@@ -19,6 +19,8 @@ public enum SelectionColors {
         case stroke(layer: UUID, id: UUID)
         case textColor(layer: UUID)
         case textStroke(layer: UUID)
+        /// A 3D object's colour over its file's own.
+        case objectColor(layer: UUID)
         /// A drop or inner shadow's colour.
         case shadow(layer: UUID, id: UUID)
         /// An action's starting value.
@@ -97,7 +99,9 @@ public enum SelectionColors {
                 if let stroke = text.stroke {
                     add(stroke.paint, at: .textStroke(layer: id), drawn: stroke.isEnabled)
                 }
-            case .video, .audio, .model: break
+            case .model(let model):
+                if let color = model.color { add(color, at: .objectColor(layer: id), drawn: true) }
+            case .video, .audio: break
             }
             for effect in layer.effects {
                 switch effect.kind {
@@ -183,6 +187,12 @@ public enum SelectionColors {
                     guard case .text(var t) = l.content else { return }
                     t.color = recolor(t.color)
                     l.content = .text(t)
+                }
+                if found { changedLayers.insert(layer) }
+            case .objectColor(let layer):
+                let found = p.updateLayer(layer) { l in
+                    guard let color = l.model?.color else { return }
+                    l.model?.color = recolor(color)
                 }
                 if found { changedLayers.insert(layer) }
             case .textStroke(let layer):

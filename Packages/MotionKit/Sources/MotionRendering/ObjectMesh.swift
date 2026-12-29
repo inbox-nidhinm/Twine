@@ -1,3 +1,5 @@
+import Accelerate
+import CoreGraphics
 import Foundation
 import Metal
 import MotionModel
@@ -8,10 +10,27 @@ import simd
 /// y up and z towards the viewer. Never changed once made, so an export's
 /// thread and the main thread can share one.
 public final class ObjectMesh: @unchecked Sendable {
-    /// Each corner's place and the way its surface faces.
+    /// Each corner's place, the way its surface faces, where it is on its
+    /// material's picture and its own colour.
     struct Corner {
-        var place: SIMD3<Float>
-        var normal: SIMD3<Float>
+        var place: MTLPackedFloat3
+        var normal: MTLPackedFloat3
+        var spot: SIMD2<Float>
+        /// As sRGB, a byte each, red first.
+        var color: SIMD4<UInt8>
+    }
+
+    /// The triangles of one material, together in `indices`.
+    struct Run {
+        var material: Int
+        var start: Int
+        var count: Int
+    }
+
+    /// A material as it is drawn.
+    struct Paint {
+        var look: ObjectMaterial
+        var picture: MTLTexture?
     }
 
     /// The box round it: how wide, tall and deep it is, seen from the front.
@@ -19,6 +38,8 @@ public final class ObjectMesh: @unchecked Sendable {
     public let triangles: Int
     let corners: MTLBuffer
     let indices: MTLBuffer
+    let runs: [Run]
+    let paints: [Paint]
 
     /// The most triangles an object may have, all its parts together: past
     /// this a turning object no longer keeps up with playback.
@@ -28,7 +49,12 @@ public final class ObjectMesh: @unchecked Sendable {
 
     /// `normals` empty, or with none for a corner, has each such corner face
     /// as the triangles round it do.
-    init(places: [SIMD3<Float>], normals: [SIMD3<Float>], indices: [UInt32]) throws {
+    ///
+    /// `spots` and `colors` may be empty or short: the rest are at zero and
+    /// white. `parts` says which triangles are of which material, by place
+    /// in `materials`; those in none are Twine's plain grey.
+    init(places: [SIMD3<Float>], normals: [SIMD3<Float>], indices: [UInt32], spots: [SIMD2<Float>] = [], colors: [SIMD4<UInt8>] = [],
+         parts: [(material: Int, count: Int)] = [], materials: [ObjectMaterial] = [], pictures: [CGImage] = []) throws {
         guard let device = Self.device, !places.isEmpty, indices.count >= 3 else { throw ObjectFileError.empty }
         var low = SIMD3<Float>(repeating: .infinity), high = SIMD3<Float>(repeating: -.infinity)
         // The box round what is drawn: a corner no triangle uses is not seen.
@@ -41,24 +67,55 @@ public final class ObjectMesh: @unchecked Sendable {
         }
         let size = high - low, middle = low + size / 2
         guard size.max() > 0, size.max().isFinite else { throw ObjectFileError.empty }
-        var corners = places.map { Corner(place: $0 - middle, normal: .zero) }
-        for i in 0..<Swift.min(normals.count, corners.count) { corners[i].normal = normals[i] }
-        let facing = corners.map { let l = simd_length_squared($0.normal); return l.isFinite && l > 1e-12 }
+        var faces = places.indices.map { $0 < normals.count ? normals[$0] : .zero }
+        let facing = faces.map { let l = simd_length_squared($0); return l.isFinite && l > 1e-12 }
         if facing.contains(false) {
-            for i in corners.indices where !facing[i] { corners[i].normal = .zero }
+            for i in faces.indices where !facing[i] { faces[i] = .zero }
             for t in stride(from: 0, to: indices.count - 2, by: 3) {
                 let (a, b, c) = (Int(indices[t]), Int(indices[t + 1]), Int(indices[t + 2]))
                 // As long as the triangle is large, so large ones count more.
-                let n = simd_cross(corners[b].place - corners[a].place, corners[c].place - corners[a].place)
-                for i in [a, b, c] where !facing[i] { corners[i].normal += n }
+                let n = simd_cross(places[b] - places[a], places[c] - places[a])
+                for i in [a, b, c] where !facing[i] { faces[i] += n }
             }
         }
+        func packed(_ v: SIMD3<Float>) -> MTLPackedFloat3 { MTLPackedFloat3Make(v.x, v.y, v.z) }
+        let corners = places.indices.map { i in
+            Corner(place: packed(places[i] - middle), normal: packed(faces[i]), spot: i < spots.count ? spots[i] : .zero,
+                   color: i < colors.count ? colors[i] : SIMD4(repeating: 255))
+        }
+        // One material's triangles together, however many parts they came
+        // in, so a file of a thousand parts is still a few drawings; the
+        // see-through ones last, over the rest.
+        var looks = materials
+        var sorted: [Int: [Range<Int>]] = [:], at = 0
+        for part in parts {
+            let end = Swift.min(at + part.count, indices.count)
+            let material = looks.indices.contains(part.material) ? part.material : materials.count
+            sorted[material, default: []].append(at..<end)
+            at = end
+        }
+        if at < indices.count { sorted[materials.count, default: []].append(at..<indices.count) }
+        if sorted[materials.count] != nil { looks.append(.plain) }
+        var order: [UInt32] = [], runs: [Run] = []
+        order.reserveCapacity(indices.count)
+        for material in sorted.keys.sorted(by: { (looks[$0].blends ? 1 : 0, $0) < (looks[$1].blends ? 1 : 0, $1) }) {
+            let start = order.count
+            for range in sorted[material] ?? [] { order += indices[range] }
+            if order.count > start { runs.append(Run(material: material, start: start, count: order.count - start)) }
+        }
         guard let cornerBuffer = device.makeBuffer(bytes: corners, length: corners.count * MemoryLayout<Corner>.stride),
-              let indexBuffer = device.makeBuffer(bytes: indices, length: indices.count * MemoryLayout<UInt32>.stride)
+              let indexBuffer = device.makeBuffer(bytes: order, length: order.count * MemoryLayout<UInt32>.stride)
         else { throw ObjectFileError.tooLarge }
         self.size = size
         self.corners = cornerBuffer
         self.indices = indexBuffer
+        self.runs = runs
+        var made: [Int: MTLTexture] = [:]
+        paints = looks.map { look in
+            guard let i = look.picture, pictures.indices.contains(i) else { return Paint(look: look) }
+            if made[i] == nil { made[i] = ObjectPicture.texture(pictures[i], most: ObjectPicture.longestSide(of: pictures.count)) }
+            return Paint(look: look, picture: made[i])
+        }
         triangles = indices.count / 3
     }
 
@@ -79,12 +136,26 @@ public final class ObjectMesh: @unchecked Sendable {
         return fit.isFinite ? fit : min(box.width, box.height) / Double(max(size.z, .leastNormalMagnitude))
     }
 
+    /// How much nearer, in shares of the way to the eye, a unit towards the
+    /// viewer is: 0 with no perspective. At most the eye is half as far
+    /// again as the object's farthest corner from its middle, so no part of
+    /// it ever reaches the eye, however it is turned.
+    func narrowing(_ perspective: Double) -> Double {
+        let p = perspective.isFinite ? min(max(perspective, 0), 1) : 0
+        return p / (1.5 * Double(max(simd_length(size) / 2, .leastNormalMagnitude)))
+    }
+
     /// How far from the middle it reaches across and down once turned, in
     /// its own units.
-    func reach(_ turn: Turn3D) -> SIMD2<Double> {
-        let m = Self.matrix(turn), h = size / 2
-        let r = simd_abs(m.columns.0) * h.x + simd_abs(m.columns.1) * h.y + simd_abs(m.columns.2) * h.z
-        return SIMD2(Double(r.x), Double(r.y))
+    func reach(_ turn: Turn3D, perspective: Double = 0) -> SIMD2<Double> {
+        let m = Self.matrix(turn), h = size / 2, near = narrowing(perspective)
+        var reach = SIMD2<Double>(0, 0)
+        for i in 0..<8 {
+            let corner = m * SIMD3(i & 1 == 0 ? -h.x : h.x, i & 2 == 0 ? -h.y : h.y, i & 4 == 0 ? -h.z : h.z)
+            let away = max(1 - Double(corner.z) * near, 0.01)
+            reach = max(reach, SIMD2(abs(Double(corner.x)), abs(Double(corner.y))) / away)
+        }
+        return reach
     }
 
     /// The turn, in the layer's own space (y down, z towards the viewer),
@@ -108,4 +179,65 @@ public enum ObjectFileError: Error, Equatable {
     case unreadable, damaged, empty, tooLarge
     /// Packed in a way Twine does not read (Draco, meshopt).
     case compressed
+}
+
+/// How a part of an object looks: its colour and picture. How shiny or
+/// rough it is is not kept, as nothing is reflected in it.
+struct ObjectMaterial: Equatable {
+    /// Red, green and blue as light adds up (linear), and how solid it is.
+    var color: SIMD4<Float>
+    /// Its picture, by place in the file's list.
+    var picture: Int?
+    /// See-through where its opacity says; otherwise solid throughout.
+    var blends = false
+    /// Not drawn at all where its opacity is under this, as leaves are.
+    var cutoff: Float = 0
+    /// What the picture does past its edges, across and down.
+    var edges: (across: Edge, down: Edge) = (.repeats, .repeats)
+
+    enum Edge { case repeats, mirrors, holds }
+
+    /// Light grey, for what has no look of its own.
+    static let plain = ObjectMaterial(color: SIMD4(0.827, 0.827, 0.827, 1))
+
+    static func == (a: ObjectMaterial, b: ObjectMaterial) -> Bool {
+        a.color == b.color && a.picture == b.picture && a.blends == b.blends && a.cutoff == b.cutoff && a.edges == b.edges
+    }
+}
+
+/// Puts an object's pictures on the GPU.
+enum ObjectPicture {
+    /// The longest side a picture is kept at, by how many the object has: a
+    /// file with a hundred of them would otherwise take gigabytes.
+    static func longestSide(of count: Int) -> Int { count <= 4 ? 4096 : count <= 16 ? 2048 : 1024 }
+
+    private static let queue = ObjectMesh.device?.makeCommandQueue()
+
+    /// `image`, its longer side at most `most`, with its smaller copies, for
+    /// parts seen small or slanting.
+    /// Colour and opacity are kept apart, as the files have them.
+    static func texture(_ image: CGImage, most: Int) -> MTLTexture? {
+        let longest = max(image.width, image.height, 1), kept = min(longest, most)
+        let width = max(image.width * kept / longest, 1), height = max(image.height * kept / longest, 1)
+        guard let device = ObjectMesh.device,
+              let srgb = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: srgb,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue), let data = context.data else { return nil }
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        var pixels = vImage_Buffer(data: data, height: vImagePixelCount(height), width: vImagePixelCount(width), rowBytes: width * 4)
+        vImageUnpremultiplyData_RGBA8888(&pixels, &pixels, vImage_Flags(kvImageNoFlags))
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm_srgb, width: width, height: height, mipmapped: true)
+        d.usage = .shaderRead
+        d.storageMode = device.hasUnifiedMemory ? .shared : .managed
+        guard let texture = device.makeTexture(descriptor: d) else { return nil }
+        texture.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0, withBytes: data, bytesPerRow: width * 4)
+        if texture.mipmapLevelCount > 1, let buffer = queue?.makeCommandBuffer(), let blit = buffer.makeBlitCommandEncoder() {
+            blit.generateMipmaps(for: texture)
+            blit.endEncoding()
+            buffer.commit()
+            buffer.waitUntilCompleted()
+        }
+        return texture
+    }
 }

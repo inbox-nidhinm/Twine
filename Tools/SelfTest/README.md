@@ -80,6 +80,7 @@ Separate steps with `;`. Prefix a mouse or key step with held keys: `shift+`, `c
 | `offers` | Logs what Add Action and Add Preset offer for the selection |
 | `usemask` | Object > Use as Mask on the selection |
 | `turn3d X Y Z` | Turns the selected 3D object as designed, as its fields do |
+| `object perspective V`, `object light ANGLE HEIGHT`, `object colour HEX` (anything else for the file's own), `object shading V` | Sets the selected 3D object's look, as its fields do; the numbers are what the fields show |
 | `add KIND` | Adds an action by its kind's name (`move`, `path`, `volume`...), as the Add Action menu does |
 | `warp SX SY TX TY` | Sets the selected layer's skew and tilt, as the Layer fields do |
 | `template KIND`, `tset KEY VALUE`, `tsplit`, `render NAME` | Adds a template by its id (`ring-stream`, `globe`...) with the selected pictures in its slots, logging `TEMPLATE` with its slots, cards and bar; sets one of the selected template's settings (a number, or a choice's key); Split into Layers, logging `SPLIT`; draws the composition as it shows now, through the export renderer, into `NAME.png`, which needs no screen (window shots fail while the Mac is locked) |

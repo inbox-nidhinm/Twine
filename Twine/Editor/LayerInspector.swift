@@ -906,6 +906,29 @@ private struct ObjectSection: View {
                     Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
                 }
                 .holdsButtonColumn()
+                // The name a Tilt action has for the same thing.
+                LabeledRow(label: "Depth") {
+                    UnitField(value: model.perspective * 100, decimals: 0, suffix: "%", accepts: { $0 >= 0 && $0 <= 100 }) { v in
+                        controller.edit(layer.id) { $0.model?.perspective = v / 100 }
+                    }
+                    .accessibilityLabel("Depth")
+                }
+                .holdsButtonColumn()
+                LabeledRow(label: "Light") {
+                    HStack(spacing: Theme.space8) {
+                        UnitField(value: model.light.angle, decimals: 0, suffix: "°") { v in
+                            controller.edit(layer.id) { $0.model?.light.angle = v }
+                        }
+                        .tip("Light angle")
+                        UnitField(value: model.light.height, decimals: 0, suffix: "°", accepts: { $0 >= 0 && $0 <= 90 }) { v in
+                            controller.edit(layer.id) { $0.model?.light.height = v }
+                        }
+                        .tip("Light height")
+                    }
+                }
+                .holdsButtonColumn()
+                // A mask that counts only what it covers has no colour to show.
+                if !layer.isMask || layer.masksByLuminance { colorRows }
                 PanelButton(title: "Replace…") { controller.replaceMedia(of: layer.id) }
             }
             .gridBody()
@@ -913,10 +936,41 @@ private struct ObjectSection: View {
         .padding(.bottom, Theme.panelPad)
     }
 
+    /// The file's own colours, or one over them all.
+    @ViewBuilder private var colorRows: some View {
+        LabeledRow(label: "Colour") {
+            SegmentRow(selection: model.color != nil, options: [false, true], title: { $0 ? "Custom" : "Original" }) { custom in
+                guard custom != (model.color != nil) else { return }
+                controller.edit(layer.id) { $0.model?.color = custom ? .white : nil }
+            }
+        }
+        .holdsButtonColumn()
+        if let color = model.color {
+            HStack(spacing: Theme.space6) {
+                ColorWell(color: color, size: Theme.control, onChange: { c in
+                    guard var now = controller.project.layer(withID: layer.id) else { return }
+                    now.model?.color = c.solid
+                    controller.update([now])
+                }, onBegin: { controller.begin("Colour") }, onEnd: { controller.end() })
+                HexField(color: color) { c in controller.edit(layer.id) { $0.model?.color = c.solid } }
+            }
+            .holdsButtonColumn()
+        }
+    }
+
     private func turn(_ axis: TurnAxis) -> some View {
         UnitField(unit: axis.name, name: "Turn \(axis.name)", value: model.turn[keyPath: axis.path], decimals: 1, suffix: "°") { v in
             controller.edit(layer.id) { $0.model?.turn[keyPath: axis.path] = v }
         }
+    }
+}
+
+private extension RGBA {
+    /// With nothing showing through: an object's opacity is its layer's.
+    var solid: RGBA {
+        var c = self
+        c.a = 1
+        return c
     }
 }
 
@@ -1427,6 +1481,17 @@ private struct MaskSection: View {
                 controller.edit(layer.id) { $0.masksByLuminance = byLuminance }
             }
             .tip("Mask type")
+            .gridBody()
+            if let model = layer.model {
+                LabeledRow(label: "Shading") {
+                    UnitField(value: model.shading * 100, decimals: 0, suffix: "%", accepts: { $0 >= 0 && $0 <= 100 }) { v in
+                        controller.edit(layer.id) { $0.model?.shading = v / 100 }
+                    }
+                    .accessibilityLabel("Shading")
+                }
+                .holdsButtonColumn()
+                .gridBody()
+            }
         }
         .sectionPadding()
     }

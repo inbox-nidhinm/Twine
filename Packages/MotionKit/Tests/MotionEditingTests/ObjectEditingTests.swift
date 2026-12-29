@@ -11,8 +11,8 @@ import MotionEvaluation
     }
 
     private func turn(_ project: Project, at time: Double) -> Turn3D? {
-        guard case .model(_, let turn)? = evaluate(project, at: time).layers.first?.content else { return nil }
-        return turn
+        guard case .model(let model)? = evaluate(project, at: time).layers.first?.content else { return nil }
+        return model.turn
     }
 
     @Test func rotate3DAddsUpAndChains() throws {
@@ -61,6 +61,31 @@ import MotionEvaluation
         #expect(try version(data) == 17)
         // One with none still opens in the Twine before.
         #expect(try version(ProjectFormat.encode(Project())) == 15)
+    }
+
+    @Test func theLookIsKeptAndLeftOutWhenPlain() throws {
+        let look = ModelContent(mediaID: UUID(), turn: Turn3D(y: 3), perspective: 0.4, light: ObjectLight(angle: 90, height: 10), color: RGBA(hex: "E8762D"), shading: 0.5)
+        #expect(try JSONDecoder().decode(ModelContent.self, from: JSONEncoder().encode(look)) == look)
+        // One from before there was any of it, and one with nothing set.
+        let plain = ModelContent(mediaID: UUID()), data = try JSONEncoder().encode(plain)
+        #expect((try JSONSerialization.jsonObject(with: data) as? [String: Any])?.keys.sorted() == ["mediaID"])
+        #expect(try JSONDecoder().decode(ModelContent.self, from: data) == plain)
+        // The light is where its angles say, y running down.
+        let above = ObjectLight(angle: 0, height: 0).direction, right = ObjectLight(angle: 90, height: 0).direction, front = ObjectLight(angle: 12, height: 90).direction
+        #expect(above.y < -0.999 && right.x > 0.999 && front.z > 0.999)
+        let broken = ObjectLight(angle: .nan, height: .infinity).direction
+        #expect(broken.x.isFinite && broken.y.isFinite && broken.z.isFinite)
+    }
+
+    @Test func itsColourIsOneOfTheSelectionsAndTheDocuments() throws {
+        var tower = object()
+        #expect(SelectionColors.entries(in: Project(layers: [tower]), under: [tower.id]).isEmpty)
+        tower.model?.color = RGBA(hex: "E8762D")
+        var project = Project(layers: [tower])
+        #expect(project.documentColors(limit: 9).contains(RGBA(hex: "E8762D")!))
+        let entry = try #require(SelectionColors.entries(in: project, under: [tower.id]).first)
+        try #require(SelectionColors.setting(entry.places, to: RGBA(hex: "112233")!, in: project)).apply(to: &project)
+        #expect(project.layers[0].model?.color == RGBA(hex: "112233"))
     }
 
     @Test func theObjectIsTheMaskWhereverItIs() throws {
