@@ -50,6 +50,7 @@ final class EditorController {
         for asset in project.media where asset.kind == .image {
             sizes[asset.id] = (asset.pixelWidth ?? 0) * (asset.pixelHeight ?? 0) * 4
         }
+        media.readObjectsAhead(objectsInUse)
         guard !sizes.isEmpty else { return }
         var wanted: [UUID] = []
         var seen = Set<UUID>()
@@ -62,6 +63,14 @@ final class EditorController {
             }
         }
         media.readAhead(wanted)
+    }
+
+    /// The files of the 3D objects the project's layers show.
+    private var objectsInUse: Set<UUID> {
+        guard project.hasModels else { return [] }
+        var ids = Set<UUID>()
+        project.forEachLayer { if let model = $0.model { ids.insert(model.mediaID) } }
+        return ids
     }
 
     /// Lets go of every picture and video frame held for the canvas, and
@@ -484,6 +493,7 @@ final class EditorController {
         var commands: [EditorCommand] = []
         var added: [UUID] = []
         var skipped: [String] = []
+        var refusal: String?
         var oversized: [String] = []
         let composition = project.composition
         let center = point ?? Vec2(Double(composition.width) / 2, Double(composition.height) / 2)
@@ -503,7 +513,11 @@ final class EditorController {
                 }
             } else {
                 if MediaImport.isOversizedPicture(url) { oversized.append(url.lastPathComponent); continue }
-                guard var described = await MediaImport.describe(url) else { skipped.append(url.lastPathComponent); continue }
+                guard var described = await MediaImport.describe(url) else {
+                    skipped.append(url.lastPathComponent)
+                    if refusal == nil { refusal = await MediaImport.refusal(url) }
+                    continue
+                }
                 if let existing = known.first(where: { $0.contentHash == described.contentHash }) {
                     described = existing
                 } else {
@@ -518,7 +532,7 @@ final class EditorController {
                                            fitting: composition.size, name: name)
             offset += 20
             commands.append(.insertLayers([layer], parentID: nil, index: nil))
-            if asset.kind != .image {
+            if asset.kind == .video || asset.kind == .audio {
                 let start = editor.mode == .animate ? frameRate.snapped(editor.time) : 0
                 let play = Action(target: layer.id, start: start,
                                   duration: max(frameRate.snapped(asset.duration ?? 1), frameRate.frameDuration),
@@ -534,7 +548,7 @@ final class EditorController {
         defer {
             var notes: [String] = []
             if let first = skipped.first {
-                notes.append("Couldn't open \(first)\(skipped.count > 1 ? " and \(skipped.count - 1) more" : "").")
+                notes.append(skipped.count == 1 && refusal != nil ? refusal! : "Couldn't open \(first)\(skipped.count > 1 ? " and \(skipped.count - 1) more" : "").")
             }
             if !oversized.isEmpty { notes.append(MediaImport.oversizedNotice(oversized)) }
             if !notes.isEmpty { editor.showNotice(notes.joined(separator: " ")) }
@@ -583,12 +597,12 @@ final class EditorController {
         let work = editor.beginWork("Importing \(url.lastPathComponent)", after: 0.4)
         guard let document, let described = await MediaImport.describe(url) else {
             editor.finishWork(work, done: nil)
-            editor.showNotice("Couldn't open \(url.lastPathComponent).")
+            editor.showNotice(await MediaImport.refusal(url))
             return nil
         }
         guard described.kind == kind else {
             editor.finishWork(work, done: nil)
-            editor.showNotice("\(url.lastPathComponent) isn't a \(kind == .video ? "video" : kind == .audio ? "sound" : "picture").")
+            editor.showNotice("\(url.lastPathComponent) isn't a \(kind == .video ? "video" : kind == .audio ? "sound" : kind == .model ? "3D object" : "picture").")
             return nil
         }
         if let existing = project.media.first(where: { $0.contentHash == described.contentHash }) {
@@ -639,8 +653,26 @@ final class EditorController {
         guard let layer = project.layer(withID: id) else { return }
         if case .video = layer.content {
             chooseFile([.movie]) { [weak self] url in self?.replaceMedia(of: id, with: url) }
+        } else if layer.model != nil {
+            chooseFile(MediaImport.objectTypes) { [weak self] url in self?.replaceObject(of: id, with: url) }
         } else if layer.picture != nil {
             chooseFile([.image]) { [weak self] url in self?.replaceMedia(of: id, with: url) }
+        }
+    }
+
+    /// Another object in the layer's place, as tall as the one before, with
+    /// its turn and every action kept.
+    private func replaceObject(of id: UUID, with url: URL) {
+        Task { @MainActor in
+            guard let (asset, isNew) = await bringIn(url, as: .model), var layer = project.layer(withID: id), layer.model != nil else { return }
+            layer.model?.mediaID = asset.id
+            if let w = asset.pixelWidth, let h = asset.pixelHeight, h > 0 {
+                let kept = layer.keepsProportions
+                layer.keepsProportions = false
+                layer = layer.resized(toWidth: (layer.size.height * Double(w) / Double(h)).rounded())
+                layer.keepsProportions = kept
+            }
+            perform(.batch((isNew ? [.addMedia(asset)] : []) + [.updateLayers([layer])], name: "Replace Object"))
         }
     }
 
@@ -1603,7 +1635,7 @@ final class EditorController {
         let ids = topmost(selectedLayers).map(\.id)
         guard !ids.isEmpty else { return }
         do {
-            let back = ids.min { (project.location(of: $0)?.index ?? 0) < (project.location(of: $1)?.index ?? 0) }
+            let back = Masking.mask(of: ids, in: project)
             guard perform(try Masking.useAsMask(ids, in: project)) else { return }
             if ids.count > 1, let back, let group = project.location(of: back)?.parentID { editor.selection = [group] }
         } catch Masking.Refusal.cannotMask {

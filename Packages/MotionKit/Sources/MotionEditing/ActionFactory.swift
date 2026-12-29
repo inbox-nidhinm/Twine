@@ -9,6 +9,8 @@ public enum ActionFactory {
     public static let defaultDuration = 0.5
     /// How long a new Counter runs.
     public static let counterDuration = 2.0
+    /// How long a new Rotate 3D runs: a whole turn in half a second is a blur.
+    public static let turnDuration = 4.0
     /// How long a new Volume fade runs: a sound cut in half a second sounds
     /// clipped.
     public static let fadeDuration = 1.0
@@ -70,6 +72,10 @@ public enum ActionFactory {
             // to resize.
             return transform.filter { $0 != .resize } + [.color] + (text.stroke == nil ? [] : [.stroke])
                 + [.shadow, .layerBlur, .letterSpacing, .lineHeight, .counter, .changeText]
+        case .model:
+            // Turned in 3D, so not also flat or as a card.
+            return [.move, .scale, .rotate3D] + transform.filter { ![.move, .scale, .rotate, .skew, .tilt, .bend].contains($0) }
+                + [.shadow, .layerBlur]
         case .video:
             return transform + [.shadow, .layerBlur, .play] + (hasSound ? [.volume] : [])
         }
@@ -142,6 +148,7 @@ public enum ActionFactory {
         var name: String?
         var counting = false
         var playing = false
+        var turning = false
         switch kind {
         case .move:
             spec = .move(MoveAction(mode: .by, end: Vec2(100, 0)))
@@ -154,6 +161,10 @@ public enum ActionFactory {
         case .tilt:
             // Turns it a third of the way round, side to side, at its own depth.
             spec = .tilt(TiltAction(mode: .by, end: Tilt(x: 0, y: 30, depth: state.tilt.depth)))
+        case .rotate3D:
+            // Once round, about its own upright line.
+            spec = .rotate3D(Rotate3DAction(mode: .by, end: Turn3D(y: 360)))
+            turning = true
         case .bend:
             // A sixth of a turn across: a gentle curve, its middle forward.
             spec = .bend(BendAction(mode: .by, end: Vec2(60, 0)))
@@ -276,6 +287,7 @@ public enum ActionFactory {
         // Counting a hundred numbers in half a second is a blur; a counter
         // gets long enough to read.
         let length = kind.isAlwaysInstant ? 0 : counting ? frameRate.snapped(counterDuration)
+            : turning ? frameRate.snapped(turnDuration)
             : kind == .volume ? frameRate.snapped(fadeDuration)
             : playing ? max(frameRate.snapped(mediaLength ?? defaultDuration), frameRate.frameDuration) : duration
         return Action(target: layer.id, start: start, duration: length, easing: easing,

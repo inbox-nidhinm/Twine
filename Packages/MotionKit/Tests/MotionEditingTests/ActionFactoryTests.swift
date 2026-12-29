@@ -35,7 +35,8 @@ import MotionEvaluation
         let pen = PathEditing.reshaped(star, to: PathEditing.path(of: star)!).layer
         // A template, which takes Template Setting.
         let template = Templates.frame(.ringStream, filling: Composition(width: 400, height: 300))
-        let layers = [stroked, text, ellipse, star, video, pen, template]
+        let object = Layer(name: "O", content: .model(ModelContent(mediaID: UUID())), size: Size2(100, 100), position: .zero)
+        let layers = [stroked, text, ellipse, star, video, pen, template, object]
         // A card in a frame in 3D, which takes Depth, and the frame Camera.
         var card = square
         card.transform.position = Vec2(200, 150)

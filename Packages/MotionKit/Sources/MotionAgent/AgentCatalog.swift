@@ -74,6 +74,7 @@ enum AgentCatalog {
             ("template", template),
             ("audio", Layer(name: "Sound", content: .audio(AudioContent(mediaID: UUID())), size: Size2(0, 0), position: .zero)),
             ("video", Layer(name: "Video", content: .video(VideoContent(mediaID: UUID())), size: Size2(320, 180), position: .zero)),
+            ("object", Layer(name: "Object", content: .model(ModelContent(mediaID: UUID())), size: Size2(320, 320), position: .zero)),
         ]
     }
 
@@ -85,6 +86,7 @@ enum AgentCatalog {
             "A layer is shown until a visibility action hides it. On one property of one layer, actions take over from each other in start order.",
             "zIndex: a whole number, every layer at 0 until one sets it. From its start, the layer is drawn in front of the layers beside it in its group or frame with a lower number, behind those with a higher one; the same number keeps the layers' own order, which it never changes. Instant, like visibility. Not offered in a frame in 3D, where Z decides.",
             "posterizeTime: rate, frames a second. While its bar runs, the layer and everything inside it hold each pose and jump to the next at that rate, counted from 0 s; before and after the bar it moves smoothly. It has no easing. With no duration given it runs from its start to the end of the composition.",
+            "rotate3D: a 3D object's turn in degrees, any number of whole turns: y about its own upright line, then x (the top going away), then z (clockwise).",
             "move: end is pixels (by) or the anchor's place in the parent (to). scale: 1 is 100%. rotate: degrees clockwise. opacity: 0 to 1. resize: pixels. color: a paint. layerBlur: Figma's blur units.",
         ]
         var list: [JSONValue] = []

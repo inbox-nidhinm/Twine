@@ -23,6 +23,7 @@ struct LottieOmissions {
         if layer.blendMode == .linearBurn { found.insert(.linearBurn) }
         switch layer.content {
         case .video: found.insert(.video)
+        case .model: found.insert(.objects)
         case .text(let t):
             // Text goes out as its letters' outlines, and emoji are little
             // pictures with none, so they vanish from the Lottie.

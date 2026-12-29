@@ -68,13 +68,19 @@ public enum LayerFactory {
         case .image: content = .shape(picture(asset.id))
         case .video: content = .video(VideoContent(mediaID: asset.id))
         case .audio: content = .audio(AudioContent(mediaID: asset.id))
+        case .model: content = .model(ModelContent(mediaID: asset.id))
         }
         guard asset.kind != .audio, let w = asset.pixelWidth, let h = asset.pixelHeight, w > 0, h > 0 else {
             return Layer(name: name, content: content, size: Size2(0, 0), position: .zero)
         }
-        let scale = min(1, fitting.width / Double(w), fitting.height / Double(h))
-        return Layer(name: name, content: content, size: Size2((Double(w) * scale).rounded(), (Double(h) * scale).rounded()),
-                     position: center)
+        var scale = min(1, fitting.width / Double(w), fitting.height / Double(h))
+        // An object has no size of its own, only proportions: it comes in
+        // four fifths of the composition's height or width, to turn in.
+        if asset.kind == .model { scale = min(fitting.width / Double(w), fitting.height / Double(h)) * 0.8 }
+        var layer = Layer(name: name, content: content, size: Size2((Double(w) * scale).rounded(), (Double(h) * scale).rounded()),
+                          position: center)
+        if asset.kind == .model { layer.keepsProportions = true }
+        return layer
     }
 
     /// A square-cornered rectangle filled with a picture.

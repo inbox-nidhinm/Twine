@@ -1149,6 +1149,7 @@ extension ActionKind {
         case .volume: return .speaker
         case .skew: return .skew
         case .tilt: return .tilt
+        case .rotate3D: return .rotate3d
         case .depth: return .depth
         case .bend: return .bend
         case .camera: return .camera

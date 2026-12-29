@@ -56,7 +56,7 @@ struct GuideTests {
         #expect(!String(decoding: try ProjectFormat.encode(project), as: UTF8.self).contains("isGuide"))
         project.layers[0].isGuide = true
         let data = try ProjectFormat.encode(project)
-        #expect(try version(data) == ProjectFormat.currentVersion)
+        #expect(try version(data) == 16)
         #expect(try ProjectFormat.decode(data).layers[0].isGuide)
     }
 

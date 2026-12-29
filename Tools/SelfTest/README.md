@@ -78,6 +78,8 @@ Separate steps with `;`. Prefix a mouse or key step with held keys: `shift+`, `c
 | `picture` | Logs the selected picture or video: file, mode, crop, turns, actions, whether it is being cropped, and while cropping the picture's and the box's corners in the window, to drag |
 | `actiongradient [radial]`, `fillgradient [radial]`, `gradient` | Makes the selected Colour or Stroke actions end on a red to blue gradient (linear, or radial from the middle), or the selected layer's top fill; logs the gradient line the canvas shows (whose, which paint, its ends, stops and oval, and its handles' places in the window, to drag) |
 | `offers` | Logs what Add Action and Add Preset offer for the selection |
+| `usemask` | Object > Use as Mask on the selection |
+| `turn3d X Y Z` | Turns the selected 3D object as designed, as its fields do |
 | `add KIND` | Adds an action by its kind's name (`move`, `path`, `volume`...), as the Add Action menu does |
 | `warp SX SY TX TY` | Sets the selected layer's skew and tilt, as the Layer fields do |
 | `template KIND`, `tset KEY VALUE`, `tsplit`, `render NAME` | Adds a template by its id (`ring-stream`, `globe`...) with the selected pictures in its slots, logging `TEMPLATE` with its slots, cards and bar; sets one of the selected template's settings (a number, or a choice's key); Split into Layers, logging `SPLIT`; draws the composition as it shows now, through the export renderer, into `NAME.png`, which needs no screen (window shots fail while the Mac is locked) |

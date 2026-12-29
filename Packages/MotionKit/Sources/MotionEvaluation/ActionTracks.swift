@@ -12,6 +12,8 @@ public enum Channel: String, Hashable, Sendable, CaseIterable {
     case letterSpacing, lineHeight, text, arc, star, path
     case media, volume
     case skew, tilt
+    /// A 3D object's turn.
+    case turn
     /// Z, in a frame in 3D.
     case depth
     case bend
@@ -62,6 +64,7 @@ extension ActionKind {
         case .volume: return .volume
         case .skew: return .skew
         case .tilt: return .tilt
+        case .rotate3D: return .turn
         case .depth: return .depth
         case .bend: return .bend
         case .camera: return .camera
@@ -145,6 +148,8 @@ public struct LayerState: Sendable, Equatable {
         get { warp.bend }
         set { warp = Warp(skew: warp.skew, tilt: warp.tilt, z: warp.z, bend: newValue) }
     }
+    /// A 3D object's turn, boxed; `.none` for anything else.
+    public var turn: TurnState = .none
     /// A frame in 3D's camera, boxed; `.none` for anything else.
     public var camera: CameraState = .none
     /// How many loops a template frame has played, from its pose; its
@@ -229,6 +234,7 @@ public struct LayerState: Sendable, Equatable {
         // Levels stop at the file's own; older projects could go higher.
         case .video(let v): sourceTime = 0; volume = min(v.volume, 1)
         case .audio(let a): sourceTime = 0; volume = min(a.volume, 1)
+        case .model(let m): turn = .turned(m.turn)
         default: break
         }
         if case .text(let t) = layer.content {
@@ -344,6 +350,18 @@ public enum TemplateState: Sendable, Equatable {
     /// Where in its loop it is, 0 up to 1.
     public var phase: Double? {
         loops.map { $0 - $0.rounded(.down) }
+    }
+}
+
+/// A 3D object's turn, kept out of line as `Warp` is: only 3D objects have
+/// one.
+public enum TurnState: Sendable, Equatable {
+    case none
+    indirect case turned(Turn3D)
+
+    public var turn: Turn3D? {
+        if case .turned(let t) = self { return t }
+        return nil
     }
 }
 
@@ -588,6 +606,9 @@ public struct ActionTracks: Sendable {
             case .tilt: state.tilt = walk(state.tilt, steps(list, Self.tiltStep, Self.tiltPart), at: time)
             case .depth: state.z = walk(state.z, steps(list, Self.depthStep, Self.depthPart), at: time)
             case .bend: state.bend = walk(state.bend, steps(list, Self.bendStep, Self.bendPart), at: time)
+            // Only a 3D object turns in 3D.
+            case .turn:
+                if let turn = state.turn.turn { state.turn = .turned(walk(turn, list.compactMap(Self.turnStep), at: time)) }
             // A template's bar adds its loops to wherever it rests.
             case .template:
                 if let loops = state.template.loops {
@@ -860,6 +881,11 @@ public struct ActionTracks: Sendable {
         guard case .tilt(let t) = a.spec else { return nil }
         return Step(a, initial: t.initial,
                     target: t.mode == .to ? { _ in t.end } : { Tilt(x: $0.x + t.end.x, y: $0.y + t.end.y, depth: t.end.depth) })
+    }
+
+    private static func turnStep(_ a: Action) -> Step<Turn3D>? {
+        guard case .rotate3D(let r) = a.spec else { return nil }
+        return Step(a, initial: r.initial, target: r.mode == .to ? { _ in r.end } : { $0 + r.end })
     }
 
     private static func depthStep(_ a: Action) -> Step<Double>? {

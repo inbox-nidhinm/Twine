@@ -26,7 +26,7 @@ extension Layer {
     /// nothing.
     public var canMask: Bool {
         switch content {
-        case .shape, .text, .video: true
+        case .shape, .text, .video, .model: true
         case .group, .audio: false
         }
     }

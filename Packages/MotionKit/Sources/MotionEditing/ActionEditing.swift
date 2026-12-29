@@ -243,6 +243,11 @@ public enum ActionEditing {
             if t.mode == .to { t.end = tilted(t.end) }
             t.initial = t.initial.map(tilted)
             a.spec = .tilt(t)
+        case .rotate3D(var r):
+            let round = (to.turn ?? .none) - (from.turn ?? .none)
+            if r.mode == .to { r.end = r.end + round }
+            r.initial = r.initial.map { $0 + round }
+            a.spec = .rotate3D(r)
         case .depth(var d):
             let nearer = (to.z ?? 0) - (from.z ?? 0)
             if d.mode == .to { d.end += nearer }
@@ -366,9 +371,11 @@ public struct ActionOrigin: Codable, Sendable, Equatable {
     public var tilt: Tilt
     /// Z, in a frame in 3D; nil (0) from a copy made before Z.
     public var z: Double?
+    /// A 3D object's turn; nil for any other layer.
+    public var turn: Turn3D?
 
     public init(position: Vec2, scale: Vec2, rotation: Double, size: Size2, skew: Vec2 = .zero, tilt: Tilt = .none,
-                z: Double = 0) {
+                z: Double = 0, turn: Turn3D? = nil) {
         self.position = position
         self.scale = scale
         self.rotation = rotation
@@ -376,10 +383,11 @@ public struct ActionOrigin: Codable, Sendable, Equatable {
         self.skew = skew
         self.tilt = tilt
         self.z = z
+        self.turn = turn
     }
 
     public init(_ state: LayerState) {
         self.init(position: state.position, scale: state.scale, rotation: state.rotation, size: state.size,
-                  skew: state.warp.skew, tilt: state.warp.tilt, z: state.warp.z)
+                  skew: state.warp.skew, tilt: state.warp.tilt, z: state.warp.z, turn: state.turn.turn)
     }
 }

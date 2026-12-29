@@ -105,6 +105,11 @@ public enum ActionGeometry {
             r.mode = mode
             r = settingEnd(r, to: final, from: state.rotation)
             a.spec = .rotate(r)
+        case .rotate3D(var r) where r.mode != mode:
+            guard let base = r.initial ?? state.turn.turn else { break }
+            r.end = mode == .to ? base + r.end : r.end - base
+            r.mode = mode
+            a.spec = .rotate3D(r)
         case .bend(var b) where b.mode != mode:
             let base = b.initial ?? state.bend
             let final = b.mode == .to ? b.end : base + b.end
@@ -164,6 +169,12 @@ public enum ActionGeometry {
             t.end = t.mode == .to ? Tilt(x: base.x, y: base.y, depth: depth)
                 : Tilt(x: base.x - final.x, y: base.y - final.y, depth: depth)
             a.spec = .tilt(t)
+        case .rotate3D(var r):
+            guard let base = r.initial ?? state.turn.turn else { return nil }
+            let final = r.mode == .to ? r.end : base + r.end
+            r.initial = final
+            r.end = r.mode == .to ? base : base - final
+            a.spec = .rotate3D(r)
         case .depth(var d):
             let base = d.initial ?? state.z
             let final = d.mode == .to ? d.end : base + d.end

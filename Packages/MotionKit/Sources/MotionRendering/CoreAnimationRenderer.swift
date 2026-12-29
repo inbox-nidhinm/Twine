@@ -137,6 +137,9 @@ public final class CoreAnimationRenderer: SceneRenderer {
     /// as a grey box, as they do when a file is missing.
     public var media: MediaProvider?
 
+    /// Draws the 3D objects.
+    let objects = ObjectPass()
+
     /// How many device pixels to rasterise per point. Raise it for Retina
     /// screens and high-resolution exports.
     public var contentsScale: CGFloat = 2 {
@@ -185,6 +188,7 @@ public final class CoreAnimationRenderer: SceneRenderer {
         aside = [:]
         for node in nodes.values { node.letGoOfPictures() }
         for mask in masks.values { mask.node.letGoOfPictures() }
+        objects.letGo()
         CATransaction.commit()
     }
 
@@ -576,12 +580,16 @@ public final class CoreAnimationRenderer: SceneRenderer {
                     made.textAsSurfaces = showsTextAsSurfaces
                     made.curlsByProgress = sendsCurlProgressAlone
                     made.drawsGlassBehind = drawsGlassBehind
+                    made.objects = objects
                     nodes[id] = made
                     return made
                 }()
             }
             if !holdsTextScale, case .text = layers[i].content {
                 node.setTextZoom(Self.textZoom(of: layers[i], in: scene, scale: contentsScale))
+            }
+            if !holdsTextScale, case .model = layers[i].content {
+                node.setObjectPixels(objectPixels(of: layers[i], in: scene))
             }
             if case .spread = layers[i].motion { node.setMotionZoom(Self.stretch(of: layers[i], in: scene)) }
             node.update(layers[i], media: media)
@@ -649,11 +657,15 @@ public final class CoreAnimationRenderer: SceneRenderer {
                 m.node.flipsContents = flipsContents
                 m.node.textAsSurfaces = showsTextAsSurfaces
                 m.node.curlsByProgress = sendsCurlProgressAlone
+                m.node.objects = objects
                 masks[resolved.id] = m
                 return m
             }()
             if !holdsTextScale, case .text = source.content {
                 made.node.setTextZoom(Self.textZoom(of: source, in: scene, scale: contentsScale))
+            }
+            if !holdsTextScale, case .model = source.content {
+                made.node.setObjectPixels(objectPixels(of: source, in: scene))
             }
             made.update(source, mask: mask, bounds: node.container.bounds, media: media)
             if node.container.mask !== made.root { node.container.mask = made.root }
@@ -691,6 +703,12 @@ public final class CoreAnimationRenderer: SceneRenderer {
         let stretch = max(hypot(w.a, w.b), hypot(w.c, w.d))
         guard stretch.isFinite, stretch > 1.001 else { return 1 }
         return CGFloat(pow(2, (log2(stretch) * 2).rounded(.up) / 2))
+    }
+
+    /// How many pixels a point of a 3D object is drawn at: what the screen
+    /// or the export shows of it, through every scale it sits in.
+    private func objectPixels(of layer: ResolvedLayer, in scene: ResolvedScene) -> Double {
+        Double(min(contentsScale, screenScale ?? contentsScale)) * Double(Self.stretch(of: layer, in: scene))
     }
 
     /// Only touches the tree when the order actually changed.
@@ -872,10 +890,18 @@ final class Node {
     private var motionZoom: CGFloat = 1
     /// A video layer's frame.
     private var mediaLayer: CALayer?
+    /// What draws 3D objects, the renderer's; the picture of this layer's as
+    /// it shows; and how many pixels a point it is drawn at.
+    var objects: ObjectPass?
+    private var object: ObjectPass.Picture?
+    private var objectPixels = 0.0
+    /// The object's file is still being read: looked at again when it comes.
+    private var awaitsObject = false
 
     func letGoOfPictures() {
         for paint in paintLayers { paint.letGoOfPicture() }
         mediaLayer?.contents = nil
+        object = nil
         last = nil
     }
     /// While a text preset moves a text's letters, words or lines one by
@@ -940,6 +966,12 @@ final class Node {
         textKeys = [nil, nil]
     }
 
+    func setObjectPixels(_ pixels: Double) {
+        guard pixels != objectPixels else { return }
+        objectPixels = pixels
+        last = nil
+    }
+
     func setMotionZoom(_ zoom: CGFloat) {
         guard zoom != motionZoom else { return }
         motionZoom = zoom
@@ -955,6 +987,7 @@ final class Node {
     /// with a picture on it could be told to be still.
     private func looksAgain(_ layer: ResolvedLayer) -> Bool {
         if case .video = layer.content { return true }
+        if awaitsObject { return true }
         return paintLayers.contains { $0.awaitsPicture }
     }
 
@@ -1096,13 +1129,17 @@ final class Node {
             // and made a picture for nothing to show (a clip waiting off
             // stage for its turn, or after it). It is read when it shows.
             if layer.opacity > 0 { updateMedia(media?.videoFrame(id, at: time), size: layer.size, fit: fit) }
+        case .model(let id, let turn):
+            if !signature.isEmpty { clearPaint() }
+            if layer.opacity > 0 { updateObject(id, turn: turn, size: layer.size, media: media) }
         }
         if case .text = layer.content {} else if !textLayers.isEmpty { clearText() }
         switch layer.content {
-        case .video: break
+        case .video, .model: break
         default:
             mediaLayer?.removeFromSuperlayer()
             mediaLayer = nil
+            object = nil
         }
     }
 
@@ -1389,6 +1426,33 @@ final class Node {
             mediaLayer.contents = nil
             mediaLayer.backgroundColor = CGColor(gray: 0.5, alpha: 1)
         }
+    }
+
+    /// The object as it is turned, reaching past the layer's box where the
+    /// turn makes it wider. A grey box stands for a missing file, as for a
+    /// video.
+    private func updateObject(_ id: UUID, turn: Turn3D, size: Size2, media: MediaProvider?) {
+        let mesh = media?.object(id)
+        awaitsObject = mesh == nil && media?.isBeingRead(id) == true
+        guard let mesh else {
+            object = nil
+            updateMedia(nil, size: size, fit: .fit)
+            if awaitsObject { mediaLayer?.backgroundColor = nil }
+            return
+        }
+        // Held until the layer shows the next one.
+        let before = object
+        object = objects?.picture(mesh, turn: turn, box: size, pixels: max(objectPixels, 0.05))
+        updateMedia(nil, size: size, fit: .fit)
+        guard let mediaLayer else { return }
+        mediaLayer.backgroundColor = nil
+        guard let object else { return }
+        if mediaLayer.contentsGravity != .resize { mediaLayer.contentsGravity = .resize }
+        mediaLayer.transform = CATransform3DIdentity
+        mediaLayer.frame = object.frame
+        mediaLayer.transform = flipsContents ? CATransform3DMakeScale(1, -1, 1) : CATransform3DIdentity
+        mediaLayer.contents = object.surface
+        withExtendedLifetime(before) {}
     }
 
     private func clearText() {

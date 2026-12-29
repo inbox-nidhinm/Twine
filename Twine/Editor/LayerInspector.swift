@@ -41,6 +41,10 @@ struct LayerInspector: View {
                 PanelDivider()
                 VideoSection(layer: layer, video: v, controller: controller)
             }
+            if let model = layer.model {
+                PanelDivider()
+                ObjectSection(layer: layer, model: model, controller: controller)
+            }
             switch layer.content {
             case .video where controller.project.hasSound(layer):
                 // Only a clip with a sound track has a sound to set.
@@ -878,6 +882,51 @@ private struct VideoSection: View {
         }
         .padding(.bottom, Theme.panelPad)
     }
+}
+
+// MARK: - 3D object
+
+/// How the object is turned as designed, and its file.
+private struct ObjectSection: View {
+    let layer: Layer
+    let model: ModelContent
+    let controller: EditorController
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.space8) {
+            HeaderRow(title: "3D object") {}
+            Group {
+                HStack(spacing: Theme.space8) {
+                    turn(.x)
+                    turn(.y)
+                }
+                .holdsButtonColumn()
+                HStack(spacing: Theme.space8) {
+                    turn(.z)
+                    Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+                }
+                .holdsButtonColumn()
+                PanelButton(title: "Replace…") { controller.replaceMedia(of: layer.id) }
+            }
+            .gridBody()
+        }
+        .padding(.bottom, Theme.panelPad)
+    }
+
+    private func turn(_ axis: TurnAxis) -> some View {
+        UnitField(unit: axis.name, name: "Turn \(axis.name)", value: model.turn[keyPath: axis.path], decimals: 1, suffix: "°") { v in
+            controller.edit(layer.id) { $0.model?.turn[keyPath: axis.path] = v }
+        }
+    }
+}
+
+/// The three ways a 3D object turns. Their fields go X and Y in one row and
+/// Z under X, as three in a row leave no room for a whole turn's number.
+struct TurnAxis: Sendable {
+    let name: String
+    let path: WritableKeyPath<Turn3D, Double> & Sendable
+
+    static let x = TurnAxis(name: "X", path: \.x), y = TurnAxis(name: "Y", path: \.y), z = TurnAxis(name: "Z", path: \.z)
 }
 
 // MARK: - Stroke

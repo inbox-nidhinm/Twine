@@ -665,6 +665,7 @@ extension Layer {
         case .text: return .text
         case .video: return .video
         case .audio: return .audio
+        case .model: return .object
         // A template is a frame, but reads as its own kind.
         case .group(let g): return g.template != nil ? .templateLayer : g.frame == nil ? .group : .frame
         }

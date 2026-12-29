@@ -576,6 +576,7 @@ private struct ValueFields: View {
             case .posterizeTime(let p): posterize(p)
             case .skew(let k): skew(k)
             case .tilt(let t): tilt(t)
+            case .rotate3D(let r): rotate3D(r)
             case .depth(let d): depth(d)
             case .bend(let b): bend(b)
             case .template(let t): loops(t)
@@ -765,6 +766,61 @@ private struct ValueFields: View {
             guard case .tilt(var t) = a.spec, let state = controller.inheritedState(for: a) else { return }
             change(&t, state)
             a.spec = .tilt(t)
+        }
+    }
+
+    // MARK: Rotate 3D
+
+    @ViewBuilder private func rotate3D(_ r: Rotate3DAction) -> some View {
+        turnRows({ start(of: r, $0) }) {
+            StackedRow(label: "From", accessory: { clearButton(r.initial != nil) { editRotate3D("Starting Value") { r, _ in r.initial = nil } } }) {
+                start(of: r, .x)
+                start(of: r, .y)
+            }
+        }
+        turnRows({ end(of: r, $0) }) {
+            StackedRow(label: r.mode == .to ? "To" : "By", menu: modeEntries(r.mode), swap: swap) {
+                end(of: r, .x)
+                end(of: r, .y)
+            }
+        }
+    }
+
+    /// A row of X and Y with Z under it.
+    private func turnRows(_ field: (TurnAxis) -> some View, @ViewBuilder _ first: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: Theme.space8) {
+            first()
+            HStack(spacing: Theme.space8) {
+                field(.z)
+                Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+            }
+            .holdsButtonColumn()
+        }
+    }
+
+    private func start(of r: Rotate3DAction, _ axis: TurnAxis) -> some View {
+        OptionalField(unit: axis.name, name: "Turn \(axis.name)", value: r.initial?[keyPath: axis.path],
+                      placeholder: (inherited?.turn.turn ?? .none)[keyPath: axis.path], decimals: 1, suffix: "°") { v in
+            editRotate3D("Starting Value") { r, s in
+                guard let v else { r.initial = nil; return }
+                var start = r.initial ?? s.turn.turn ?? .none
+                start[keyPath: axis.path] = v
+                r.initial = start
+            }
+        }
+    }
+
+    private func end(of r: Rotate3DAction, _ axis: TurnAxis) -> some View {
+        UnitField(unit: axis.name, name: "Turn \(axis.name)", value: r.end[keyPath: axis.path], decimals: 1, suffix: "°") { v in
+            editRotate3D("Rotate 3D") { r, _ in r.end[keyPath: axis.path] = v }
+        }
+    }
+
+    private func editRotate3D(_ name: String, _ change: @escaping (inout Rotate3DAction, LayerState) -> Void) {
+        controller.editActions(name) { a in
+            guard case .rotate3D(var r) = a.spec, let state = controller.inheritedState(for: a) else { return }
+            change(&r, state)
+            a.spec = .rotate3D(r)
         }
     }
 

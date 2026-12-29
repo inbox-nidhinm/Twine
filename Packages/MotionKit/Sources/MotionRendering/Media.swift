@@ -20,11 +20,14 @@ public protocol MediaProvider: AnyObject {
     /// where the provider holds it as one, a surface, which the screen
     /// takes as it is (see `MediaLibrary.whenRead`).
     func contents(_ mediaID: UUID) -> AnyObject?
+    /// A 3D object, nil while it is being read or when it cannot be.
+    func object(_ mediaID: UUID) -> ObjectMesh?
 }
 
 public extension MediaProvider {
     func isBeingRead(_ mediaID: UUID) -> Bool { false }
     func contents(_ mediaID: UUID) -> AnyObject? { image(mediaID) }
+    func object(_ mediaID: UUID) -> ObjectMesh? { nil }
 }
 
 /// Pictures and video frames read straight from the files, each file opened
@@ -49,6 +52,8 @@ public final class MediaLibrary: MediaProvider {
     private var images: [UUID: CGImage?] = [:]
     /// The pictures as surfaces, once `whenRead` has been asked for.
     private var surfaces: [UUID: IOSurface?] = [:]
+    /// The 3D objects, nil for one that would not read.
+    private var objects: [UUID: ObjectMesh?] = [:]
     /// The pictures being read aside, each with the mark of its own read:
     /// one forgotten or let go while it is read is not kept when it comes.
     private var reads: [UUID: Read] = [:]
@@ -129,6 +134,16 @@ public final class MediaLibrary: MediaProvider {
         return loaded
     }
 
+    /// The 3D object in a file, read now if it has not been.
+    public func object(_ mediaID: UUID) -> ObjectMesh? {
+        if let held = objects[mediaID] { return held }
+        reads[mediaID]?.operation.cancel()
+        reads[mediaID] = nil
+        let loaded = locate(mediaID).flatMap { try? ObjectFile.read($0) }
+        objects[mediaID] = .some(loaded)
+        return loaded
+    }
+
     // MARK: Reading aside
 
     /// What the canvas draws from: the same pictures and video, but a
@@ -165,6 +180,11 @@ public final class MediaLibrary: MediaProvider {
         for id in ids where surfaces[id] == nil { startReading(id, urgent: false) }
     }
 
+    /// The same for 3D objects.
+    public func readObjectsAhead(_ ids: some Sequence<UUID>) {
+        for id in ids { _ = objectWhenRead(id) }
+    }
+
     fileprivate func contentsWhenRead(_ mediaID: UUID) -> AnyObject? {
         if let held = surfaces[mediaID] { return held }
         startReading(mediaID, urgent: true)
@@ -175,6 +195,33 @@ public final class MediaLibrary: MediaProvider {
         if surfaces[mediaID] != nil { return image(mediaID) }
         startReading(mediaID, urgent: true)
         return nil
+    }
+
+    /// The object if it is here; if not, it is read aside as pictures are.
+    fileprivate func objectWhenRead(_ mediaID: UUID) -> ObjectMesh? {
+        if let held = objects[mediaID] { return held }
+        guard reads[mediaID] == nil else { return nil }
+        guard let url = locate(mediaID) else {
+            objects[mediaID] = .some(nil)
+            return nil
+        }
+        let ticket = Ticket()
+        let library = Unchecked(value: Weak(self))
+        let operation = BlockOperation {
+            let mesh = try? ObjectFile.read(url)
+            DispatchQueue.main.async { library.value.object?.finishReading(mediaID, ticket, object: mesh) }
+        }
+        operation.queuePriority = .high
+        reads[mediaID] = Read(operation: operation, ticket: ticket)
+        Self.readers.addOperation(operation)
+        return nil
+    }
+
+    private func finishReading(_ mediaID: UUID, _ ticket: Ticket, object: ObjectMesh?) {
+        guard reads[mediaID]?.ticket === ticket else { return }
+        reads[mediaID] = nil
+        objects[mediaID] = .some(object)
+        arrived?()
     }
 
     private func startReading(_ mediaID: UUID, urgent: Bool) {
@@ -219,6 +266,7 @@ public final class MediaLibrary: MediaProvider {
         reads = [:]
         images = [:]
         surfaces = [:]
+        objects = [:]
         videos = [:]
     }
 
@@ -274,6 +322,7 @@ public final class MediaLibrary: MediaProvider {
         reads[mediaID] = nil
         images[mediaID] = nil
         surfaces[mediaID] = nil
+        objects[mediaID] = nil
         videos[mediaID] = nil
     }
 
@@ -287,6 +336,7 @@ public final class MediaLibrary: MediaProvider {
         }
         images = images.filter { used.contains($0.key) }
         surfaces = surfaces.filter { used.contains($0.key) }
+        objects = objects.filter { used.contains($0.key) }
         videos = videos.filter { used.contains($0.key) }
     }
 
@@ -626,6 +676,7 @@ private final class WhenRead: MediaProvider {
     func videoFrame(_ mediaID: UUID, at time: Double) -> CGImage? { library?.videoFrame(mediaID, at: time) }
     func isBeingRead(_ mediaID: UUID) -> Bool { library?.isBeingRead(mediaID) ?? false }
     func contents(_ mediaID: UUID) -> AnyObject? { library?.contentsWhenRead(mediaID) }
+    func object(_ mediaID: UUID) -> ObjectMesh? { library?.objectWhenRead(mediaID) }
 }
 
 private final class Weak<T: AnyObject> {

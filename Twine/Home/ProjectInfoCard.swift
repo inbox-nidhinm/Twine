@@ -103,7 +103,7 @@ struct ProjectInfoCard: View {
         if let s = d.stats {
             section("Layers", ruled: true, [("Total", "\(s.layers)")] + [
                 ("Shapes", s.shapes), ("Pictures", s.pictures), ("Text", s.texts), ("Videos", s.videos),
-                ("Sounds", s.sounds), ("Groups", s.groups), ("Frames", s.frames),
+                ("Sounds", s.sounds), ("3D objects", s.objects), ("Groups", s.groups), ("Frames", s.frames),
             ].filter { $0.1 > 0 }.map { ($0.0, "\($0.1)") })
             section("Timeline", ruled: true, [("Actions", "\(s.actions)")] + [
                 s.presets > 0 ? ("Presets", "\(s.presets)") : nil,

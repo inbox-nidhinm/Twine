@@ -261,7 +261,7 @@ extension FileSafety {
                 l.content = .shape(shape)
             case .group:
                 l.children = held(l.children)
-            case .video, .audio:
+            case .video, .audio, .model:
                 break
             }
             return l

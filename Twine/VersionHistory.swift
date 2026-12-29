@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 427
+    static let pushes = 428
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -41,6 +41,8 @@ enum VersionHistory {
 
     static let builds: [Build] = [
         .init(date: "11 December 2026", title: "New design system", features: [
+            "3D objects. Drop a GLB, USDZ, OBJ or STL file on the canvas, or import it, and it becomes a layer: move it, scale it, and turn it on X, Y and Z in the inspector. Rotate 3D is a new action that turns it in depth over time, as many times round as you like.",
+            "A 3D object can be a mask. Select it with a picture or a video and choose Use as Mask: the picture stays still while the object turns over it.",
             "Any layer can be a guide: Use as Guide on its right-click menu. A guide shows on the canvas to work against and is left out of exports, the project's picture and its clip in Thread. Its row carries a dashed square, and Remove Guide, there or in the inspector, makes it an ordinary layer again.",
             "While Claude is working in Twine, its logo moves in a small round mark beside the project's name. The mark comes with each thing Claude does in the project and goes 30 seconds after the last, or at once when its session ends.",
             "The shape menu opens with its icons straight above the shape button's icon in the tool bar.",

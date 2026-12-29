@@ -45,8 +45,11 @@ public enum ProjectFormat {
     /// without a word on its next save; nothing older needs changing. 16
     /// added guides (December 2026), which an older Twine would draw as part
     /// of the picture; nothing older needs changing. A project without one
-    /// is still written as 15, which the Twine before it opens.
-    public static let currentVersion = 16
+    /// is still written as 15, which the Twine before it opens. 17 added 3D
+    /// objects (December 2026), which an older Twine cannot read; a project
+    /// without one is written as before.
+    public static let currentVersion = 17
+    static let versionWithoutModels = 16
     static let versionWithoutGuides = 15
     /// Files older than this are refused with a plain message rather than
     /// migrated: nothing made before actions carries over meaningfully.
@@ -67,7 +70,12 @@ public enum ProjectFormat {
         // nested project's file was the spaces before each line: 60 MB on
         // disk for 4.5 MB of project, written again after every change.
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        return try encoder.encode(Envelope(formatVersion: project.hasGuides ? currentVersion : versionWithoutGuides, project: project))
+        return try encoder.encode(Envelope(formatVersion: version(for: project), project: project))
+    }
+
+    /// The oldest format that holds everything in `project`.
+    static func version(for project: Project) -> Int {
+        project.hasModels ? currentVersion : project.hasGuides ? versionWithoutModels : versionWithoutGuides
     }
 
     public static func decode(_ data: Data, migrator: FormatMigrator = .standard) throws -> Project {
@@ -149,7 +157,7 @@ public struct FormatMigrator: Sendable {
     }
 
     /// Version 2 is the oldest format still read.
-    public static let standard = FormatMigrator(steps: [2: PictureMigration.step, 3: { _ in }, 4: { _ in }, 5: { _ in }, 6: { _ in }, 7: { _ in }, 8: { _ in }, 9: { _ in }, 10: { _ in }, 11: { _ in }, 12: { _ in }, 13: PosterizeMigration.step, 14: { _ in }, 15: { _ in }])
+    public static let standard = FormatMigrator(steps: [2: PictureMigration.step, 3: { _ in }, 4: { _ in }, 5: { _ in }, 6: { _ in }, 7: { _ in }, 8: { _ in }, 9: { _ in }, 10: { _ in }, 11: { _ in }, 12: { _ in }, 13: PosterizeMigration.step, 14: { _ in }, 15: { _ in }, 16: { _ in }])
 
     public func migrate(_ data: Data, from old: Int, to new: Int) throws -> Data {
         guard var object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {

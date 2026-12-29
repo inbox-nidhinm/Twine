@@ -311,11 +311,12 @@ public enum LayerContent: Sendable, Equatable {
     case video(VideoContent)
     case audio(AudioContent)
     case group(GroupContent)
+    case model(ModelContent)
 }
 
 extension LayerContent: Codable {
-    private enum Kind: String, Codable { case shape, text, video, audio, group }
-    private enum CodingKeys: String, CodingKey { case type, shape, text, video, audio, group }
+    private enum Kind: String, Codable { case shape, text, video, audio, group, model }
+    private enum CodingKeys: String, CodingKey { case type, shape, text, video, audio, group, model }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -325,6 +326,7 @@ extension LayerContent: Codable {
         case .video: self = .video(try c.decode(VideoContent.self, forKey: .video))
         case .audio: self = .audio(try c.decode(AudioContent.self, forKey: .audio))
         case .group: self = .group(try c.decode(GroupContent.self, forKey: .group))
+        case .model: self = .model(try c.decode(ModelContent.self, forKey: .model))
         }
     }
 
@@ -336,6 +338,7 @@ extension LayerContent: Codable {
         case .video(let v): try c.encode(Kind.video, forKey: .type); try c.encode(v, forKey: .video)
         case .audio(let v): try c.encode(Kind.audio, forKey: .type); try c.encode(v, forKey: .audio)
         case .group(let v): try c.encode(Kind.group, forKey: .type); try c.encode(v, forKey: .group)
+        case .model(let v): try c.encode(Kind.model, forKey: .type); try c.encode(v, forKey: .model)
         }
     }
 }
@@ -872,6 +875,7 @@ extension Layer {
             return look?.fills.compactMap { $0.paint.imagePaint?.mediaID } ?? []
         case .video(let v): return [v.mediaID]
         case .audio(let a): return [a.mediaID]
+        case .model(let m): return [m.mediaID]
         case .text: return []
         }
     }

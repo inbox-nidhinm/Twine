@@ -1231,6 +1231,15 @@ enum SelfTest {
                 }
             case "import":
                 controller.importMedia(parts.dropFirst().map { URL(fileURLWithPath: $0) })
+            case "usemask":
+                // Object > Use as Mask on the selection.
+                controller.useSelectionAsMask()
+            case "turn3d":
+                // The selected 3D object's own turn, as its section's fields set it: turn3d X Y Z.
+                let v = parts.dropFirst().compactMap(Double.init)
+                if v.count == 3, let id = controller.selection.first {
+                    controller.edit(id) { $0.model?.turn = Turn3D(x: v[0], y: v[1], z: v[2]) }
+                } else { log("TURN3D none") }
             case "pastefigma":
                 // As Paste with a copy from the Figma plugin on the clipboard,
                 // without touching the clipboard in use.

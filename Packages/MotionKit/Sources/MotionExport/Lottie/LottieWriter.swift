@@ -20,6 +20,7 @@ public enum LottieOmission: String, CaseIterable, Sendable {
     case depth = "3D, tilt and bend"
     case order = "Changing layer order"
     case video = "Video"
+    case objects = "3D objects"
     case angularGradients = "Angular gradients"
     case diamondGradients = "Diamond gradients"
     case ovalGradients = "Oval radial gradients"
@@ -290,7 +291,7 @@ final class LottieWriter {
         switch layer.content {
         case .shape: made = shapePlans(name: layer.name, place: place, part: .all)
         case .text: made = textPlans(name: layer.name, place: place)
-        case .video, .audio, .group: made = []
+        case .video, .audio, .group, .model: made = []
         }
         guard !made.isEmpty else { return [] }
         if masked || (blend != 0 && made.count > 1) {

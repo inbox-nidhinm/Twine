@@ -208,6 +208,8 @@ extension Project {
 
 public enum MediaKind: String, Codable, Sendable {
     case image, video, audio
+    /// A 3D object's file.
+    case model
 }
 
 extension Project {

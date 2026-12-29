@@ -146,6 +146,7 @@ enum ProjectOutline {
         case .text: return "text"
         case .video: return "video"
         case .audio: return "audio"
+        case .model: return "object"
         case .group(let g): return g.template != nil ? "template" : g.frame != nil ? "frame" : "group"
         }
     }

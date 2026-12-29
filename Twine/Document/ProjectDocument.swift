@@ -667,5 +667,6 @@ private final class ThumbnailMedia: MediaProvider {
 
     func image(_ mediaID: UUID) -> CGImage? { pictures.image(mediaID) }
     func contents(_ mediaID: UUID) -> AnyObject? { pictures.contents(mediaID) }
+    func object(_ mediaID: UUID) -> ObjectMesh? { pictures.object(mediaID) }
     func videoFrame(_ mediaID: UUID, at time: Double) -> CGImage? { videos.videoFrame(mediaID, at: time) }
 }

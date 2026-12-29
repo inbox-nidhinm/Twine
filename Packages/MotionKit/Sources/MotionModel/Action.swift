@@ -90,6 +90,8 @@ public enum ActionSpec: Sendable, Equatable {
     case volume(VolumeAction)
     case skew(SkewAction)
     case tilt(TiltAction)
+    /// A 3D object's turn.
+    case rotate3D(Rotate3DAction)
     /// Z, in a frame in 3D.
     case depth(DepthAction)
     case bend(BendAction)
@@ -136,6 +138,7 @@ public enum ActionSpec: Sendable, Equatable {
         case .volume: return .volume
         case .skew: return .skew
         case .tilt: return .tilt
+        case .rotate3D: return .rotate3D
         case .depth: return .depth
         case .bend: return .bend
         case .camera: return .camera
@@ -156,6 +159,7 @@ public enum ActionKind: String, Codable, Sendable, CaseIterable {
     case arc, star, path
     case play, volume
     case skew, tilt
+    case rotate3D
     case depth, bend, camera
     case posterizeTime
     /// Added with its template, never from Add Action.
@@ -195,6 +199,7 @@ public enum ActionKind: String, Codable, Sendable, CaseIterable {
         case .volume: return "Volume"
         case .skew: return "Skew"
         case .tilt: return "Tilt"
+        case .rotate3D: return "Rotate 3D"
         case .depth: return "Depth"
         case .bend: return "Bend"
         case .camera: return "Camera"
@@ -208,7 +213,7 @@ public enum ActionKind: String, Codable, Sendable, CaseIterable {
     /// The group it is listed under when adding an action.
     public var category: ActionCategory {
         switch self {
-        case .move, .scale, .rotate, .opacity, .resize, .visibility, .zIndex, .skew, .tilt, .depth, .bend, .posterizeTime: return .transform
+        case .move, .scale, .rotate, .rotate3D, .opacity, .resize, .visibility, .zIndex, .skew, .tilt, .depth, .bend, .posterizeTime: return .transform
         case .camera, .template, .templateSetting: return .space
         case .color, .stroke, .trim, .dash, .cornerRadius, .shadow, .innerShadow: return .style
         case .layerBlur, .backgroundBlur, .glass: return .blur
@@ -990,7 +995,7 @@ extension ActionSpec: Codable {
         case type, move, scale, rotate, opacity, resize, visibility, zIndex
         case color, stroke, trim, dash, cornerRadius, shadow, innerShadow, layerBlur, backgroundBlur, glass
         case letterSpacing, lineHeight, counter, changeText, arc, star, path, play, volume, skew, tilt, depth, bend, camera, template, templateSetting, preset
-        case posterizeTime
+        case posterizeTime, rotate3D
     }
 
     public init(from decoder: Decoder) throws {
@@ -1024,6 +1029,7 @@ extension ActionSpec: Codable {
         case .volume: self = .volume(try c.decode(VolumeAction.self, forKey: .volume))
         case .skew: self = .skew(try c.decode(SkewAction.self, forKey: .skew))
         case .tilt: self = .tilt(try c.decode(TiltAction.self, forKey: .tilt))
+        case .rotate3D: self = .rotate3D(try c.decode(Rotate3DAction.self, forKey: .rotate3D))
         case .depth: self = .depth(try c.decode(DepthAction.self, forKey: .depth))
         case .bend: self = .bend(try c.decode(BendAction.self, forKey: .bend))
         case .camera: self = .camera(try c.decode(CameraAction.self, forKey: .camera))
@@ -1066,6 +1072,7 @@ extension ActionSpec: Codable {
         case .volume(let v): try c.encode(v, forKey: .volume)
         case .skew(let v): try c.encode(v, forKey: .skew)
         case .tilt(let v): try c.encode(v, forKey: .tilt)
+        case .rotate3D(let v): try c.encode(v, forKey: .rotate3D)
         case .depth(let v): try c.encode(v, forKey: .depth)
         case .bend(let v): try c.encode(v, forKey: .bend)
         case .camera(let v): try c.encode(v, forKey: .camera)

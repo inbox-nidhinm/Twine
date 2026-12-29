@@ -4,15 +4,19 @@ import CryptoKit
 import ImageIO
 import UniformTypeIdentifiers
 import MotionModel
+import MotionRendering
 
 /// Reading a file that is being imported: what kind it is, its size and
 /// length, and a fingerprint of its bytes, so the same file imported twice
 /// is stored once.
 enum MediaImport {
     /// What the open panel offers and a drop accepts.
-    static let types: [UTType] = [.image, .movie, .audio]
+    static let types: [UTType] = [.image, .movie, .audio] + objectTypes
+    /// 3D objects' files. The system has no type of its own for GLB.
+    static let objectTypes = ObjectFile.extensions.compactMap { UTType(filenameExtension: $0) }
 
     static func kind(of url: URL) -> MediaKind? {
+        if ObjectFile.reads(url) { return .model }
         guard let type = UTType(filenameExtension: url.pathExtension.lowercased()) else { return nil }
         if type.conforms(to: .image) { return .image }
         if type.conforms(to: .movie) || type.conforms(to: .video) { return .video }
@@ -21,7 +25,8 @@ enum MediaImport {
     }
 
     /// Everything about the file the project keeps, under a new id. Nil for a
-    /// file that is not a picture, a video or a sound, or will not open.
+    /// file that is not a picture, a video, a sound or a 3D object, or will
+    /// not open.
     static func describe(_ url: URL) async -> MediaAsset? {
         guard let kind = kind(of: url), let hash = await fingerprint(url) else { return nil }
         let id = UUID()
@@ -55,8 +60,29 @@ enum MediaImport {
             guard let duration = try? await file.load(.duration), duration.seconds > 0 else { return nil }
             asset.duration = duration.seconds
             asset.hasAudio = true
+        case .model:
+            guard let front = await Task.detached(priority: .userInitiated, operation: { try? ObjectFile.read(url).front }).value
+            else { return nil }
+            asset.pixelWidth = front.width
+            asset.pixelHeight = front.height
         }
         return asset
+    }
+
+    /// What a notice says of a file that would not open: why, where a 3D
+    /// object's is known.
+    static func refusal(_ url: URL) async -> String {
+        let name = url.lastPathComponent
+        guard kind(of: url) == .model else { return "Couldn't open \(name)." }
+        let error = await Task.detached(priority: .userInitiated) { () -> ObjectFileError? in
+            do { _ = try ObjectFile.read(url); return nil } catch { return error as? ObjectFileError }
+        }.value
+        switch error {
+        case .tooLarge: return "\(name) has too much detail to import."
+        case .compressed: return "\(name) is compressed. Export it again without compression."
+        case .empty: return "\(name) has no 3D object in it."
+        default: return "Couldn't open \(name)."
+        }
     }
 
     /// Whether `url` is a picture too large to take in

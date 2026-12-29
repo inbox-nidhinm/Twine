@@ -10,6 +10,7 @@ public struct ProjectStats: Sendable, Equatable {
     public var texts = 0
     public var videos = 0
     public var sounds = 0
+    public var objects = 0
     public var groups = 0
     public var frames = 0
 
@@ -37,6 +38,7 @@ extension Project {
             case .text: s.texts += 1
             case .video: s.videos += 1
             case .audio: s.sounds += 1
+            case .model: s.objects += 1
             case .group: if layer.isFrame { s.frames += 1 } else { s.groups += 1 }
             }
         }

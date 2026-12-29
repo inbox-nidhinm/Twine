@@ -97,7 +97,7 @@ public enum SelectionColors {
                 if let stroke = text.stroke {
                     add(stroke.paint, at: .textStroke(layer: id), drawn: stroke.isEnabled)
                 }
-            case .video, .audio: break
+            case .video, .audio, .model: break
             }
             for effect in layer.effects {
                 switch effect.kind {

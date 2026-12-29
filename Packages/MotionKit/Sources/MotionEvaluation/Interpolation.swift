@@ -18,6 +18,12 @@ extension Double: Interpolatable {
     public static func interpolate(_ a: Double, _ b: Double, _ t: Double) -> Double { lerp(a, b, t) }
 }
 
+extension Turn3D: Interpolatable {
+    public static func interpolate(_ a: Turn3D, _ b: Turn3D, _ t: Double) -> Turn3D {
+        Turn3D(x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: lerp(a.z, b.z, t))
+    }
+}
+
 extension Tilt: Interpolatable {
     public static func interpolate(_ a: Tilt, _ b: Tilt, _ t: Double) -> Tilt {
         // A hinge is kept, not blended: only a page turn has one, on both ends.
