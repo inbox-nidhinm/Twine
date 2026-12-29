@@ -925,6 +925,11 @@ public enum PresetKind: String, Codable, Sendable, CaseIterable {
     case foldIn = "fold-in", foldOut = "fold-out", tumbleIn = "tumble-in", tumbleOut = "tumble-out"
     case flyIn = "fly-in", flyOut = "fly-out", isoLiftIn = "iso-lift-in", isoLiftOut = "iso-lift-out"
     case spin3D = "spin-3d", float
+    /// A 3D object's own, which turn it to show its other sides: Turn comes
+    /// round into place, Spin goes once round, Swing looks to one side and
+    /// the other.
+    case objectTurnIn = "object-turn-in", objectTurnOut = "object-turn-out"
+    case objectSpin = "object-spin", objectSwing = "object-swing"
 }
 
 extension PresetKind {
@@ -935,22 +940,27 @@ extension PresetKind {
         case .fadeIn, .slideIn, .scalePop, .rotateIn, .blurIn, .dropIn, .fadeSoundIn, .shrinkIn, .twistIn, .moveScaleIn,
              .maskRevealIn, .maskCenterIn, .maskResizeIn, .maskSlideIn, .maskShrinkIn, .blurSlideIn, .blurScaleIn,
              .typewriterIn, .colorRollIn, .pageTurnIn, .pageCurlIn,
-             .flipIn, .swingIn, .foldIn, .tumbleIn, .flyIn, .isoLiftIn: true
+             .flipIn, .swingIn, .foldIn, .tumbleIn, .flyIn, .isoLiftIn, .objectTurnIn: true
         case .fadeOut, .slideOut, .scaleOut, .rotateOut, .blurOut, .dropOut, .fadeSoundOut, .shrinkOut, .twistOut, .moveScaleOut,
              .maskRevealOut, .maskCenterOut, .maskResizeOut, .maskSlideOut, .maskShrinkOut, .blurSlideOut, .blurScaleOut,
              .typewriterOut, .colorRollOut, .pageTurnOut, .pageCurlOut,
-             .flipOut, .swingOut, .foldOut, .tumbleOut, .flyOut, .isoLiftOut: false
-        case .pulse, .bounce, .shake, .wiggle, .spin3D, .float: nil
+             .flipOut, .swingOut, .foldOut, .tumbleOut, .flyOut, .isoLiftOut, .objectTurnOut: false
+        case .pulse, .bounce, .shake, .wiggle, .spin3D, .float, .objectSpin, .objectSwing: nil
         }
     }
 
     public var isSound: Bool { self == .fadeSoundIn || self == .fadeSoundOut }
 
+    /// Whether it turns a 3D object, and suits nothing else.
+    public var isObject: Bool {
+        self == .objectTurnIn || self == .objectTurnOut || self == .objectSpin || self == .objectSwing
+    }
+
     /// Whether it can only move the whole layer, never a text's letters one
-    /// by one: a sound fade, a page curl, which curls one picture, and a
-    /// fold, which bends one.
+    /// by one: a sound fade, a page curl, which curls one picture, a fold,
+    /// which bends one, and a 3D object's turns.
     public var movesWholeLayer: Bool {
-        isSound || self == .pageCurlIn || self == .pageCurlOut || self == .foldIn || self == .foldOut
+        isSound || isObject || self == .pageCurlIn || self == .pageCurlOut || self == .foldIn || self == .foldOut
     }
 }
 

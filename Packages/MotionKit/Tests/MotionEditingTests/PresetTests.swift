@@ -26,6 +26,13 @@ private func edgeOn(_ state: LayerState) -> Bool {
     abs(cos(state.tilt.x * .pi / 180) * cos(state.tilt.y * .pi / 180)) < 1e-6
 }
 
+/// What a preset goes on: a square, or for a 3D object's own, an object.
+private func subject(of preset: Preset) -> Layer {
+    var layer = square()
+    if preset.kind.isObject { layer.content = .model(ModelContent(mediaID: UUID(), turn: Turn3D(y: 40))) }
+    return layer
+}
+
 @Suite struct PresetTests {
     @Test func theLibraryIsWellFormed() {
         #expect(Set(Presets.library.map(\.id)).count == Presets.library.count)
@@ -41,7 +48,8 @@ private func edgeOn(_ state: LayerState) -> Bool {
         for preset in PresetKind.allCases.map(Presets.preset) {
             #expect(!PresetRecipe.parts(PresetRecipe.defaults(preset.kind)).isEmpty, "\(preset.name)")
             let length = PresetRecipe.length(preset.kind)
-            #expect(length > 0 && length <= 1, "\(preset.name)")
+            // A solid object has sides to be seen on the way.
+            #expect(length > 0 && length <= (preset.kind.isObject ? 3 : 1), "\(preset.name)")
             // Every part fits inside the bar.
             for part in PresetRecipe.parts(PresetRecipe.defaults(preset.kind)) {
                 #expect(part.start >= 0 && part.start + part.duration <= 1 + 1e-9, "\(preset.name)")
@@ -72,7 +80,7 @@ private func edgeOn(_ state: LayerState) -> Bool {
 
     @Test func entrancesLandOnTheLayerAsItWas() {
         for preset in PresetKind.allCases.filter({ $0.entering == true && !$0.isSound }).map(Presets.preset) {
-            let layer = square()
+            let layer = subject(of: preset)
             let action = bar(preset, on: layer)
             let tracks = ActionTracks([action])
             let end = tracks.state(of: layer, at: action.end + 0.01)
@@ -81,6 +89,7 @@ private func edgeOn(_ state: LayerState) -> Bool {
             #expect(near(end.scale, Vec2(1, 1)), "\(preset.name)")
             #expect(near(end.rotation, 10), "\(preset.name)")
             #expect(near(end.layerBlur, 0), "\(preset.name)")
+            if preset.kind.isObject { #expect(near(end.turn.turn?.y ?? 0, 40)) }
             #expect(end.reveal == .none && end.tilt == layer.transform.tilt && end.curl == .none, "\(preset.name)")
             // Before it, the layer waits unseen: faded right out, clipped
             // away, edge-on or curled off.
@@ -92,7 +101,7 @@ private func edgeOn(_ state: LayerState) -> Bool {
 
     @Test func exitsLeaveNothingToSee() {
         for preset in PresetKind.allCases.filter({ $0.entering == false && !$0.isSound }).map(Presets.preset) {
-            let layer = square()
+            let layer = subject(of: preset)
             let action = bar(preset, on: layer)
             let tracks = ActionTracks([action])
             let end = tracks.state(of: layer, at: action.end + 0.01)
@@ -105,7 +114,7 @@ private func edgeOn(_ state: LayerState) -> Bool {
 
     @Test func emphasisReturnsTheLayerToWhereItWas() {
         for preset in PresetKind.allCases.filter({ $0.entering == nil }).map(Presets.preset) {
-            let layer = square()
+            let layer = subject(of: preset)
             let action = bar(preset, on: layer)
             let tracks = ActionTracks([action])
             let end = tracks.state(of: layer, at: action.end + 0.01)
@@ -115,7 +124,8 @@ private func edgeOn(_ state: LayerState) -> Bool {
                     "\(preset.name)")
             let middle = tracks.state(of: layer, at: action.start + action.duration * 0.3)
             #expect(!(near(middle.position, Vec2(500, 300)) && near(middle.scale, Vec2(1, 1)) && near(middle.rotation, 10)
-                      && middle.tilt == end.tilt && middle.z == end.z), "\(preset.name)")
+                      && middle.tilt == end.tilt && middle.z == end.z && middle.turn == end.turn), "\(preset.name)")
+            if preset.kind.isObject { #expect(abs(((end.turn.turn?.y ?? 1) - 40).remainder(dividingBy: 360)) < 1e-6, "\(preset.name)") }
         }
     }
 
@@ -154,14 +164,14 @@ private func edgeOn(_ state: LayerState) -> Bool {
     @Test func splittingPlaysTheSame() throws {
         // Every one but those that clip the layer, which no action does.
         for preset in PresetKind.allCases.filter({ !$0.isSound && Presets.splits(PresetRecipe.defaults($0)) }).map(Presets.preset) {
-            var layer = square()
+            var layer = subject(of: preset)
             // Something before it on the layer, so the split fixes the right values.
             let earlier = Action(target: layer.id, start: 0, duration: 0.5, spec: .move(MoveAction(mode: .by, end: Vec2(30, 0))))
             let action = bar(preset, on: layer)
             let whole = ActionTracks([earlier, action])
             let state = whole.inheritedState(for: action, of: layer)
             let parts = try #require(Presets.split(action, of: layer, from: state, frameRate: .fps60))
-            #expect(parts.count > 1 || [.fadeIn, .fadeOut, .typewriterIn, .typewriterOut, .pageTurnIn, .pageTurnOut, .flipIn, .flipOut, .spin3D].contains(preset.kind), "\(preset.name)")
+            #expect(parts.count > 1 || [.fadeIn, .fadeOut, .typewriterIn, .typewriterOut, .pageTurnIn, .pageTurnOut, .flipIn, .flipOut, .spin3D, .objectSpin].contains(preset.kind), "\(preset.name)")
             let split = ActionTracks([earlier] + parts)
             // A shake's and a wiggle's jolts are a few frames long, and split
             // actions land on frames, so between them they differ a little;
@@ -173,7 +183,7 @@ private func edgeOn(_ state: LayerState) -> Bool {
                 #expect(abs(a.position.x - b.position.x) < 0.5 && abs(a.position.y - b.position.y) < 0.5
                         && abs(a.opacity - b.opacity) < 0.02 && abs(a.scale.x - b.scale.x) < 0.02
                         && abs(a.rotation - b.rotation) < 0.5 && abs(a.layerBlur - b.layerBlur) < 0.5
-                        && abs(a.tilt.x - b.tilt.x) < 0.5 && abs(a.tilt.y - b.tilt.y) < 0.5,
+                        && abs((a.turn.turn ?? .none).y - (b.turn.turn ?? .none).y) < 0.5 && abs(a.tilt.x - b.tilt.x) < 0.5 && abs(a.tilt.y - b.tilt.y) < 0.5,
                         "\(preset.name) at \(t)")
             }
             layer.opacity = 0.5
@@ -191,6 +201,28 @@ private func edgeOn(_ state: LayerState) -> Bool {
         #expect(near(tracks.state(of: layer, at: fade.end + 0.01).opacity, 1))
     }
 
+    @Test func objectsTakeTheirOwnPresetsAndCardsDoNot() throws {
+        let object = subject(of: Presets.preset(.objectSpin)), project = Project(layers: [object, square()])
+        let own = Presets.library.filter { $0.group == .object }
+        #expect(own.map(\.name) == ["Turn", "Spin", "Swing"] && own.allSatisfy(\.kind.isObject))
+        let offered = Presets.available(for: [object], in: project)
+        #expect(own.allSatisfy(offered.contains) && offered.contains { $0.kind == .fadeIn } && offered.contains { $0.kind == .maskRevealIn })
+        // Not the ones that turn a flat card, nor any of its own for a card.
+        #expect(!offered.contains { [.spin3D, .swingIn, .rotateIn, .pageTurnIn, .foldIn].contains($0.kind) })
+        #expect(!Presets.available(for: [project.layers[1]], in: project).contains { $0.kind.isObject })
+        #expect(!Presets.available(for: project.layers, in: project).contains { $0.kind.isObject })
+        // In and Out turn the same way, and Turn In picks up the design's turn.
+        let come = bar(Presets.preset(.objectTurnIn), on: object, at: 0), go = bar(Presets.preset(.objectTurnOut), on: object, at: 3)
+        let tracks = ActionTracks([come, go])
+        #expect(near(tracks.state(of: object, at: 0).turn.turn!.y, 160) && near(tracks.state(of: object, at: 5).turn.turn!.y, -80))
+        #expect(come.canMotionBlur && go.canMotionBlur)
+        // Split, its turn is a Rotate 3D, with the bar's motion blur.
+        var blurred = come
+        blurred.motionBlur = 0.5
+        let parts = try #require(Presets.split(blurred, of: object, from: tracks.inheritedState(for: come, of: object), frameRate: .fps60))
+        #expect(parts.contains { $0.spec.kind == .rotate3D && $0.motionBlur == 0.5 } && parts.contains { $0.spec.kind == .opacity && $0.motionBlur == nil })
+    }
+
     @Test func onlyPresetsALayerCanTakeAreOffered() {
         let sound = Layer(name: "Sound", content: .audio(AudioContent(mediaID: UUID())), size: Size2(0, 0), position: .zero)
         let project = Project(layers: [sound, square()])
@@ -200,7 +232,8 @@ private func edgeOn(_ state: LayerState) -> Bool {
         #expect(Presets.available(for: [sound], in: project) == soundPresets)
         let textPresets = Presets.library.filter(\.isText)
         #expect(Presets.available(for: [square()], in: project).count
-                == Presets.library.count - soundPresets.count - textPresets.count)
+                == Presets.library.count - soundPresets.count - textPresets.count
+                - Presets.library.filter(\.kind.isObject).count)
         // A sound among layers that draw is left out rather than emptying the list.
         #expect(Presets.available(for: [square(), sound], in: project) == Presets.available(for: [square()], in: project))
     }

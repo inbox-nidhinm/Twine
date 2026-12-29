@@ -344,7 +344,7 @@ private struct PresetFields: View {
     private var directionLabel: String {
         switch kind {
         case .pageTurnIn, .pageTurnOut, .swingIn, .swingOut: "Hinge"
-        case .flipIn, .flipOut, .spin3D: "Turn"
+        case .flipIn, .flipOut, .spin3D, .objectTurnIn, .objectTurnOut, .objectSpin, .objectSwing: "Turn"
         case .foldIn, .foldOut: "Curve"
         default: kind.entering == false ? "To" : "From"
         }

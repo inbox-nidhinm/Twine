@@ -35,9 +35,10 @@ enum AgentCatalog {
                 "In file JSON, transform.position is where the anchor sits in the parent and transform.anchor is pixels from the layer's own top-left (new layers anchor at their middle). Rotation is degrees clockwise about the anchor. Scale 1 is 100%. Opacity runs 0 to 1. Colours are {r, g, b, a} from 0 to 1; patches may also give \"#RRGGBB\".",
                 "Layers are stored back to front: the last child is in front. Outlines list them front first, as the layers panel does.",
                 "Fills are a list drawn bottom first; the last is the top fill. A text's colour is content.text.color. A text box is always the size of its words; give it a width to wrap.",
+                "A 3D object comes in from its file with import_media, not add_layer. It stands whole in its box as seen from the front, y down and z towards the viewer. object in update_layers sets its look, and Rotate 3D (rotate3D) or the presets marked object_only turn it. As a mask it turns while the picture or video it cuts out stays still. In a frame in 3D it is a solid seen through that frame's camera, which then sets its depth.",
                 "A frame is a group with a look (fills, strokes, corner radii) that clips its children by default. A plain group has no size of its own.",
             ]),
-            "types": ["rectangle", "ellipse", "polygon", "star", "line", "path", "text", "frame", "group", "picture", "video", "audio", "template"],
+            "types": ["rectangle", "ellipse", "polygon", "star", "line", "path", "text", "frame", "group", "picture", "video", "audio", "object", "template"],
             "blend_modes": .array(BlendMode.allCases.map { .string($0.rawValue) }),
             "example_rectangle": (try? JSONValue.encoding(rectangle)) ?? .null,
             "example_text": (try? JSONValue.encoding(text)) ?? .null,
@@ -86,7 +87,7 @@ enum AgentCatalog {
             "A layer is shown until a visibility action hides it. On one property of one layer, actions take over from each other in start order.",
             "zIndex: a whole number, every layer at 0 until one sets it. From its start, the layer is drawn in front of the layers beside it in its group or frame with a lower number, behind those with a higher one; the same number keeps the layers' own order, which it never changes. Instant, like visibility. Not offered in a frame in 3D, where Z decides.",
             "posterizeTime: rate, frames a second. While its bar runs, the layer and everything inside it hold each pose and jump to the next at that rate, counted from 0 s; before and after the bar it moves smoothly. It has no easing. With no duration given it runs from its start to the end of the composition.",
-            "rotate3D: a 3D object's turn in degrees, any number of whole turns: y about its own upright line, then x (the top going away), then z (clockwise).",
+            "rotate3D: a 3D object's turn in degrees, any number of whole turns: y about its own upright line, then x (the top going away), then z (clockwise). motion_blur blurs it as it turns, as a mask too.",
             "move: end is pixels (by) or the anchor's place in the parent (to). scale: 1 is 100%. rotate: degrees clockwise. opacity: 0 to 1. resize: pixels. color: a paint. layerBlur: Figma's blur units.",
         ]
         var list: [JSONValue] = []
@@ -112,7 +113,7 @@ enum AgentCatalog {
 
     static var presets: JSONValue {
         let notes: [JSONValue] = [
-            "A preset is one bar doing several things at once (an entrance, an exit or an emphasis). Pairs go In and Out: name either way, such as \"Fade In\" or \"Fade Out\", or give the kind.",
+            "A preset is one bar doing several things at once (an entrance, an exit or an emphasis). Pairs go In and Out: name either way, such as \"Fade In\" or \"Fade Out\", or give the kind. Spin and Swing name two each: a 3D object gets its own, any other layer the card's.",
             "settings change the preset's own values, as in each one's default_settings. unit (letters, words or lines), order and delay move a text's letters one by one.",
         ]
         let list: [JSONValue] = Presets.library.map { preset in
@@ -123,6 +124,7 @@ enum AgentCatalog {
             if let out = preset.kind.reversed { o["out_kind"] = .string(out.rawValue) }
             if preset.isText { o["text_only"] = true; o["id"] = .string(preset.id) }
             if preset.isSound { o["sound_only"] = true }
+            if preset.kind.isObject { o["object_only"] = true }
             let controls = Presets.controls(for: preset.kind)
             if !controls.isEmpty { o["settings"] = .array(controls.map { .string("\($0)") }) }
             o["default_settings"] = (try? JSONValue.encoding(preset.text ?? PresetRecipe.defaults(preset.kind))) ?? .null

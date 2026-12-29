@@ -706,9 +706,9 @@ public final class CoreAnimationRenderer: SceneRenderer {
     /// How much bigger than its own size a layer shows, through its own
     /// scale and every group's and frame's around it, rounded up in steps
     /// of about 41% (a half power of two), never below 1.
-    static func stretch(of layer: ResolvedLayer, in scene: ResolvedScene) -> CGFloat {
+    static func stretch(of layer: ResolvedLayer, in scene: ResolvedScene, times more: Double = 1) -> CGFloat {
         guard let w = scene.worldTransform(of: layer.id) else { return 1 }
-        let stretch = max(hypot(w.a, w.b), hypot(w.c, w.d))
+        let stretch = max(hypot(w.a, w.b), hypot(w.c, w.d)) * more
         guard stretch.isFinite, stretch > 1.001 else { return 1 }
         return CGFloat(pow(2, (log2(stretch) * 2).rounded(.up) / 2))
     }
@@ -716,7 +716,13 @@ public final class CoreAnimationRenderer: SceneRenderer {
     /// How many pixels a point of a 3D object is drawn at: what the screen
     /// or the export shows of it, through every scale it sits in.
     private func objectPixels(of layer: ResolvedLayer, in scene: ResolvedScene) -> Double {
-        Double(min(contentsScale, screenScale ?? contentsScale)) * Double(Self.stretch(of: layer, in: scene))
+        // In a 3D frame its picture is as large as it is near, which its
+        // flat place does not say.
+        var nearer = 1.0
+        if case .model(let object) = layer.content, object.view != nil, let seen = layer.placed.projection {
+            nearer = abs(seen.a) / max(abs(layer.scale.x), abs(layer.scale.y), 1e-6)
+        }
+        return Double(min(contentsScale, screenScale ?? contentsScale)) * Double(Self.stretch(of: layer, in: scene, times: nearer))
     }
 
     /// Only touches the tree when the order actually changed.
@@ -1454,7 +1460,7 @@ final class Node {
     /// The object as it is turned, reaching past the layer's box where the
     /// turn makes it wider. A grey box stands for a missing file, as for a
     /// video.
-    private func updateObject(_ model: ModelContent, size: Size2, media: MediaProvider?) {
+    private func updateObject(_ model: ResolvedObject, size: Size2, media: MediaProvider?) {
         let mesh = media?.object(model.mediaID)
         awaitsObject = mesh == nil && media?.isBeingRead(model.mediaID) == true
         guard let mesh else {
@@ -1483,7 +1489,7 @@ final class Node {
     /// its own and only where it draws (`sourceAtop`), which comes to the
     /// same as shading them all together. `transform` is from the object's
     /// space into this layer's. Called after `update`, on every frame.
-    fileprivate func setObjectShading(_ model: ModelContent?, size: Size2 = Size2(0, 0), transform: Projective = .identity, pixels: Double = 1,
+    fileprivate func setObjectShading(_ model: ResolvedObject?, size: Size2 = Size2(0, 0), transform: Projective = .identity, pixels: Double = 1,
                                       media: MediaProvider?) {
         guard let model, model.shading > 0, let mesh = media?.object(model.mediaID),
               let picture = objects?.picture(mesh, as: model, box: size, pixels: max(pixels, 0.05), kind: .shading),

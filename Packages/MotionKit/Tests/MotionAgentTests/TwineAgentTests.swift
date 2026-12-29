@@ -72,6 +72,46 @@ struct TwineAgentTests {
         return ""
     }
 
+    @Test func aThreeDObjectIsSetTurnedAndMadeAMask() async throws {
+        let tower = Layer(name: "Tower", content: .model(ModelContent(mediaID: UUID())), size: Size2(200, 400), position: Vec2(300, 300))
+        let photo = LayerFactory.shape(.rectangle, in: Box(minX: 0, minY: 0, maxX: 600, maxY: 600), name: "Photo")
+        // The object in front, as an import leaves it.
+        let host = TestHost(Project(layers: [photo, tower])), agent = TwineAgent(host: host)
+        let id = JSONValue.string(tower.id.uuidString)
+        _ = try await call(agent, "update_layers", ["updates": [["id": id, "object": ["turn": ["y": 30], "depth": 0.4, "light": ["angle": 90],
+                                                                                      "color": "#FF8000", "shading": 3]]]])
+        let model = try #require(host.store?.project.layer(withID: tower.id)?.model)
+        #expect(model.turn == Turn3D(y: 30) && model.perspective == 0.4 && model.light == ObjectLight(angle: 90, height: 40) && model.shading == 1)
+        #expect(model.color == RGBA(hex: "FF8000"))
+        let back = try await call(agent, "update_layers", ["updates": [["id": id, "object": ["color": "original", "turn": ["x": 5]]]]])
+        #expect(host.store?.project.layer(withID: tower.id)?.model?.color == nil)
+        let shown = back["layers"]?.array?.first?["object"]
+        #expect(shown?["turn"]?["y"]?.number == 30 && shown?["turn"]?["x"]?.number == 5 && shown?["color"]?.string == "original")
+        // Refused by name, and nothing changed.
+        #expect(await refusal(agent, "update_layers", ["updates": [["id": id, "object": ["spin": 4]]]]).contains("no spin"))
+        #expect(await refusal(agent, "update_layers", ["updates": [["id": id, "object": ["turn": ["w": 4]]]]]).contains("no w"))
+        #expect(await refusal(agent, "update_layers", ["updates": [["id": .string(photo.id.uuidString), "object": ["depth": 1]]]]).contains("not a 3D object"))
+        // The names two presets share go by what they are put on.
+        for (name, object, card) in [("Spin", PresetKind.objectSpin, PresetKind.rotateIn), ("Swing", .objectSwing, .swingIn)] {
+            for (layer, kind) in [(tower, object), (photo, card)] {
+                _ = try await call(agent, "add_preset", ["layer_ids": [.string(layer.id.uuidString)], "preset": .string(name), "motion_blur": 0.5])
+                let added = try #require(host.store?.project.actions.last { $0.targetLayerID == layer.id })
+                guard case .preset(let settings) = added.spec else { Issue.record("not a preset"); return }
+                #expect(settings.preset == kind && added.motionBlur == 0.5)
+            }
+        }
+        _ = try await call(agent, "add_preset", ["layer_ids": [id], "preset": "Turn In", "start": 0])
+        #expect(await refusal(agent, "add_preset", ["layer_ids": [.string(photo.id.uuidString)], "preset": "Turn In"]).contains("does not suit"))
+        _ = try await call(agent, "add_action", ["layer_ids": [id], "kind": "rotate3D", "values": ["mode": "by", "end": ["x": 0, "y": 720, "z": 0]], "motion_blur": 1])
+        #expect(host.store?.project.actions.contains { $0.spec == .rotate3D(Rotate3DAction(mode: .by, end: Turn3D(y: 720))) && $0.motionBlur == 1 } == true)
+        _ = try await call(agent, "arrange_layers", ["operation": "use_as_mask", "layer_ids": [id, .string(photo.id.uuidString)]])
+        #expect(host.store?.project.layer(withID: tower.id)?.isMask == true)
+        #expect(host.store?.project.layer(withID: photo.id)?.isMask == false)
+        // And they are told about.
+        let presets = try await call(agent, "describe", ["topic": "presets"])
+        #expect(presets["presets"]?["presets"]?.array?.filter { $0["object_only"]?.bool == true }.count == 3)
+    }
+
     @Test func aRectangleGoesInWhereItIsAskedAndUndoesInOneStep() async throws {
         let host = TestHost()
         let agent = TwineAgent(host: host)

@@ -906,14 +906,17 @@ private struct ObjectSection: View {
                     Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
                 }
                 .holdsButtonColumn()
-                // The name a Tilt action has for the same thing.
-                LabeledRow(label: "Depth") {
-                    UnitField(value: model.perspective * 100, decimals: 0, suffix: "%", accepts: { $0 >= 0 && $0 <= 100 }) { v in
-                        controller.edit(layer.id) { $0.model?.perspective = v / 100 }
+                // The name a Tilt action has for the same thing. In a 3D
+                // frame it is the frame's camera's to say, as a tilt's is.
+                if controller.project.space3D(holding: layer.id) == nil {
+                    LabeledRow(label: "Depth") {
+                        UnitField(value: model.perspective * 100, decimals: 0, suffix: "%", accepts: { $0 >= 0 && $0 <= 100 }) { v in
+                            controller.edit(layer.id) { $0.model?.perspective = v / 100 }
+                        }
+                        .accessibilityLabel("Depth")
                     }
-                    .accessibilityLabel("Depth")
+                    .holdsButtonColumn()
                 }
-                .holdsButtonColumn()
                 LabeledRow(label: "Light") {
                     HStack(spacing: Theme.space8) {
                         UnitField(value: model.light.angle, decimals: 0, suffix: "°") { v in

@@ -47,7 +47,7 @@ public struct Preset: Sendable, Equatable, Identifiable {
 
 /// The headed groups the picker shows presets in, in order.
 public enum PresetGroup: String, Sendable, CaseIterable {
-    case fade, scale, flip, space, mask, blur, emphasis, text, sound
+    case fade, scale, flip, space, object, mask, blur, emphasis, text, sound
 
     public var title: String {
         switch self {
@@ -55,6 +55,7 @@ public enum PresetGroup: String, Sendable, CaseIterable {
         case .scale: "Scale"
         case .flip: "Flip"
         case .space: "3D"
+        case .object: "3D Object"
         case .mask: "Mask"
         case .blur: "Blur"
         case .emphasis: "Emphasis"
@@ -123,7 +124,9 @@ extension PresetKind {
         case .isoLiftOut: .isoLiftIn
         case .colorRollIn: .colorRollOut
         case .colorRollOut: .colorRollIn
-        case .pulse, .bounce, .shake, .wiggle, .spin3D, .float: nil
+        case .objectTurnIn: .objectTurnOut
+        case .objectTurnOut: .objectTurnIn
+        case .pulse, .bounce, .shake, .wiggle, .spin3D, .float, .objectSpin, .objectSwing: nil
         }
     }
 }
@@ -155,6 +158,9 @@ public enum Presets {
         Preset(.isoLiftIn, "Iso Lift", .space),
         Preset(.spin3D, "Spin 3D", .space),
         Preset(.float, "Float", .space),
+        Preset(.objectTurnIn, "Turn", .object),
+        Preset(.objectSpin, "Spin", .object),
+        Preset(.objectSwing, "Swing", .object),
         Preset(.maskRevealIn, "Mask Reveal", .mask),
         Preset(.maskCenterIn, "Mask Center", .mask),
         Preset(.maskResizeIn, "Mask Resize", .mask),
@@ -233,6 +239,8 @@ public enum Presets {
         case .isoLiftIn, .isoLiftOut: [.angle, .distance, .fades]
         case .spin3D: [.direction, .angle]
         case .float: [.distance, .angle]
+        case .objectTurnIn, .objectTurnOut: [.direction, .angle, .fades]
+        case .objectSpin, .objectSwing: [.direction, .angle]
         }
     }
 
@@ -274,6 +282,7 @@ public enum Presets {
             case .tilt: .tilt
             case .depth: .depth
             case .bend: .bend
+            case .turn: .rotate3D
             // A reveal clips whatever draws, as opacity fades it.
             default: .opacity
             }
@@ -413,6 +422,9 @@ public enum Presets {
                 spec = entering
                     ? .depth(DepthAction(mode: .to, initial: state.z + by, end: state.z))
                     : .depth(DepthAction(mode: .by, end: by))
+            case .turnObject(let by, let entering):
+                let own = state.turn.turn ?? .none
+                spec = .rotate3D(entering ? Rotate3DAction(mode: .to, initial: own - by, end: own) : Rotate3DAction(mode: .by, end: by))
             case .bend(let from, let to):
                 spec = .bend(BendAction(mode: .to, initial: from, end: to ?? state.bend))
             case .color(let from, let to):

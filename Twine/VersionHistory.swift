@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 429
+    static let pushes = 430
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -41,8 +41,8 @@ enum VersionHistory {
 
     static let builds: [Build] = [
         .init(date: "11 December 2026", title: "New design system", features: [
-            "3D objects. Drop a GLB, USDZ, OBJ or STL file on the canvas, or import it, and it becomes a layer: move it, scale it, and turn it on X, Y and Z in the inspector. It shows in its file's own colours and pictures, or in one colour of yours, with a light you can move and a Depth setting that goes from flat to strong perspective. Rotate 3D is a new action that turns it in depth over time, as many times round as you like.",
-            "A 3D object can be a mask. Select it with a picture or a video and choose Use as Mask: the picture stays still while the object turns over it. Shading, in the Mask section, lays the object's light and dark over the picture, so it reads as solid.",
+            "3D objects. Drop a GLB, USDZ, OBJ or STL file on the canvas, or import it, and it becomes a layer: move it, scale it, and turn it on X, Y and Z in the inspector. It shows in its file's own colours and pictures, or in one colour of yours, with a light you can move and a Depth setting that goes from flat to strong perspective. Rotate 3D is a new action that turns it in depth over time, as many times round as you like, with motion blur if you want it. Three presets are made for objects and come first in the picker: Turn (In and Out), Spin and Swing. In a 3D frame an object is solid: the camera goes round it and shows its other sides.",
+            "A 3D object can be a mask. Select it with a picture or a video and choose Use as Mask: the picture stays still while the object turns over it. Shading, in the Mask section, lays the object's light and dark over the picture, so it reads as solid. With motion blur on, the object's edge and shading blur as it turns and the picture stays sharp.",
             "Any layer can be a guide: Use as Guide on its right-click menu. A guide shows on the canvas to work against and is left out of exports, the project's picture and its clip in Thread. Its row carries a dashed square, and Remove Guide, there or in the inspector, makes it an ordinary layer again.",
             "While Claude is working in Twine, its logo moves in a small round mark beside the project's name. The mark comes with each thing Claude does in the project and goes 30 seconds after the last, or at once when its session ends.",
             "The shape menu opens with its icons straight above the shape button's icon in the tool bar.",

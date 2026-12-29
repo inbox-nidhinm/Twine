@@ -224,7 +224,7 @@ private func scene(of project: Project, at time: Double, tracks: ActionTracks, b
     /// They used to be found afterwards from a copy of every layer and
     /// three indexes of the whole project, every frame, once any layer was
     /// a mask (6.0 ms a frame against 1.4 in the 5,050-layer scene).
-    var maskPlaces: [(layer: Layer, parent: UUID?, space: SpaceContext?, time: Double)] = []
+    var maskPlaces: [(layer: Layer, parent: UUID?, space: SpaceContext?, time: Double, blur: MotionContext?)] = []
 
     func hasSoloedDescendant(_ layer: Layer) -> Bool {
         layer.children.contains { $0.isSoloed || hasSoloedDescendant($0) }
@@ -276,7 +276,7 @@ private func scene(of project: Project, at time: Double, tracks: ActionTracks, b
             }
             if layer.isMask {
                 mask = layer.id
-                if layer.isVisible { maskPlaces.append((layer, parent, space, time)) }
+                if layer.isVisible { maskPlaces.append((layer, parent, space, time, blur)) }
             }
             guard layer.isVisible, !maskSources.contains(layer.id) else { continue }
             let soloed = soloedAbove || layer.isSoloed
@@ -328,6 +328,7 @@ private func scene(of project: Project, at time: Double, tracks: ActionTracks, b
             if space == nil { resolved.zIndex = zIndex }
             if let blur {
                 resolved.motion = motion(of: layer, resolved, tracks: tracks, at: time, blur, space: space)
+                blurTurn(of: layer, &resolved, tracks: tracks, at: time, blur)
             }
             var back: ResolvedLayer?
             if let space {
@@ -383,6 +384,7 @@ private func scene(of project: Project, at time: Double, tracks: ActionTracks, b
             guard state.isShown,
                   var source = resolve(place.layer, state: state, parent: place.parent, pictures: pictures,
                                        animation: tracks.textAnimation(of: place.layer, at: place.time), time: place.time) else { continue }
+            if let blur = place.blur { blurTurn(of: place.layer, &source, tracks: tracks, at: place.time, blur) }
             if let space = place.space {
                 space.place(&source, z: source.warp.z)
             } else if source.warp.bend != .zero || source.warp.z != 0 {
@@ -454,6 +456,22 @@ private func motion(of layer: Layer, _ resolved: ResolvedLayer, tracks: ActionTr
     return blur.finish(spread, first: first, shutter: shutter, placed(at:))
 }
 
+/// Gives a 3D object turning with motion blur on its turns across the
+/// shutter, for all of them to be drawn and averaged (`ResolvedObject`).
+/// A mask's too, whose moves are drawn sharp: a turning object cutting out
+/// a picture is what most of them are for.
+private func blurTurn(of layer: Layer, _ resolved: inout ResolvedLayer, tracks: ActionTracks, at time: Double, _ blur: MotionContext) {
+    guard case .model(var object) = resolved.content,
+          let (channels, shutter) = tracks.motionBlur(of: layer.id, at: time, frame: blur.frame), channels.contains(.turn) else { return }
+    let first = time - shutter / 2
+    let turns = (0..<blur.samples).compactMap { i in
+        tracks.state(of: layer, at: first + shutter * Double(i) / Double(blur.samples - 1)).turn.turn
+    }
+    guard turns.contains(where: { $0 != turns[0] }) else { return }
+    object.shutter = turns
+    resolved.content = .model(object)
+}
+
 private func resolve(_ layer: Layer, state: LayerState, parent: UUID?, pictures: [UUID: Size2],
                      animation: TextAnimation?, time: Double, blur: MotionContext? = nil) -> ResolvedLayer? {
     var size = state.size
@@ -511,7 +529,7 @@ private func resolve(_ layer: Layer, state: LayerState, parent: UUID?, pictures:
         return nil
     case .model(var model):
         if let turn = state.turn.turn { model.turn = turn }
-        content = .model(model)
+        content = .model(ResolvedObject(model))
     case .group(let group):
         content = .group
         clips = group.clipsContent

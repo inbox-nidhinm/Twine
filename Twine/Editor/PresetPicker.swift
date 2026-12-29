@@ -33,10 +33,10 @@ struct PresetPicker: View {
         }
     }
 
-    /// With text selected, the Text group comes first.
+    /// With text or a 3D object selected, its own group comes first.
     private var groups: [PresetGroup] {
-        guard presets.contains(where: \.isText) else { return PresetGroup.allCases }
-        return [.text] + PresetGroup.allCases.filter { $0 != .text }
+        let own = [PresetGroup.text, .object].filter { g in presets.contains { $0.group == g } }
+        return own + PresetGroup.allCases.filter { !own.contains($0) }
     }
 
     var body: some View {
@@ -161,6 +161,10 @@ struct PresetThumbnail: View {
         guard state.isShown, state.opacity > 0.001, !state.reveal.showsNothing,
               abs(state.scale.x) > 0.0001, abs(state.scale.y) > 0.0001 else { return }
         context.opacity = state.opacity
+        if let turn = state.turn.turn {
+            drawObject(turn, in: context, scale: k)
+            return
+        }
         // Blur is stored as Figma has it, twice the spread.
         if state.layerBlur > 0 { context.addFilter(.blur(radius: state.layerBlur / 2 * k)) }
         // A page curl is Core Image's, as on the canvas, on a picture of the square.
@@ -207,6 +211,30 @@ struct PresetThumbnail: View {
         context.fill(square, with: .color(Theme.previewShape))
         if tints, case .solid(let tint)? = state.fill, tint.a > 0 {
             context.fill(square, with: .color(tint.opaque.opacity(min(tint.a, 1))))
+        }
+    }
+
+    /// A block turned as a 3D object is, standing for one: the sides facing
+    /// the viewer, each as bright as it faces a light at the upper left.
+    private static func drawObject(_ turn: Turn3D, in context: GraphicsContext, scale k: Double) {
+        let pose = Pose3D.turnY(degrees: turn.y).then(.turnX(degrees: turn.x)).then(.turnZ(degrees: turn.z))
+        let camera = Camera3D(distance: PresetPreview.eye, vanishingPoint: .zero)
+        let half = PresetPreview.block, light = ObjectLight().direction
+        // Each side by the way it faces and the two ways it runs.
+        let axes = [Vec3(half.x, 0, 0), Vec3(0, half.y, 0), Vec3(0, 0, half.z)]
+        for i in 0..<3 {
+            for way in [-1.0, 1] {
+                let out = axes[i] * way, a = axes[(i + 1) % 3], b = axes[(i + 2) % 3]
+                let middle = pose.apply(out), normal = middle * (1 / middle.dot(middle).squareRoot())
+                guard normal.dot(Vec3(0, 0, PresetPreview.eye) - middle) > 0 else { continue }
+                let corners = [a + b, a - b, Vec3.zero - a - b, b - a].compactMap { camera.project(pose.apply(out + $0)) }
+                guard corners.count == 4 else { continue }
+                var side = Path()
+                side.addLines(corners.map { CGPoint(x: $0.x * k, y: $0.y * k) })
+                side.closeSubpath()
+                let lit = max(normal.dot(Vec3(light.x, light.y, light.z)), 0)
+                context.fill(side, with: .color(Theme.previewShape.opacity(PresetPreview.unlit + (1 - PresetPreview.unlit) * lit)))
+            }
         }
     }
 
@@ -290,6 +318,11 @@ struct PresetPreview {
     /// The stand-in: a rounded square, so a turn shows as a circle's would not.
     static let side = 128.0
     static let roundness = 0.22
+    /// A 3D object's stand-in: half a block's width, height and depth, how
+    /// far off it is seen from, and how strong a side turned from the light is.
+    static let block = Vec3(48, 68, 48)
+    static let eye = 700.0
+    static let unlit = 0.4
     /// A text preset's letters: five small squares in a row.
     static let letter = 44.0
     static let letters = 5
@@ -326,6 +359,9 @@ struct PresetPreview {
         let corner = Vec2((scene - side) / 2, (scene - side) / 2)
         let layer = isSound
             ? Layer(name: preset.name, content: .audio(AudioContent(mediaID: UUID())),
+                    size: Size2(side, side), position: Vec2(scene / 2, scene / 2))
+            : preset.kind.isObject
+            ? Layer(name: preset.name, content: .model(ModelContent(mediaID: UUID())),
                     size: Size2(side, side), position: Vec2(scene / 2, scene / 2))
             : LayerFactory.shape(.rectangle, in: Box(origin: corner, size: Size2(side, side)), name: preset.name)
         let rate = FrameRate(frames: 60)

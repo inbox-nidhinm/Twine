@@ -200,6 +200,14 @@ enum ProjectOutline {
             if let features = text.features, !features.isEmpty {
                 o["opentype_features"] = .object(features.mapValues { .number(Double($0)) })
             }
+        case .model(let m):
+            var object: [String: JSONValue] = [
+                "turn": ["x": number(m.turn.x), "y": number(m.turn.y), "z": number(m.turn.z)], "depth": number(m.perspective),
+                "light": ["angle": number(m.light.angle), "height": number(m.light.height)],
+                "color": .string(m.color?.agentHex ?? "original"),
+            ]
+            if layer.isMask { object["shading"] = number(m.shading) }
+            o["object"] = .object(object)
         case .group(let g):
             if let template = g.template { o["template"] = .string(template.kind.rawValue) }
             if g.frame?.space != nil { o["is_3d"] = true }

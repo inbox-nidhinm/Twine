@@ -2,6 +2,7 @@ import CoreGraphics
 import Foundation
 import IOSurface
 import Metal
+import MotionEvaluation
 import MotionModel
 import simd
 
@@ -71,7 +72,9 @@ final class ObjectPass {
 
     private struct Key: Hashable {
         var mesh: ObjectIdentifier
-        var turn: SIMD3<Double>
+        /// One, or for motion blur every one it is averaged from.
+        var turns: [SIMD3<Double>]
+        var view: ObjectView?
         var perspective: Double
         var light: SIMD2<Double>
         var color: SIMD3<Double>?
@@ -86,9 +89,10 @@ final class ObjectPass {
 
     private let pool = Pool()
     private var kept: [Key: Kept] = [:]
-    /// What the last drawing was made in, and the last shading.
+    /// What the last drawing was made in, and the last one worked on once
+    /// more after it (shading, or motion blur).
     private var plain: Samples?
-    private var shaded: Samples?
+    private var worked: Samples?
     /// How many times an object has been drawn. For the tests.
     private(set) var drawings = 0
 
@@ -100,27 +104,56 @@ final class ObjectPass {
         pool.empty()
         kept = [:]
         plain = nil
-        shaded = nil
+        worked = nil
     }
 
     /// `mesh` as `model` has it turned, lit and coloured, standing in a box
     /// of `box` points, at `pixels` a point.
-    func picture(_ mesh: ObjectMesh, as model: ModelContent, box: Size2, pixels: Double, kind: Kind = .seen) -> Picture? {
+    func picture(_ mesh: ObjectMesh, as model: ResolvedObject, box: Size2, pixels: Double, kind: Kind = .seen) -> Picture? {
         guard box.width > 0, box.height > 0, pixels > 0, pixels.isFinite else { return nil }
+        let turns = Self.turns(of: mesh, as: model, box: box, pixels: pixels)
         // Shading has no colour of the object's in it.
         let color = kind == .shading ? nil : model.color.map { SIMD3($0.r, $0.g, $0.b) }
-        let key = Key(mesh: ObjectIdentifier(mesh), turn: SIMD3(model.turn.x, model.turn.y, model.turn.z), perspective: model.perspective,
+        let key = Key(mesh: ObjectIdentifier(mesh), turns: turns.map { SIMD3($0.x, $0.y, $0.z) }, view: model.view, perspective: model.perspective,
                       light: SIMD2(model.light.angle, model.light.height), color: color, box: SIMD2(box.width, box.height), pixels: pixels, kind: kind)
         if let picture = kept[key]?.picture { return picture }
         kept = kept.filter { $0.value.picture != nil }
-        guard let made = draw(mesh, as: model, box: box, pixels: pixels, kind: kind) else { return nil }
+        guard let made = draw(mesh, as: model, turns: turns, box: box, pixels: pixels, kind: kind) else { return nil }
         kept[key] = Kept(picture: made)
         return made
     }
 
+    /// The turns to draw it at: as many of the shutter's as leave no gap of
+    /// more than a pixel between one and the next, so a slow turn costs two
+    /// drawings and a fast one all of them; just its own when nothing on it
+    /// travels far enough to see (`MotionSpread.leastTravel`).
+    static func turns(of mesh: ObjectMesh, as model: ResolvedObject, box: Size2, pixels: Double) -> [Turn3D] {
+        let all = model.shutter
+        guard all.count > 1 else { return [model.turn] }
+        let fit = mesh.fit(in: box)
+        var travel = 0.0, last: [SIMD2<Double>]?
+        for turn in all {
+            guard let now = mesh.stance(turn, perspective: model.perspective, view: model.view, fit: fit).reach(mesh.size)?.corners else { return [model.turn] }
+            if let last { travel += zip(now, last).map { simd_distance($0, $1) }.max() ?? 0 }
+            last = now
+        }
+        travel *= fit * pixels
+        guard travel.isFinite, travel >= MotionSpread.leastTravel else { return [model.turn] }
+        let count = min(Int(min(travel, 1000).rounded(.up)) + 1, all.count)
+        guard count < all.count else { return all }
+        return (0..<count).map { i in
+            let at = Double(i) * Double(all.count - 1) / Double(count - 1)
+            let k = min(Int(at), all.count - 2), f = at - Double(k), a = all[k], b = all[k + 1]
+            return Turn3D(x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f)
+        }
+    }
+
     private struct Uniforms {
-        /// Turns and scales the object into pixels from its middle.
+        /// Turns and scales the object into pixels from its middle, then the
+        /// same for the ways it faces (`ObjectMesh.Stance`).
         var turn: simd_float3x3
+        var facing: simd_float3x3
+        var upright: simd_float3x3
         /// Towards the light.
         var light: SIMD3<Float>
         /// The colour over the file's, linear; `recolors` when there is one.
@@ -135,6 +168,8 @@ final class ObjectPass {
         var near: Float
         var recolors: UInt32
         var shades: UInt32
+        /// What each drawing counts for in the average.
+        var share: Float
     }
 
     private struct PaintUniforms {
@@ -144,13 +179,18 @@ final class ObjectPass {
         var solid: UInt32
     }
 
-    private func draw(_ mesh: ObjectMesh, as model: ModelContent, box: Size2, pixels: Double, kind: Kind) -> Picture? {
-        guard let programs = Self.programs, let state = Self.depthState, let over = Self.overState, let blank = Self.blank,
-              let buffer = Self.queue?.makeCommandBuffer() else { return nil }
-        let turn = model.turn, shades = kind == .shading
+    private func draw(_ mesh: ObjectMesh, as model: ResolvedObject, turns: [Turn3D], box: Size2, pixels: Double, kind: Kind) -> Picture? {
+        guard let programs = Self.programs, let buffer = Self.queue?.makeCommandBuffer() else { return nil }
+        let shades = kind == .shading, blurs = turns.count > 1
         let fit = mesh.fit(in: box)
-        let reach = mesh.reach(turn, perspective: model.perspective) * fit
-        guard reach.x.isFinite, reach.y.isFinite else { return nil }
+        let stances = turns.map { mesh.stance($0, perspective: model.perspective, view: model.view, fit: fit) }
+        // Not drawn at all with a part of it at the eye, as a flat layer is not.
+        var reach = SIMD3<Double>(0, 0, 0)
+        for stance in stances {
+            guard let one = stance.reach(mesh.size) else { return nil }
+            reach = max(reach, one.box * fit)
+        }
+        guard reach.x.isFinite, reach.y.isFinite, reach.z.isFinite else { return nil }
         // As fine as asked, unless it would be larger than allowed.
         let wide = max(reach.x * 2, 0.01), tall = max(reach.y * 2, 0.01)
         let perPoint = min(pixels, (Self.longestSide - 64) / max(wide, tall), (Self.mostPixels / (wide * tall)).squareRoot())
@@ -158,7 +198,7 @@ final class ObjectPass {
         // object's pictures are mostly one size and used again.
         func side(_ points: Double) -> Int { (Int((points * perPoint).rounded(.up)) + 4 + 31) / 32 * 32 }
         let width = side(wide), height = side(tall)
-        guard let target = pool.take(width: width, height: height), let samples = samples(width: width, height: height, shading: shades) else { return nil }
+        guard let target = pool.take(width: width, height: height), let samples = samples(width: width, height: height, shading: shades, blurs: blurs) else { return nil }
         // On the layer's own pixels, so its edges are as sharp as a shape's.
         let middle = SIMD2(box.width, box.height) / 2 * perPoint
         let left = (middle.x - Double(width) / 2).rounded(), top = (middle.y - Double(height) / 2).rounded()
@@ -171,14 +211,39 @@ final class ObjectPass {
             }
             return SIMD3(v[0], v[1], v[2])
         }
-        var u = Uniforms(turn: ObjectMesh.matrix(turn), light: SIMD3(Float(light.x), Float(light.y), Float(light.z)), color: color ?? .zero,
+        var u = Uniforms(turn: stances[0].turn, facing: stances[0].facing, upright: stances[0].upright,
+                         light: SIMD3(Float(light.x), Float(light.y), Float(light.z)), color: color ?? .zero,
                          middle: SIMD2(Float(middle.x - left), Float(middle.y - top)),
                          half: SIMD2(Float(width), Float(height)) / 2, scale: Float(scale),
-                         deep: Float(scale) * simd_length(mesh.size) / 2 * 1.01,
-                         near: Float(mesh.narrowing(model.perspective) / scale), recolors: color == nil ? 0 : 1, shades: shades ? 1 : 0)
+                         deep: Float(max(reach.z * perPoint, 0.5) * 1.01),
+                         near: 0, recolors: color == nil ? 0 : 1, shades: shades ? 1 : 0, share: 1 / Float(turns.count))
+        for (i, stance) in stances.enumerated() {
+            (u.turn, u.facing, u.upright, u.near) = (stance.turn, stance.facing, stance.upright, Float(stance.near / scale))
+            guard drawn(mesh, &u, kind: kind, into: blurs || shades ? samples.lit : target.texture, samples, width: width, height: height, buffer) else { return nil }
+            guard blurs else { continue }
+            // Added up in halves, which keep what each share of 255 leaves over.
+            guard laid(over: samples.sum, first: i == 0, programs.sum, from: samples.lit, &u, width: width, height: height, buffer) else { return nil }
+        }
+        if blurs || shades {
+            guard laid(over: target.texture, first: true, shades ? programs.shading : programs.copy, from: blurs ? samples.sum : samples.lit, &u,
+                       width: width, height: height, buffer) else { return nil }
+        }
+        buffer.commit()
+        // Whole before the screen is handed it.
+        buffer.waitUntilCompleted()
+        guard buffer.status == .completed else { return nil }
+        drawings += 1
+        return Picture(target, frame: CGRect(x: left / perPoint, y: top / perPoint,
+                                             width: Double(width) / perPoint, height: Double(height) / perPoint), pool: pool)
+    }
+
+    /// Draws the object once, as `u` has it, into `texture`.
+    private func drawn(_ mesh: ObjectMesh, _ u: inout Uniforms, kind: Kind, into texture: MTLTexture?, _ samples: Samples, width: Int, height: Int,
+                       _ buffer: MTLCommandBuffer) -> Bool {
+        guard let programs = Self.programs, let state = Self.depthState, let over = Self.overState, let blank = Self.blank else { return false }
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = samples.colour
-        pass.colorAttachments[0].resolveTexture = shades ? samples.lit : target.texture
+        pass.colorAttachments[0].resolveTexture = texture
         pass.colorAttachments[0].loadAction = .clear
         pass.colorAttachments[0].storeAction = .multisampleResolve
         pass.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 0, 0)
@@ -186,7 +251,7 @@ final class ObjectPass {
         pass.depthAttachment.loadAction = .clear
         pass.depthAttachment.clearDepth = 1
         pass.depthAttachment.storeAction = .dontCare
-        guard let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return nil }
+        guard let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return false }
         encoder.setViewport(MTLViewport(originX: 0, originY: 0, width: Double(width), height: Double(height), znear: 0, zfar: 1))
         encoder.setVertexBuffer(mesh.corners, offset: 0, index: 0)
         encoder.setVertexBytes(&u, length: MemoryLayout<Uniforms>.stride, index: 1)
@@ -207,25 +272,26 @@ final class ObjectPass {
                                           indexBuffer: mesh.indices, indexBufferOffset: run.start * MemoryLayout<UInt32>.stride)
         }
         encoder.endEncoding()
-        if shades {
-            let last = MTLRenderPassDescriptor()
-            last.colorAttachments[0].texture = target.texture
-            last.colorAttachments[0].loadAction = .dontCare
-            last.colorAttachments[0].storeAction = .store
-            guard let encoder = buffer.makeRenderCommandEncoder(descriptor: last) else { return nil }
-            encoder.setRenderPipelineState(programs.shading)
-            encoder.setFragmentTexture(samples.lit, index: 0)
-            encoder.setFragmentBytes(&u, length: MemoryLayout<Uniforms>.stride, index: 1)
-            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-            encoder.endEncoding()
-        }
-        buffer.commit()
-        // Whole before the screen is handed it.
-        buffer.waitUntilCompleted()
-        guard buffer.status == .completed else { return nil }
-        drawings += 1
-        return Picture(target, frame: CGRect(x: left / perPoint, y: top / perPoint,
-                                             width: Double(width) / perPoint, height: Double(height) / perPoint), pool: pool)
+        return true
+    }
+
+    /// Runs `program` over every pixel of the drawing in `from`, into
+    /// `texture`: in place of what is there when it is the `first`.
+    private func laid(over texture: MTLTexture?, first: Bool, _ program: MTLRenderPipelineState, from: MTLTexture?, _ u: inout Uniforms,
+                      width: Int, height: Int, _ buffer: MTLCommandBuffer) -> Bool {
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = texture
+        pass.colorAttachments[0].loadAction = first ? .clear : .load
+        pass.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 0, 0)
+        pass.colorAttachments[0].storeAction = .store
+        guard let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return false }
+        encoder.setViewport(MTLViewport(originX: 0, originY: 0, width: Double(width), height: Double(height), znear: 0, zfar: 1))
+        encoder.setRenderPipelineState(program)
+        encoder.setFragmentTexture(from, index: 0)
+        encoder.setFragmentBytes(&u, length: MemoryLayout<Uniforms>.stride, index: 1)
+        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        encoder.endEncoding()
+        return true
     }
 
     /// What a drawing is made in: four samples of colour and depth, which
@@ -233,10 +299,13 @@ final class ObjectPass {
     private struct Samples {
         var colour: MTLTexture
         var depth: MTLTexture
-        /// What shading is worked out from, its samples put together.
+        /// The drawing with its samples put together, for shading and motion
+        /// blur to be worked out from.
         var lit: MTLTexture?
+        /// Motion blur's drawings added up.
+        var sum: MTLTexture?
 
-        init?(width: Int, height: Int, lit: Bool) {
+        init?(width: Int, height: Int, lit: Bool, sum: Bool) {
             guard let device = ObjectMesh.device else { return nil }
             func made(_ format: MTLPixelFormat, samples: Int) -> MTLTexture? {
                 let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: width, height: height, mipmapped: false)
@@ -258,20 +327,27 @@ final class ObjectPass {
                 guard let made = made(.bgra8Unorm, samples: 1) else { return nil }
                 self.lit = made
             }
+            if sum {
+                guard let made = made(.rgba16Float, samples: 1) else { return nil }
+                self.sum = made
+            }
         }
     }
 
-    private func samples(width: Int, height: Int, shading: Bool) -> Samples? {
-        guard shading else {
-            if plain?.colour.width != width || plain?.colour.height != height { plain = Samples(width: width, height: height, lit: false) }
+    private func samples(width: Int, height: Int, shading: Bool, blurs: Bool) -> Samples? {
+        guard shading || blurs else {
+            if plain?.colour.width != width || plain?.colour.height != height { plain = Samples(width: width, height: height, lit: false, sum: false) }
             return plain
         }
         // One picture large enough for every angle of a turn: a new one for
         // each cost more than all the rest at 4K. Let go when far too large.
-        if let now = shaded?.colour, now.width >= width, now.height >= height, now.width * now.height <= 4 * width * height { return shaded }
+        if let worked, !blurs || worked.sum != nil {
+            let now = worked.colour
+            if now.width >= width, now.height >= height, now.width * now.height <= 4 * width * height { return worked }
+        }
         func room(_ side: Int) -> Int { min((side + side / 4 + 255) / 256 * 256, Int(Self.longestSide)) }
-        shaded = Samples(width: max(room(width), width), height: max(room(height), height), lit: true)
-        return shaded
+        worked = Samples(width: max(room(width), width), height: max(room(height), height), lit: true, sum: blurs || worked?.sum != nil)
+        return worked
     }
 
     private static let queue = ObjectMesh.device?.makeCommandQueue()
@@ -311,7 +387,11 @@ final class ObjectPass {
         return samplers[place(edges.across) * 3 + place(edges.down)]
     }
 
-    private static let programs: (solid: MTLRenderPipelineState, through: MTLRenderPipelineState, shading: MTLRenderPipelineState)? = {
+    private struct Programs {
+        var solid, through, shading, sum, copy: MTLRenderPipelineState
+    }
+
+    private static let programs: Programs? = {
         guard let device = ObjectMesh.device, let library = try? device.makeLibrary(source: source, options: nil) else { return nil }
         let d = MTLRenderPipelineDescriptor()
         d.vertexFunction = library.makeFunction(name: "objectVertex")
@@ -332,7 +412,18 @@ final class ObjectPass {
         s.fragmentFunction = library.makeFunction(name: "shadingFragment")
         s.colorAttachments[0].pixelFormat = .bgra8Unorm
         guard let shading = try? device.makeRenderPipelineState(descriptor: s) else { return nil }
-        return (solid, through, shading)
+        s.fragmentFunction = library.makeFunction(name: "copyFragment")
+        guard let copy = try? device.makeRenderPipelineState(descriptor: s) else { return nil }
+        s.fragmentFunction = library.makeFunction(name: "shareFragment")
+        let a = s.colorAttachments[0]!
+        a.pixelFormat = .rgba16Float
+        a.isBlendingEnabled = true
+        a.sourceRGBBlendFactor = .one
+        a.sourceAlphaBlendFactor = .one
+        a.destinationRGBBlendFactor = .one
+        a.destinationAlphaBlendFactor = .one
+        guard let sum = try? device.makeRenderPipelineState(descriptor: s) else { return nil }
+        return Programs(solid: solid, through: through, shading: shading, sum: sum, copy: copy)
     }()
 
     /// Each surface in its own colour under one soft light, which stays where
@@ -343,8 +434,8 @@ final class ObjectPass {
 
     struct Corner { packed_float3 place; packed_float3 normal; float2 spot; uchar4 color; };
     struct Uniforms {
-      float3x3 turn; float3 light; float3 color; float2 middle; float2 half_; float scale; float deep; float near;
-      uint recolors; uint shades;
+      float3x3 turn; float3x3 facing; float3x3 upright; float3 light; float3 color; float2 middle; float2 half_; float scale; float deep; float near;
+      uint recolors; uint shades; float share;
     };
     struct Paint { float4 color; float cutoff; uint hasPicture; uint solid; };
     struct VOut { float4 position [[position]]; float3 place; float3 normal; float2 spot; float4 color; };
@@ -366,7 +457,7 @@ final class ObjectPass {
       VOut out;
       out.position = float4(at.x, -at.y, (1.0 + u.near * u.deep) * 0.5 * (1.0 - p.z / u.deep), w);
       out.place = p;
-      out.normal = u.turn * (float3(corners[i].normal) * down);
+      out.normal = u.facing * (float3(corners[i].normal) * down);
       out.spot = corners[i].spot;
       float4 c = float4(corners[i].color) / 255.0;
       out.color = float4(toLinear(c.rgb), c.a);
@@ -382,6 +473,7 @@ final class ObjectPass {
       flat_ = l > 0.0 ? flat_ / l : float3(0, 0, 1);
       float3 eye = float3(-in.place.xy * u.near, 1.0 - in.place.z * u.near);
       if (dot(flat_, eye) < 0.0) { flat_ = -flat_; }
+      flat_ = normalize(u.upright * flat_);
       float3 n = in.normal;
       l = length(n);
       n = l > 0.0 ? n / l : flat_;
@@ -403,6 +495,14 @@ final class ObjectPass {
       SOut out;
       out.position = float4(i == 1 ? 3.0 : -1.0, i == 2 ? 3.0 : -1.0, 0.0, 1.0);
       return out;
+    }
+
+    /// One drawing's share of motion blur's average, and the average as it is.
+    fragment float4 shareFragment(SOut in [[stage_in]], constant Uniforms& u [[buffer(1)]], texture2d<float> lit [[texture(0)]]) {
+      return lit.read(uint2(in.position.xy)) * u.share;
+    }
+    fragment float4 copyFragment(SOut in [[stage_in]], texture2d<float> lit [[texture(0)]]) {
+      return lit.read(uint2(in.position.xy));
     }
 
     /// The light and dark as black and white to lay over a picture. At the

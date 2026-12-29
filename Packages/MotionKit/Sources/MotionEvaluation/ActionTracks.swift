@@ -379,7 +379,7 @@ public enum CameraState: Sendable, Equatable {
 
 extension Action {
     /// Whether it moves its layer, or a text's letters, so motion blur has
-    /// something to smear: a Move, Scale, Rotate, Skew or Tilt, or a preset
+    /// something to smear: a Move, Scale, Rotate, Rotate 3D, Skew or Tilt, or a preset
     /// that moves, scales, turns or tilts.
     public var canMotionBlur: Bool {
         if case .preset(let p) = spec { return !p.preset.isSound && !PresetRecipe.channels(p).isDisjoint(with: ActionTracks.moving) }
@@ -416,7 +416,7 @@ public struct ActionTracks: Sendable {
     }
 
     /// The channels motion blur spreads: those that move a layer.
-    static let moving: Set<Channel> = [.position, .scale, .rotation, .skew, .tilt, .depth]
+    static let moving: Set<Channel> = [.position, .scale, .rotation, .skew, .tilt, .depth, .turn]
 
     public init(_ actions: [Action]) {
         // In presets, which show their layer as a Show does (rule 10).
@@ -608,7 +608,7 @@ public struct ActionTracks: Sendable {
             case .bend: state.bend = walk(state.bend, steps(list, Self.bendStep, Self.bendPart), at: time)
             // Only a 3D object turns in 3D.
             case .turn:
-                if let turn = state.turn.turn { state.turn = .turned(walk(turn, list.compactMap(Self.turnStep), at: time)) }
+                if let turn = state.turn.turn { state.turn = .turned(walk(turn, steps(list, Self.turnStep, Self.turnPart), at: time)) }
             // A template's bar adds its loops to wherever it rests.
             case .template:
                 if let loops = state.template.loops {
@@ -805,6 +805,11 @@ public struct ActionTracks: Sendable {
         default:
             return nil
         }
+    }
+
+    private static func turnPart(_ e: PresetEffect) -> PartRun<Turn3D>? {
+        guard case .turnObject(let by, let entering) = e else { return nil }
+        return PartRun(holds: entering) { inherited, own, _ in entering ? (own - by, own) : (inherited, inherited + by) }
     }
 
     private static func depthPart(_ e: PresetEffect) -> PartRun<Double>? {

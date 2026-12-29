@@ -435,6 +435,12 @@ public final class TwineAgent {
             return (l.fittedText(), [])
         }
 
+        if let settings = a["object"] {
+            guard var model = l.model else { throw AgentError("\(l.name) is not a 3D object, so it has no object settings") }
+            try Self.set(settings, on: &model)
+            l.model = model
+        }
+
         if var look = l.look {
             if a.string("fill")?.lowercased() == "none" {
                 look.fills = []
@@ -474,6 +480,42 @@ public final class TwineAgent {
             }
         }
         return (l, [])
+    }
+
+    /// A 3D object's settings as `update_layers` has them; those left out stay.
+    private static func set(_ settings: JSONValue, on model: inout ModelContent) throws {
+        guard let given = settings.object else { throw AgentError("object is {turn, depth, light, color, shading}") }
+        func number(_ value: JSONValue, _ name: String) throws -> Double {
+            guard let n = value.number, n.isFinite else { throw AgentError("object.\(name) is a number") }
+            return n
+        }
+        func parts(_ value: JSONValue, _ name: String, _ keys: [String], _ change: (String, Double) -> Void) throws {
+            guard let o = value.object else { throw AgentError("object.\(name) is {\(keys.joined(separator: ", "))}") }
+            for (key, value) in o {
+                guard keys.contains(key) else { throw AgentError("object.\(name) has no \(key); it has \(keys.joined(separator: ", "))") }
+                change(key, try number(value, "\(name).\(key)"))
+            }
+        }
+        for (key, value) in given {
+            switch key {
+            case "turn":
+                try parts(value, key, ["x", "y", "z"]) { axis, n in
+                    if axis == "x" { model.turn.x = n } else if axis == "y" { model.turn.y = n } else { model.turn.z = n }
+                }
+            case "depth": model.perspective = min(max(try number(value, key), 0), 1)
+            case "light":
+                try parts(value, key, ["angle", "height"]) { part, n in
+                    if part == "angle" { model.light.angle = n } else { model.light.height = min(max(n, 0), 90) }
+                }
+            case "color":
+                if value == .null || value.string?.lowercased() == "original" { model.color = nil; continue }
+                guard let hex = value.string, var color = RGBA(hex: hex) else { throw AgentError("object.color is a hex colour, or original") }
+                color.a = 1
+                model.color = color
+            case "shading": model.shading = min(max(try number(value, key), 0), 1)
+            default: throw AgentError("object has no \(key); it has turn, depth, light, color and shading")
+            }
+        }
     }
 
     private func delete(_ a: Arguments) throws -> ToolOutput {
@@ -768,8 +810,8 @@ public final class TwineAgent {
     /// The presets one add_preset asks for, one a layer, not yet in the project.
     private func makePresets(_ a: Arguments, in p: Project) throws -> ([Action], Preset) {
         guard let name = a.string("preset") else { throw AgentError("preset is needed; describe(topic: presets) lists them") }
-        let preset = try Self.preset(named: name)
         let targets = try layers(a, in: p)
+        let preset = try Self.preset(named: name) { preset in targets.allSatisfy { Presets.suits(preset, [$0], in: p) } }
         let rate = p.composition.frameRate
         let (start, duration) = try timing(a, rate: rate)
         var made: [Action] = []
@@ -788,10 +830,12 @@ public final class TwineAgent {
     }
 
     /// A preset by its name as the picker shows it (Fade, Letters Rise), a
-    /// direction's name (Fade Out) or its kind (`fade-out`).
-    static func preset(named name: String) throws -> Preset {
+    /// direction's name (Fade Out) or its kind (`fade-out`). Of two with one
+    /// name (a card's Spin and a 3D object's), the one that `suits`.
+    static func preset(named name: String, suits: (Preset) -> Bool = { _ in false }) throws -> Preset {
         let wanted = name.lowercased().trimmingCharacters(in: .whitespaces)
-        if let p = Presets.library.first(where: { $0.id == wanted || $0.name.lowercased() == wanted }) { return p }
+        let named = Presets.library.filter { $0.id == wanted || $0.name.lowercased() == wanted }
+        if let p = named.first(where: suits) ?? named.first { return p }
         if let kind = PresetKind(rawValue: wanted) ?? PresetKind.allCases.first(where: { Presets.name(of: $0).lowercased() == wanted }) {
             return Presets.library.first { $0.kind == kind && !$0.isText } ?? Presets.preset(kind)
         }

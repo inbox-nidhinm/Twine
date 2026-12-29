@@ -221,8 +221,46 @@ public enum ResolvedContent: Sendable, Equatable {
     case video(mediaID: UUID, sourceTime: Double, fit: VideoFit)
     /// A 3D object, its turn the one at this moment. Kept out of line: few
     /// layers are one.
-    indirect case model(ModelContent)
+    indirect case model(ResolvedObject)
     case group
+}
+
+/// A 3D object as it is seen at one moment: its settings, with the turn of
+/// the moment in them.
+@dynamicMemberLookup
+public struct ResolvedObject: Sendable, Equatable {
+    public var model: ModelContent
+    /// Motion blur: its turns across the shutter, in order, each drawn and
+    /// all averaged into the one picture its layer shows, on the canvas and
+    /// in exports alike. A turn cannot be `MotionSpread`'s copies of one flat
+    /// picture, as every angle is a picture of its own. Empty when it is
+    /// still, or sharp.
+    public var shutter: [Turn3D] = []
+    /// How the 3D frame it stands in sees it; nil outside one.
+    public var view: ObjectView?
+
+    public init(_ model: ModelContent) { self.model = model }
+
+    public subscript<T>(dynamicMember path: WritableKeyPath<ModelContent, T>) -> T {
+        get { model[keyPath: path] }
+        set { model[keyPath: path] = newValue }
+    }
+}
+
+/// How a 3D frame's camera sees a 3D object standing in it. The object is
+/// drawn into a flat picture facing the viewer (`SpaceContext.facing`), so
+/// this is all that tells that picture from the same object outside a frame.
+public struct ObjectView: Sendable, Hashable {
+    /// The object's own axes in the frame's space, once turned by its own
+    /// turn: the layer's scale, rotation and tilt, and the space's orbit,
+    /// over the size its picture is drawn at.
+    public var u, v, w: Vec3
+    /// How far across and down a pixel towards the viewer shifts, seen from
+    /// where the object stands: to the right of the camera its left side
+    /// comes into sight.
+    public var lean: Vec2
+    /// How much nearer to the eye a pixel towards it is; 0 when isometric.
+    public var near: Double
 }
 
 public struct ResolvedShape: Sendable, Equatable {

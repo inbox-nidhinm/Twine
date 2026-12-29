@@ -195,7 +195,7 @@ final class AppAgentHost: AgentHost {
         }
         let files = urls.filter { $0.pathExtension.lowercased() != "svg" }
         if !files.isEmpty { added += await controller.importFiles(files, at: center) }
-        guard !added.isEmpty else { throw AgentError("Twine could not bring those files in (pictures, videos, sounds and SVGs open)") }
+        guard !added.isEmpty else { throw AgentError("Twine could not bring those files in (pictures, videos, sounds, SVGs and 3D objects open)") }
         return added
     }
 

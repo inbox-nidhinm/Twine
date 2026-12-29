@@ -2,6 +2,7 @@ import Foundation
 import Testing
 import MotionModel
 import simd
+import MotionEvaluation
 @testable import MotionRendering
 
 /// How long a 3D object takes to draw by how many triangles it has, which
@@ -36,12 +37,33 @@ import simd
                 var shown: ObjectPass.Picture?
                 for i in 0..<60 {
                     let start = CFAbsoluteTimeGetCurrent()
-                    shown = pass.picture(mesh, as: ModelContent(mediaID: UUID(), turn: Turn3D(x: 20, y: Double(i) * 3), perspective: 0.3), box: Size2(box, box), pixels: 1, kind: kind)
+                    shown = pass.picture(mesh, as: ResolvedObject(ModelContent(mediaID: UUID(), turn: Turn3D(x: 20, y: Double(i) * 3), perspective: 0.3)), box: Size2(box, box), pixels: 1, kind: kind)
                     times.append((CFAbsoluteTimeGetCurrent() - start) * 1000)
                 }
                 #expect(shown != nil)
                 times.sort()
                 print("OBJECT \(mesh.triangles) triangles, \(name): median \(String(format: "%.2f", times[30])) ms, 95th \(String(format: "%.2f", times[57])) ms")
+            }
+        }
+    }
+
+    /// A turn blurring as fast as it can: every sample drawn.
+    @Test func blurredByTriangles() throws {
+        for rings in [50, 160, 500, 700] {
+            let mesh = try Self.ball(rings: rings)
+            for (name, box, count) in [("1080p, 8 turns", 1080.0, 8), ("1080p, 16 turns", 1080.0, 16), ("4K, 16 turns", 2160.0, 16)] {
+                let pass = ObjectPass()
+                var times: [Double] = []
+                for i in 0..<30 {
+                    var object = ResolvedObject(ModelContent(mediaID: UUID(), turn: Turn3D(x: 20, y: Double(i) * 3), perspective: 0.3))
+                    object.shutter = (0..<count).map { Turn3D(x: 20, y: Double(i) * 3 + Double($0) * 0.4) }
+                    #expect(ObjectPass.turns(of: mesh, as: object, box: Size2(box, box), pixels: 1).count == count)
+                    let start = CFAbsoluteTimeGetCurrent()
+                    #expect(pass.picture(mesh, as: object, box: Size2(box, box), pixels: 1) != nil)
+                    times.append((CFAbsoluteTimeGetCurrent() - start) * 1000)
+                }
+                times.sort()
+                print("OBJECT \(mesh.triangles) triangles, \(name): median \(String(format: "%.2f", times[15])) ms, 95th \(String(format: "%.2f", times[28])) ms")
             }
         }
     }

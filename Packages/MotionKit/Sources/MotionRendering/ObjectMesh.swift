@@ -2,6 +2,7 @@ import Accelerate
 import CoreGraphics
 import Foundation
 import Metal
+import MotionEvaluation
 import MotionModel
 import simd
 
@@ -145,17 +146,54 @@ public final class ObjectMesh: @unchecked Sendable {
         return p / (1.5 * Double(max(simd_length(size) / 2, .leastNormalMagnitude)))
     }
 
-    /// How far from the middle it reaches across and down once turned, in
-    /// its own units.
-    func reach(_ turn: Turn3D, perspective: Double = 0) -> SIMD2<Double> {
-        let m = Self.matrix(turn), h = size / 2, near = narrowing(perspective)
-        var reach = SIMD2<Double>(0, 0)
-        for i in 0..<8 {
-            let corner = m * SIMD3(i & 1 == 0 ? -h.x : h.x, i & 2 == 0 ? -h.y : h.y, i & 4 == 0 ? -h.z : h.z)
-            let away = max(1 - Double(corner.z) * near, 0.01)
-            reach = max(reach, SIMD2(abs(Double(corner.x)), abs(Double(corner.y))) / away)
+    /// How it stands for one drawing, in its own units.
+    struct Stance {
+        /// Turned as it is, and leant as a 3D frame's camera sees it.
+        var turn: simd_float3x3
+        /// For the ways its surfaces face, which a lean or a stretch would
+        /// otherwise turn.
+        var facing: simd_float3x3
+        /// For the way a flat piece faces once turned, back to before the lean.
+        var upright: simd_float3x3
+        /// How much nearer to the eye a unit towards it is.
+        var near: Double
+
+        /// How far from the middle a box of `size` reaches across, down and
+        /// in depth, and where its corners are seen. Nil when a part of it is
+        /// at the eye or behind it.
+        func reach(_ size: SIMD3<Float>) -> (box: SIMD3<Double>, corners: [SIMD2<Double>])? {
+            let h = size / 2
+            var box = SIMD3<Double>(0, 0, 0), corners: [SIMD2<Double>] = []
+            for i in 0..<8 {
+                let p = SIMD3<Double>(turn * SIMD3(i & 1 == 0 ? -h.x : h.x, i & 2 == 0 ? -h.y : h.y, i & 4 == 0 ? -h.z : h.z))
+                let away = 1 - p.z * near
+                guard away >= Self.nearest else { return nil }
+                let seen = SIMD2(p.x, p.y) / away
+                box = max(box, SIMD3(abs(seen.x), abs(seen.y), abs(p.z)))
+                corners.append(seen)
+            }
+            return (box, corners)
         }
-        return reach
+
+        /// As near the eye as a flat layer may come (`SpaceContext.nearest`).
+        static let nearest = 0.05
+    }
+
+    /// How it stands at `turn`, drawn `fit` pixels a unit: through a 3D
+    /// frame's camera when `view` has one, else straight on, with its own
+    /// perspective.
+    func stance(_ turn: Turn3D, perspective: Double, view: ObjectView?, fit: Double) -> Stance {
+        let own = Self.matrix(turn)
+        guard let view else {
+            return Stance(turn: own, facing: own, upright: matrix_identity_float3x3, near: narrowing(perspective))
+        }
+        func column(_ v: Vec3) -> SIMD3<Float> { SIMD3(Float(v.x), Float(v.y), Float(v.z)) }
+        let placed = simd_float3x3(column(view.u), column(view.v), column(view.w))
+        let lean = simd_float3x3([1, 0, 0], [0, 1, 0], [Float(view.lean.x), Float(view.lean.y), 1])
+        let whole = placed * own
+        // Squashed flat, it has no way of facing left to keep.
+        let facing = abs(whole.determinant) > 1e-6 ? whole.inverse.transpose : own
+        return Stance(turn: lean * whole, facing: facing, upright: lean.transpose, near: view.near * fit)
     }
 
     /// The turn, in the layer's own space (y down, z towards the viewer),

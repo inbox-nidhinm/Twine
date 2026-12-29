@@ -71,10 +71,10 @@ extension TwineAgent {
                           "layers": array(object("{type, ref, ...settings}"), "Many layers at once; type is needed in each, or beside layers")])),
         AgentTool("update_layers", """
             Changes layers, all as one undo step. Each update has the layer's id and any of the add_layer settings (x, y, width, \
-            height, rotation, scale, opacity, name, fill, stroke, text, font settings, visible, locked, guide), and patch, a JSON merge \
+            height, rotation, scale, opacity, name, fill, stroke, text, font settings, visible, locked, guide), object for a 3D object's own settings, and patch, a JSON merge \
             patch over its file JSON (get_project with its id shows it). Moving a layer carries its Move actions along.
             """,
-                  schema(["updates": array(object("{id, ...changes}"), "One per layer")], required: ["updates"])),
+                  schema(["updates": array(object("{id, ...changes}. object: {turn: {x, y, z} in degrees, depth: 0 to 1, light: {angle, height} in degrees, color: a hex colour or original, shading: 0 to 1, its light and dark over what it masks}"), "One per layer")], required: ["updates"])),
         AgentTool("delete", "Deletes layers (with their actions and children), actions and comments, as one undo step.",
                   schema(["layer_ids": ids("Layers"), "action_ids": ids("Actions"), "comment_ids": ids("Comments")])),
         AgentTool("add_comment", """
@@ -90,7 +90,8 @@ extension TwineAgent {
                          required: ["id"])),
         AgentTool("arrange_layers", """
             Groups, frames, ungroups, moves into another parent, restacks or masks layers, keeping them where they are on screen \
-            and carrying their actions. group and frame need layers sharing a parent; use_as_mask makes the back one mask the rest. \
+            and carrying their actions. group and frame need layers sharing a parent; use_as_mask makes the back one mask the rest, \
+            or the one 3D object among them wherever it is. \
             Gives back the layers arranged (the new group or frame, or an ungroup's freed layers), each with its parent_id and \
             index, 0 at the back. Their siblings' indexes shift too and are not given back: get_project shows the new order.
             """,
@@ -142,7 +143,7 @@ extension TwineAgent {
         AgentTool("render_frame", "Draws the composition as a picture: the design, or the moment at time. Use it to check your work.",
                   schema(["time": number("Seconds; the playhead in Animate when left out"), "design": boolean("The design, with no animation"),
                           "max_size": number("The longer side in pixels, 1024 when left out, at most 2048")])),
-        AgentTool("import_media", "Brings files in as layers: pictures (as picture-filled rectangles), videos, sounds and SVGs (as editable layers).",
+        AgentTool("import_media", "Brings files in as layers: pictures (as picture-filled rectangles), videos, sounds, SVGs (as editable layers) and 3D objects (GLB, USDZ, USD, OBJ or STL).",
                   schema(["paths": array(string("A file path"), "The files"), "x": number("Centre"), "y": number("Centre")],
                          required: ["paths"])),
         AgentTool("export", "Exports the project and waits for the file. Movies and Lotties take the whole timeline unless start and end are given; lottie is vector JSON (blur, shadows, glass, hatching, video and 3D left out), dotlottie the same zipped; png is one frame, the design unless time is given.",

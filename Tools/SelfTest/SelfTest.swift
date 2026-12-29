@@ -1240,6 +1240,19 @@ enum SelfTest {
                 if v.count == 3, let id = controller.selection.first {
                     controller.edit(id) { $0.model?.turn = Turn3D(x: v[0], y: v[1], z: v[2]) }
                 } else { log("TURN3D none") }
+            case "motionblur":
+                // Motion blur on the picked bars, as its switch and Amount set it: motionblur PERCENT, 0 for off.
+                let v = (Double(parts.count > 1 ? parts[1] : "") ?? 0) / 100
+                controller.editActions("Motion Blur") { $0.motionBlur = v > 0 ? min(v, 1) : nil }
+            case "frame3d":
+                // The selected frame put in 3D, its space turned: frame3d ORBITX ORBITY.
+                if let id = controller.selection.first {
+                    controller.edit(id) { l in
+                        var space = l.space3D ?? Space3D()
+                        space.orbit = Vec2(Double(parts.count > 1 ? parts[1] : "") ?? 0, Double(parts.count > 2 ? parts[2] : "") ?? 0)
+                        l.space3D = space
+                    }
+                }
             case "object":
                 // The selected 3D object's look, as its section's fields set it: object perspective|light|colour|shading V [V].
                 if let id = controller.selection.first, parts.count > 2 {

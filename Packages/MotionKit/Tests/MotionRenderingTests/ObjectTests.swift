@@ -201,6 +201,150 @@ import simd
         #expect(at(200, 200).a > 250 && at(95, 200).a == 0)
     }
 
+    // MARK: Motion blur
+
+    /// How many pixels along the middle row are part seen, and the picture.
+    private func soft(_ project: Project, _ library: MediaLibrary, _ quality: MotionBlurQuality) throws -> (soft: Int, at: (Int, Int) -> P.Pixel) {
+        let renderer = try #require(OffscreenRenderer(pixelWidth: 400, pixelHeight: 400))
+        renderer.media = library
+        let bytes = P.pixels(try #require(renderer.image(of: evaluate(project, at: 1, motionBlur: quality))), width: 400, height: 400)
+        let at = { (x: Int, y: Int) in P.pixel(bytes, width: 400, x, y) }
+        return ((0..<400).filter { (8...247).contains(at($0, 200).a) }.count, at)
+    }
+
+    /// A slab turning past 60 degrees at 6 degrees a frame, its sides then
+    /// moving about 6 and a half pixels a frame.
+    private func turning(_ id: UUID, masking: Bool = false, speed: Double = 360, blur: Double? = 1) -> Project {
+        var p = project(Turn3D(y: 60 - speed), masking: masking, id: id)
+        var turn = Action(target: p.layers[0].id, start: 0, duration: 2, easing: .linear,
+                          spec: .rotate3D(Rotate3DAction(mode: .by, end: Turn3D(y: speed * 2))))
+        turn.motionBlur = blur
+        p.actions = [turn]
+        return p
+    }
+
+    @Test func aTurnBlursAsEveryAngleItPasses() throws {
+        let id = UUID(), url = try written(Self.glb())
+        let library = MediaLibrary(locate: { $0 == id ? url : nil })
+        for masking in [false, true] {
+            let sharp = try soft(turning(id, masking: masking, blur: nil), library, .export)
+            #expect(sharp.soft <= 4)
+            for quality in [MotionBlurQuality.preview, .export] {
+                let blurred = try soft(turning(id, masking: masking), library, quality)
+                #expect((11...18).contains(blurred.soft), "\(blurred.soft) masking \(masking)")
+                // Half seen where the sharp one's side is, whole inside.
+                let side = (0..<200).first { sharp.at($0, 200).a > 127 }!
+                #expect((90...165).contains(blurred.at(side, 200).a) && blurred.at(200, 200).a > 252)
+                // What it masks stays as sharp as it was.
+                if masking { #expect(blurred.at(197, 200).near(RGBA(hex: "FF0000")!) && blurred.at(203, 200).near(RGBA(hex: "0000FF")!)) }
+            }
+            #expect(try soft(turning(id, masking: masking), library, .off).soft <= 4)
+        }
+    }
+
+    @Test func aTurnTooSlowToSeeIsDrawnOnceAndSharp() throws {
+        let id = UUID(), url = try written(Self.glb()), mesh = try ObjectFile.read(url)
+        func turns(_ speed: Double) throws -> Int {
+            guard case .model(let object) = evaluate(turning(id, speed: speed), at: 1, motionBlur: .export).layers[0].content else { throw ObjectFileError.empty }
+            return ObjectPass.turns(of: mesh, as: object, box: Size2(200, 200), pixels: 1).count
+        }
+        #expect(try turns(5) == 1)
+        // As many as the way it goes needs, up to all of them.
+        let slow = try turns(60)
+        #expect((3...6).contains(slow), "\(slow)")
+        #expect(try turns(720) == MotionBlurQuality.export.samples)
+    }
+
+    // MARK: In a 3D frame
+
+    /// A frame filling the 400 square, in 3D, with the slab in it.
+    private func framed(_ space: Space3D, _ slab: Layer, more: [Layer] = []) -> Project {
+        let frame = Layer(name: "Frame", content: .group(GroupContent(children: [slab] + more, frame: FrameStyle(space: space))),
+                          size: Size2(400, 400), position: Vec2(200, 200))
+        return Project(composition: Composition(width: 400, height: 400, background: Background(isTransparent: true)), layers: [frame])
+    }
+
+    /// Every corner of the object is drawn where the frame's camera sees it,
+    /// worked out here point by point.
+    @Test func aFramesCameraSeesItAsASolid() throws {
+        let mesh = try ObjectFile.read(try written(Self.glb()))
+        var slab = project(Turn3D(x: 10, y: 35, z: -20), id: UUID()).layers[0]
+        slab.transform.position = Vec2(290, 120)
+        slab.transform.z = 60
+        slab.transform.rotation = 25
+        slab.transform.scale = Vec2(1.4, 0.8)
+        for isometric in [false, true] {
+            var space = Space3D()
+            space.distance = 700
+            space.isIsometric = isometric
+            space.vanishingPoint = Vec2(0.4, 0.6)
+            space.orbit = Vec2(-15, 40)
+            let seen = try #require(evaluateDesign(framed(space, slab)).layers.first { $0.id == slab.id })
+            guard case .model(let object) = seen.content else { Issue.record("not an object"); return }
+            let fit = mesh.fit(in: seen.size), half = SIMD3<Double>(mesh.size) / 2
+            let stance = mesh.stance(object.turn, perspective: 0.8, view: object.view, fit: fit)
+            let corners = try #require(stance.reach(mesh.size)).corners
+            // The same, one step after another.
+            let own = Pose3D.turnY(degrees: 35).then(.turnX(degrees: 10)).then(.turnZ(degrees: -20))
+            var deep = Pose3D.layer(position: slab.transform.position, z: 60, anchor: slab.transform.anchor, scale: slab.transform.scale, rotation: 25, tilt: .zero)
+            deep.w = deep.w * (1.4 * 0.8).squareRoot()
+            let middle = Vec3(200, 200, 0)
+            let camera = Camera3D(distance: isometric ? nil : 700, vanishingPoint: Vec2(160, 240))
+            for i in 0..<8 {
+                let corner = Vec3((i & 1 == 0 ? -half.x : half.x) * fit, (i & 2 == 0 ? -half.y : half.y) * fit, (i & 4 == 0 ? -half.z : half.z) * fit)
+                let placed = deep.apply(own.apply(corner) + Vec3(100, 100, 0))
+                let turned = Pose3D.turnY(degrees: 40).then(.turnX(degrees: -15)).apply(placed - middle) + middle
+                let expected = try #require(camera.project(turned))
+                let got = try #require(seen.projection.apply(Vec2(100 + corners[i].x * fit, 100 + corners[i].y * fit)))
+                #expect(abs(got.x - expected.x) < 0.01 && abs(got.y - expected.y) < 0.01, "\(i) \(got) \(expected)")
+            }
+        }
+    }
+
+    @Test func aFramesOrbitShowsItsOtherSides() throws {
+        let id = UUID(), url = try written(Self.glb())
+        let library = MediaLibrary(locate: { $0 == id ? url : nil })
+        let slab = project(.none, id: id).layers[0]
+        func width(_ orbit: Double, isometric: Bool = true) throws -> Int {
+            var space = Space3D()
+            space.isIsometric = isometric
+            space.orbit = Vec2(0, orbit)
+            let at = try drawn(framed(space, slab), library).1
+            return (0..<400).filter { at($0, 200).a > 127 }.count
+        }
+        #expect(try abs(width(0) - 200) <= 1)
+        // Side on it is half as wide, where a card would be gone.
+        #expect(try abs(width(90) - 100) <= 1 && abs(width(180) - 200) <= 1)
+        #expect(try width(0, isometric: false) > 204, "its front is nearer than its middle")
+    }
+
+    @Test func depthOrdersItAmongCards() throws {
+        let id = UUID(), url = try written(Self.glb())
+        let library = MediaLibrary(locate: { $0 == id ? url : nil })
+        var card = Layer(name: "Card", content: .shape(ShapeContent(geometry: .rectangle(cornerRadii: .zero), fills: [Fill(paint: .solid(RGBA(hex: "FF0000")!))])),
+                         size: Size2(100, 100), position: Vec2(200, 200))
+        var space = Space3D()
+        space.isIsometric = true
+        for (z, front) in [(-80.0, false), (80, true)] {
+            card.transform.z = z
+            let at = try drawn(framed(space, project(.none, id: id).layers[0], more: [card]), library).1
+            #expect(at(200, 200).near(RGBA(hex: "FF0000")!) == front)
+        }
+        // And it masks a card there, through the same camera.
+        var mask = project(.none, id: id).layers[0]
+        mask.isMask = true
+        card.size = Size2(400, 400)
+        card.transform.anchor = Vec2(200, 200)
+        card.transform.z = 0
+        space.orbit = Vec2(0, 90)
+        space.isIsometric = false
+        space.distance = 2000
+        // The card is seen edge on, so turned back to face the camera.
+        card.transform.tilt = Tilt(x: 0, y: -90)
+        let at = try drawn(framed(space, mask, more: [card]), library).1
+        #expect(at(200, 200).near(RGBA(hex: "FF0000")!) && at(140, 200).a == 0 && at(260, 200).a == 0)
+    }
+
     // MARK: Colours, light, perspective and shading
 
     /// A picture in quarters: red, green, blue and see-through white, from
@@ -407,7 +551,7 @@ import simd
         for turn in [Turn3D.none, Turn3D(y: 45), Turn3D(x: 50, y: 130, z: 20)] {
             for p in [0.0, 0.5, 1] {
                 let pass = ObjectPass()
-                let picture = try #require(pass.picture(mesh, as: ModelContent(mediaID: UUID(), turn: turn, perspective: p), box: Size2(100, 100), pixels: 1))
+                let picture = try #require(pass.picture(mesh, as: ResolvedObject(ModelContent(mediaID: UUID(), turn: turn, perspective: p)), box: Size2(100, 100), pixels: 1))
                 let s = picture.surface
                 s.lock(options: .readOnly, seed: nil)
                 defer { s.unlock(options: .readOnly, seed: nil) }

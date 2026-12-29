@@ -13,7 +13,7 @@ import MotionModel
 // top goes away, about y the right side goes away, and about z clockwise.
 
 /// A point or direction in the shared space, in pixels.
-public struct Vec3: Sendable, Equatable {
+public struct Vec3: Sendable, Hashable {
     public var x, y, z: Double
 
     public init(_ x: Double, _ y: Double, _ z: Double) {
@@ -361,6 +361,9 @@ struct SpaceContext {
     /// The whole space's turn about `middle`.
     let orbit: Vec2
     let middle: Vec3
+    /// Whether it is a frame's, which its children share, and not one
+    /// layer's own.
+    let isShared: Bool
 
     init(_ space: Space3D, size: Size2) {
         let point = Vec2(space.vanishingPoint.x * size.width, space.vanishingPoint.y * size.height)
@@ -370,6 +373,7 @@ struct SpaceContext {
         blur = max(space.depthBlur, 0)
         backs = min(max(space.backOpacity, 0), 1)
         orbit = space.orbit
+        isShared = true
         middle = Vec3(size.width / 2, size.height / 2, 0)
     }
 
@@ -384,6 +388,7 @@ struct SpaceContext {
         backs = 1
         orbit = .zero
         middle = .zero
+        isShared = false
     }
 
     /// Where `layer` sits in the space, `z` towards the viewer, the space
@@ -411,6 +416,17 @@ struct SpaceContext {
     @discardableResult
     func place(_ layer: inout ResolvedLayer, z: Double, ordered: Bool = true) -> ResolvedLayer? {
         let pose = pose(of: layer, z: z)
+        if isShared, case .model(var object) = layer.content {
+            guard let seen = facing(layer, pose) else {
+                layer.opacity = 0
+                return nil
+            }
+            object.view = seen.view
+            layer.content = .model(object)
+            layer.placed = .placed(projection: seen.projection, depth: seen.depth)
+            recede(&layer, depth: seen.depth)
+            return nil
+        }
         let size = layer.size
         let middle = Vec2(size.width / 2, size.height / 2)
         let bend = layer.warp.bend
@@ -481,9 +497,7 @@ struct SpaceContext {
                 return nil
             }
         }
-        let behind = min(max(-centre.z / reach, 0), 1)
-        layer.opacity *= 1 - fade * behind
-        layer.blur += blur * behind
+        recede(&layer, depth: centre.z)
         if let split {
             var back = layer
             back.id = BentMesh.backID(of: layer.id)
@@ -495,6 +509,39 @@ struct SpaceContext {
             layer.opacity *= backs
         }
         return nil
+    }
+
+    /// Fainter and blurrier behind the frame's plane.
+    private func recede(_ layer: inout ResolvedLayer, depth: Double) {
+        let behind = min(max(-depth / reach, 0), 1)
+        layer.opacity *= 1 - fade * behind
+        layer.blur += blur * behind
+    }
+
+    /// A 3D object standing in the space, which a flat card's place cannot
+    /// say: its picture faces the viewer whatever the camera does, centred
+    /// where the middle of its box is seen and as large as that is far, and
+    /// `ObjectView` says which side of it the camera sees. Seen from the eye
+    /// a point `r` off the middle, which stands `k` off the camera's line
+    /// and `D` from it, lands at (r + k r.z / D) / (1 - r.z / D) from it: a
+    /// lean, and the perspective an object has anyway. It has no back to
+    /// dim. Nil when it is of no size, or its middle is at the camera.
+    private func facing(_ layer: ResolvedLayer, _ pose: Pose3D) -> (projection: Projective, view: ObjectView, depth: Double)? {
+        let size = abs(layer.scale.x * layer.scale.y).squareRoot()
+        guard size > 1e-6, size.isFinite else { return nil }
+        let half = Vec2(layer.size.width / 2, layer.size.height / 2)
+        let at = pose.apply(Vec3(half.x, half.y, 0))
+        guard Self.inFront(at, camera), let seen = camera.project(at) else { return nil }
+        var view = ObjectView(u: pose.u * (1 / size), v: pose.v * (1 / size), w: pose.w, lean: .zero, near: 0)
+        var scale = size
+        if let d = camera.distance {
+            let away = d - at.z
+            view.lean = Vec2((at.x - camera.vanishingPoint.x) / away, (at.y - camera.vanishingPoint.y) / away)
+            view.near = size / away
+            scale *= d / away
+        }
+        let projection = Projective(Affine(a: scale, b: 0, c: 0, d: scale, tx: seen.x - half.x * scale, ty: seen.y - half.y * scale))
+        return (projection, view, at.z)
     }
 
     private func isGroupContent(_ layer: ResolvedLayer) -> Bool {
@@ -513,6 +560,8 @@ struct SpaceContext {
 
     /// Only where it matters: a moving layer's copies for motion blur.
     func projection(of layer: ResolvedLayer, z: Double) -> Projective {
-        camera.projection(of: pose(of: layer, z: z))
+        let pose = pose(of: layer, z: z)
+        if isShared, case .model = layer.content, let seen = facing(layer, pose) { return seen.projection }
+        return camera.projection(of: pose)
     }
 }

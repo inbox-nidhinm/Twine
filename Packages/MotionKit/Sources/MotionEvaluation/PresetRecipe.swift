@@ -51,8 +51,13 @@ public enum PresetEffect: Sendable, Equatable {
     /// (nil is its own).
     case color(from: RGBA?, to: RGBA?)
 
+    /// Turns a 3D object by `by`. Entering, it turns into its own turn
+    /// from `by` short of it; otherwise it turns on by that much.
+    case turnObject(by: Turn3D, entering: Bool)
+
     public var channel: Channel {
         switch self {
+        case .turnObject: .turn
         case .opacity: .opacity
         case .move: .position
         case .scale: .scale
@@ -80,7 +85,7 @@ public enum PresetEffect: Sendable, Equatable {
         case .color(let from, _): from != nil
         case .curl(_, let from, _): from > 0
         case .move(_, let entering), .rotate(_, let entering), .tilt(_, let entering), .turnPage(_, _, let entering),
-             .turn(_, let entering), .depth(_, let entering): entering
+             .turn(_, let entering), .depth(_, let entering), .turnObject(_, let entering): entering
         }
     }
 }
@@ -145,6 +150,9 @@ public enum PresetRecipe {
         case .isoLiftIn, .isoLiftOut: PresetAction(preset: kind, distance: travel / 2, angle: 45, fades: true)
         case .spin3D: PresetAction(preset: kind, direction: .left, angle: 360)
         case .float: PresetAction(preset: kind, distance: 60, angle: 8)
+        case .objectTurnIn, .objectTurnOut: PresetAction(preset: kind, direction: .left, angle: 120, fades: true)
+        case .objectSpin: PresetAction(preset: kind, direction: .left, angle: 360)
+        case .objectSwing: PresetAction(preset: kind, direction: .left, angle: 30)
         }
     }
 
@@ -162,10 +170,10 @@ public enum PresetRecipe {
         switch kind {
         case .slideIn, .rotateIn, .blurIn, .shrinkIn, .twistIn, .moveScaleIn, .blurSlideIn, .blurScaleIn,
              .maskRevealIn, .maskCenterIn, .maskResizeIn, .maskSlideIn, .maskShrinkIn, .pageTurnIn,
-             .flipIn, .foldIn, .tumbleIn, .flyIn, .isoLiftIn: slowDown
+             .flipIn, .foldIn, .tumbleIn, .flyIn, .isoLiftIn, .objectTurnIn: slowDown
         case .slideOut, .blurOut, .rotateOut, .dropOut, .shrinkOut, .twistOut, .moveScaleOut, .blurSlideOut, .blurScaleOut,
              .maskRevealOut, .maskCenterOut, .maskResizeOut, .maskSlideOut, .maskShrinkOut, .pageTurnOut,
-             .flipOut, .swingOut, .foldOut, .tumbleOut, .flyOut, .isoLiftOut: accelerate
+             .flipOut, .swingOut, .foldOut, .tumbleOut, .flyOut, .isoLiftOut, .objectTurnOut: accelerate
         // Falls into place and sways there.
         case .swingIn: .preset(.spring, intensity: 0.5)
         case .scalePop: .preset(.overshoot, intensity: 0.6)
@@ -241,6 +249,12 @@ public enum PresetRecipe {
         case .left: Vec2(0, -angle)
         case .right: Vec2(0, angle)
         }
+    }
+
+    /// The same turn for a 3D object, which shows its other sides.
+    private static func objectTurn(_ d: PresetDirection, _ angle: Double) -> Turn3D {
+        let turn = flipTurn(d, angle)
+        return Turn3D(x: turn.x, y: turn.y)
     }
 
     /// A fold's curve: across for left and right, down for top and bottom.
@@ -425,6 +439,20 @@ public enum PresetRecipe {
                         part(.depth(by: -d, entering: false), at: 0.5, for: 0.5, easing: .default),
                         part(.turn(by: Vec2(a, a / 2), entering: false), for: 0.5, easing: .default),
                         part(.turn(by: Vec2(-a, -a / 2), entering: false), at: 0.5, for: 0.5, easing: .default)])
+        // The 3D Object group: slower than a card's, as a solid thing has
+        // sides to be seen on the way. In and Out turn the same way, so one
+        // carries the other on.
+        case .objectTurnIn:
+            return (1.2, [part(.turnObject(by: objectTurn(direction, angle), entering: true), for: 1.2)] + fadeIn(0.4))
+        case .objectTurnOut:
+            return (1, [part(.turnObject(by: objectTurn(direction, angle), entering: false), for: 1)] + fadeOut(at: 0.6, 0.4))
+        case .objectSpin:
+            return (2, [part(.turnObject(by: objectTurn(direction, angle), entering: false), for: 2)])
+        // Out to one side, over to the other and home.
+        case .objectSwing:
+            func turn(_ share: Double) -> PresetEffect { .turnObject(by: objectTurn(direction, angle * share), entering: false) }
+            return (2.4, [part(turn(1), for: 0.6, easing: .default), part(turn(-2), at: 0.6, for: 1.2, easing: .default),
+                          part(turn(1), at: 1.8, for: 0.6, easing: .default)])
         case .pulse:
             let peak = s.scale ?? own.scale ?? 1.12
             return (0.43, [part(.scale(from: nil, to: peak), for: 0.18), part(.scale(from: nil, to: 1), at: 0.18, for: 0.25)])
