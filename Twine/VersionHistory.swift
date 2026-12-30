@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 434
+    static let pushes = 435
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -47,6 +47,7 @@ enum VersionHistory {
             "A 3D object can be a mask. Select it with a picture or a video and choose Use as Mask: the picture stays still while the object turns over it.",
             "Shading, in the Mask section, lays the object's light and dark over the picture, so it reads as solid.",
             "A picture or video masked by a 3D object can show on one of its surfaces: Surface, in the Mask section. The surfaces are the materials in the object's file, by name, so a tower with an Outside and an Inside can hold a different video on each while it turns.",
+            "A 3D object keeps the movement its parts have in Blender, such as a windmill's turning sails: it comes in with a Play bar, as a video does, to move, trim and copy. It plays as a mask too, while the object turns.",
             "Motion blur works on a turning object. As a mask, its edge and shading blur and the picture stays sharp.",
             "Three presets made for objects, first in the picker when one is selected: Turn (In and Out), Spin and Swing, each with a direction and an angle.",
             "In a 3D frame an object is solid: the camera goes round it and shows its other sides.",

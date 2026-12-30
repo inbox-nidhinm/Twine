@@ -49,6 +49,36 @@ import MotionEvaluation
         }
     }
 
+    /// Boxes of 12 triangles, each going its own way.
+    @Test func movingByParts() throws {
+        for count in [2, 100, 1000, 2000] {
+            var places: [SIMD3<Float>] = [], indices: [UInt32] = [], parts: [ObjectMotion.Part] = []
+            let faces: [UInt32] = [0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 1, 4, 1, 5, 4, 2, 6, 3, 3, 6, 7, 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5]
+            let across = Int(Double(count).squareRoot().rounded(.up))
+            for i in 0..<count {
+                let base = UInt32(places.count)
+                places += (0..<8).map { SIMD3(Float($0 & 1), Float($0 >> 1 & 1), Float($0 >> 2)) * 0.6 - 0.3 }
+                indices += faces.map { base + $0 }
+                let at = SIMD4(Float(i % across), Float(i / across), 0, 0)
+                parts.append(ObjectMotion.Part(place: .init(), move: .init(.linear, times: [0, 2], values: [at, at + SIMD4(0, 0, Float(i % 5), 0)]),
+                                               turn: .init(.linear, times: [0, 2], values: [SIMD4(0, 0, 0, 1), SIMD4(0, 1, 0, 0)])))
+            }
+            let mesh = try ObjectMesh(places: places, normals: [], indices: indices, parts: Array(repeating: (-1, 36), count: count),
+                                      movers: Array(0..<count), motion: ObjectMotion(parts: parts, drawn: Set(0..<count)))
+            let pass = ObjectPass()
+            var times: [Double] = []
+            for i in 0..<60 {
+                var object = ResolvedObject(ModelContent(mediaID: UUID(), turn: Turn3D(x: 20, y: 30), perspective: 0.3))
+                object.time = Double(i) / 30
+                let start = CFAbsoluteTimeGetCurrent()
+                #expect(pass.picture(mesh, as: object, box: Size2(1080, 1080), pixels: 1) != nil)
+                times.append((CFAbsoluteTimeGetCurrent() - start) * 1000)
+            }
+            times.sort()
+            print("OBJECT \(count) moving parts, 1080p: median \(String(format: "%.2f", times[30])) ms, 95th \(String(format: "%.2f", times[57])) ms")
+        }
+    }
+
     /// A turn blurring as fast as it can: every sample drawn.
     @Test func blurredByTriangles() throws {
         for rings in [50, 160, 500, 700] {
@@ -59,7 +89,7 @@ import MotionEvaluation
                 for i in 0..<30 {
                     var object = ResolvedObject(ModelContent(mediaID: UUID(), turn: Turn3D(x: 20, y: Double(i) * 3), perspective: 0.3))
                     object.shutter = (0..<count).map { Turn3D(x: 20, y: Double(i) * 3 + Double($0) * 0.4) }
-                    #expect(ObjectPass.turns(of: mesh, as: object, box: Size2(box, box), pixels: 1).count == count)
+                    #expect(ObjectPass.turns(of: mesh, as: object, pose: mesh.pose(at: 0), box: Size2(box, box), pixels: 1).count == count)
                     let start = CFAbsoluteTimeGetCurrent()
                     #expect(pass.picture(mesh, as: object, box: Size2(box, box), pixels: 1) != nil)
                     times.append((CFAbsoluteTimeGetCurrent() - start) * 1000)

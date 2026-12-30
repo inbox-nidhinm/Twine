@@ -733,7 +733,8 @@ public struct PathAction: Codable, Sendable, Equatable {
 /// Plays a video or audio layer's media: from `trimStart` seconds into the
 /// file, for the action's duration, starting at the action's start. Before
 /// it, a video shows the frame it will start on; after it, the frame it
-/// stopped on. Every media layer gets one when it is imported.
+/// stopped on. Every media layer gets one when it is imported, and so does a
+/// 3D object whose file has parts that move, which it moves the same way.
 public struct PlayAction: Codable, Sendable, Equatable {
     public var trimStart: Double
     /// This bar's own level, 0 to 1, when its layer has several bars and

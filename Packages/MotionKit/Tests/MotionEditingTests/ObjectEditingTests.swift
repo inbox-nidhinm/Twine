@@ -89,6 +89,43 @@ import MotionEvaluation
         #expect(project.mask(over: second.id) == nil && project.mask(over: UUID()) == nil)
     }
 
+    /// An object whose file has parts that move plays them from a bar, and is
+    /// still there without one.
+    @Test func aMovingObjectHasAPlayBar() throws {
+        func file(_ duration: Double?) -> MediaAsset {
+            MediaAsset(kind: .model, fileName: "a.glb", originalName: "Mill.glb", contentHash: UUID().uuidString, pixelWidth: 500, pixelHeight: 1000, duration: duration)
+        }
+        let moving = file(2), still = file(nil), short = file(1)
+        var mill = object()
+        mill.model?.mediaID = moving.id
+        let bar = Action(target: mill.id, start: 1, duration: 1.5, spec: .play(PlayAction(trimStart: 0.5)))
+        let turn = Action(target: mill.id, start: 0, duration: 1, spec: .rotate3D(Rotate3DAction(mode: .by, end: Turn3D(y: 90))))
+        var project = Project(layers: [mill], actions: [bar, turn], media: [moving, still, short])
+        #expect(ActionFactory.kinds(for: mill, in: project).contains(.play) && !ActionFactory.kinds(for: object(), in: project).contains(.play))
+        #expect(ActionFactory.kinds(for: [mill, mill], in: project).contains(.play))
+        func time(_ at: Double) -> Double? {
+            guard case .model(let o)? = evaluate(project, at: at).layers.first?.content else { return nil }
+            return o.time
+        }
+        #expect(time(0) == 0.5 && time(2) == 1.5 && time(9) == 2)
+
+        // Swapped for a shorter one, the bar starts as early as it can; for
+        // one that stands still, it goes; for one that moves, one comes.
+        let kept = PictureEditing.plays(replacing: mill, with: short, at: 0, in: project)
+        guard case .updateActions(let changed)? = kept.first, case .play(let play)? = changed.first?.spec else { Issue.record("no change"); return }
+        #expect(kept.count == 1 && changed.map(\.id) == [bar.id] && play.trimStart == 0)
+        #expect(PictureEditing.plays(replacing: mill, with: moving, at: 0, in: project).isEmpty)
+        for command in PictureEditing.plays(replacing: mill, with: still, at: 0, in: project) { try command.apply(to: &project) }
+        #expect(project.actions.map(\.id) == [turn.id])
+        for command in PictureEditing.plays(replacing: mill, with: moving, at: 3, in: project) { try command.apply(to: &project) }
+        #expect(project.actions.count == 2 && project.actions[1].start == 3 && project.actions[1].duration == 2)
+
+        // Deleting its bar leaves the object, and opening gives none back.
+        try MediaPlays.deleting([project.actions[1].id], in: project).apply(to: &project)
+        #expect(project.layers.map(\.id) == [mill.id] && MediaPlays.withPlayBars(project).actions == project.actions)
+        #expect(time(5) == 0)
+    }
+
     @Test func theLookIsKeptAndLeftOutWhenPlain() throws {
         let look = ModelContent(mediaID: UUID(), turn: Turn3D(y: 3), perspective: 0.4, light: ObjectLight(angle: 90, height: 10), color: RGBA(hex: "E8762D"), shading: 0.5)
         #expect(try JSONDecoder().decode(ModelContent.self, from: JSONEncoder().encode(look)) == look)

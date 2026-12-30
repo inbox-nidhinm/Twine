@@ -143,7 +143,8 @@ public struct MediaAsset: Codable, Sendable, Equatable, Identifiable {
     public var contentHash: String
     public var pixelWidth: Int?
     public var pixelHeight: Int?
-    /// Seconds, for video and audio.
+    /// Seconds, for video and audio, and for a 3D object whose file has parts
+    /// that move, how long they do.
     public var duration: Double?
     public var hasAudio: Bool
     /// A video shown in the colours its file's tags ask for, as Thread and

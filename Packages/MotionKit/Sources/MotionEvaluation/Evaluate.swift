@@ -539,7 +539,9 @@ private func resolve(_ layer: Layer, state: LayerState, parent: UUID?, pictures:
         return nil
     case .model(var model):
         if let turn = state.turn.turn { model.turn = turn }
-        content = .model(ResolvedObject(model))
+        var object = ResolvedObject(model)
+        object.time = state.sourceTime ?? 0
+        content = .model(object)
     case .group(let group):
         content = .group
         clips = group.clipsContent

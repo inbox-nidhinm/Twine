@@ -61,12 +61,21 @@ enum MediaImport {
             asset.duration = duration.seconds
             asset.hasAudio = true
         case .model:
-            guard let front = await Task.detached(priority: .userInitiated, operation: { try? ObjectFile.read(url).front }).value
-            else { return nil }
-            asset.pixelWidth = front.width
-            asset.pixelHeight = front.height
+            guard let read = await Task.detached(priority: .userInitiated, operation: {
+                (try? ObjectFile.read(url)).map { (front: $0.front, duration: $0.duration) }
+            }).value else { return nil }
+            asset.pixelWidth = read.front.width
+            asset.pixelHeight = read.front.height
+            asset.duration = read.duration
         }
         return asset
+    }
+
+    /// The project's own copy of the file `asset` was read from. One of a
+    /// moving 3D object brought in before Twine read movement does not say
+    /// it moves, so the file comes in afresh.
+    static func copy(of asset: MediaAsset, in media: [MediaAsset]) -> MediaAsset? {
+        media.first { $0.contentHash == asset.contentHash && (asset.kind != .model || $0.duration == asset.duration) }
     }
 
     /// What a notice says of a file that would not open: why, where a 3D

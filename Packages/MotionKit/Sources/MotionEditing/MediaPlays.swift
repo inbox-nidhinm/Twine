@@ -6,7 +6,8 @@ import MotionModel
 /// Deleting its last bar deletes the layer (deleting the layer already takes
 /// its bars), and a project that has one without a bar gets one back.
 public enum MediaPlays {
-    /// Sound and video layers: the ones a Play bar plays.
+    /// Sound and video layers: the ones that are nothing without a Play bar.
+    /// A 3D object is there without one: its parts stand as they begin.
     public static func plays(_ layer: Layer) -> Bool {
         switch layer.content {
         case .audio, .video: return true

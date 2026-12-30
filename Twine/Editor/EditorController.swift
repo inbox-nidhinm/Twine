@@ -93,13 +93,14 @@ final class EditorController {
         audio.follow(project, time: editor.time, playing: editor.isPlaying)
     }
 
-    /// The imported file a layer plays, if it has one: its video or its
-    /// sound.
+    /// The imported file a layer plays, if it has one: its video, its sound
+    /// or its 3D object.
     func asset(ofLayer id: UUID) -> MediaAsset? {
         let mediaID: UUID
         switch project.layer(withID: id)?.content {
         case .video(let c): mediaID = c.mediaID
         case .audio(let c): mediaID = c.mediaID
+        case .model(let c): mediaID = c.mediaID
         default: return nil
         }
         return project.media.first { $0.id == mediaID }
@@ -518,7 +519,7 @@ final class EditorController {
                     if refusal == nil { refusal = await MediaImport.refusal(url) }
                     continue
                 }
-                if let existing = known.first(where: { $0.contentHash == described.contentHash }) {
+                if let existing = MediaImport.copy(of: described, in: known) {
                     described = existing
                 } else {
                     do { try await document.stage(url, as: described.fileName) } catch { skipped.append(url.lastPathComponent); continue }
@@ -532,7 +533,7 @@ final class EditorController {
                                            fitting: composition.size, name: name)
             offset += 20
             commands.append(.insertLayers([layer], parentID: nil, index: nil))
-            if asset.kind == .video || asset.kind == .audio {
+            if asset.kind == .video || asset.kind == .audio || (asset.kind == .model && asset.duration != nil) {
                 let start = editor.mode == .animate ? frameRate.snapped(editor.time) : 0
                 let play = Action(target: layer.id, start: start,
                                   duration: max(frameRate.snapped(asset.duration ?? 1), frameRate.frameDuration),
@@ -605,7 +606,7 @@ final class EditorController {
             editor.showNotice("\(url.lastPathComponent) isn't a \(kind == .video ? "video" : kind == .audio ? "sound" : kind == .model ? "3D object" : "picture").")
             return nil
         }
-        if let existing = project.media.first(where: { $0.contentHash == described.contentHash }) {
+        if let existing = MediaImport.copy(of: described, in: project.media) {
             editor.finishWork(work, done: "Imported \(url.lastPathComponent)")
             return (existing, false)
         }
@@ -672,12 +673,14 @@ final class EditorController {
                 layer = layer.resized(toWidth: (layer.size.height * Double(w) / Double(h)).rounded())
                 layer.keepsProportions = kept
             }
-            perform(.batch((isNew ? [.addMedia(asset)] : []) + [.updateLayers([layer])], name: "Replace Object"))
+            let plays = PictureEditing.plays(replacing: layer, with: asset, at: editor.mode == .animate ? frameRate.snapped(editor.time) : 0, in: project)
+            perform(.batch((isNew ? [.addMedia(asset)] : []) + [.updateLayers([layer])] + plays, name: "Replace Object"))
         }
     }
 
     func replaceMedia(of id: UUID, with url: URL) {
         guard let layer = project.layer(withID: id) else { return }
+        if layer.model != nil { return replaceObject(of: id, with: url) }
         let isVideo: Bool
         if case .video = layer.content { isVideo = true } else if layer.picture != nil { isVideo = false } else { return }
         let old = layer.mediaIDs.first.flatMap { m in project.media.first { $0.id == m } }

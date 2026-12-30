@@ -1073,12 +1073,14 @@ public final class TwineAgent {
 }
 
 extension Project {
-    /// How long a video's or sound's file runs, for a new Play bar.
+    /// How long a video's, a sound's or a moving 3D object's file runs, for
+    /// a new Play bar.
     func mediaLength(of layer: Layer) -> Double? {
         let id: UUID
         switch layer.content {
         case .video(let v): id = v.mediaID
         case .audio(let s): id = s.mediaID
+        case .model(let m): id = m.mediaID
         default: return nil
         }
         return media.first { $0.id == id }?.duration

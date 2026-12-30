@@ -91,6 +91,8 @@ final class ObjectPass {
 
     private struct Key: Hashable {
         var mesh: ObjectIdentifier
+        /// Where in its own movement it is; nil when it has none.
+        var moment: Double?
         /// One, or for motion blur every one it is averaged from.
         var turns: [SIMD3<Double>]
         var view: ObjectView?
@@ -132,15 +134,16 @@ final class ObjectPass {
     /// of it; one it has not got is the whole object.
     func picture(_ mesh: ObjectMesh, as model: ResolvedObject, box: Size2, pixels: Double, kind: Kind = .seen, part: Part? = nil) -> Picture? {
         guard box.width > 0, box.height > 0, pixels > 0, pixels.isFinite else { return nil }
-        let turns = Self.turns(of: mesh, as: model, box: box, pixels: pixels)
+        let moment = mesh.moment(model.time), pose = mesh.pose(at: moment ?? 0)
+        let turns = Self.turns(of: mesh, as: model, pose: pose, box: box, pixels: pixels)
         // Shading has no colour of the object's in it.
         let color = kind == .shading ? nil : model.color.map { SIMD3($0.r, $0.g, $0.b) }
         let part = kind == .shading ? nil : part.flatMap { mesh.surfaces.contains($0.name) ? $0 : nil }
-        let key = Key(mesh: ObjectIdentifier(mesh), turns: turns.map { SIMD3($0.x, $0.y, $0.z) }, view: model.view, perspective: model.perspective,
+        let key = Key(mesh: ObjectIdentifier(mesh), moment: moment, turns: turns.map { SIMD3($0.x, $0.y, $0.z) }, view: model.view, perspective: model.perspective,
                       light: SIMD2(model.light.angle, model.light.height), color: color, box: SIMD2(box.width, box.height), pixels: pixels, kind: kind, part: part)
         if let picture = kept[key]?.picture { return picture }
         kept = kept.filter { $0.value.picture != nil }
-        guard let made = draw(mesh, as: model, turns: turns, box: box, pixels: pixels, kind: kind, part: part) else { return nil }
+        guard let made = draw(mesh, as: model, pose: pose, turns: turns, box: box, pixels: pixels, kind: kind, part: part) else { return nil }
         kept[key] = Kept(picture: made)
         return made
     }
@@ -149,13 +152,13 @@ final class ObjectPass {
     /// more than a pixel between one and the next, so a slow turn costs two
     /// drawings and a fast one all of them; just its own when nothing on it
     /// travels far enough to see (`MotionSpread.leastTravel`).
-    static func turns(of mesh: ObjectMesh, as model: ResolvedObject, box: Size2, pixels: Double) -> [Turn3D] {
+    static func turns(of mesh: ObjectMesh, as model: ResolvedObject, pose: ObjectMesh.Pose, box: Size2, pixels: Double) -> [Turn3D] {
         let all = model.shutter
         guard all.count > 1 else { return [model.turn] }
         let fit = mesh.fit(in: box)
         var travel = 0.0, last: [SIMD2<Double>]?
         for turn in all {
-            guard let now = mesh.stance(turn, perspective: model.perspective, view: model.view, fit: fit).reach(mesh.size)?.corners else { return [model.turn] }
+            guard let now = mesh.stance(turn, perspective: model.perspective, view: model.view, fit: fit, reach: pose.reach).reach(pose.corners)?.corners else { return [model.turn] }
             if let last { travel += zip(now, last).map { simd_distance($0, $1) }.max() ?? 0 }
             last = now
         }
@@ -196,6 +199,19 @@ final class ObjectPass {
         var covers: UInt32
     }
 
+    /// Where a part is in the object, and the same for the ways it faces.
+    private struct Move {
+        var place: simd_float4x4
+        var facing: simd_float3x3
+
+        init(_ place: simd_float4x4) {
+            self.place = place
+            let c = place.columns
+            let turn = simd_float3x3(SIMD3(c.0.x, c.0.y, c.0.z), SIMD3(c.1.x, c.1.y, c.1.z), SIMD3(c.2.x, c.2.y, c.2.z))
+            facing = abs(turn.determinant) > 1e-20 ? turn.inverse.transpose : turn
+        }
+    }
+
     private struct PaintUniforms {
         var color: SIMD4<Float>
         var cutoff: Float
@@ -207,17 +223,17 @@ final class ObjectPass {
         var inFront: UInt32
     }
 
-    private func draw(_ mesh: ObjectMesh, as model: ResolvedObject, turns: [Turn3D], box: Size2, pixels: Double, kind: Kind, part: Part?) -> Picture? {
+    private func draw(_ mesh: ObjectMesh, as model: ResolvedObject, pose: ObjectMesh.Pose, turns: [Turn3D], box: Size2, pixels: Double, kind: Kind, part: Part?) -> Picture? {
         guard let programs = Self.programs, let buffer = Self.queue?.makeCommandBuffer() else { return nil }
         let shades = kind == .shading, blurs = turns.count > 1
         // By its looks (a mask by Luminance) the other surfaces are black.
         let covers = part != nil && kind == .solid, aside = blurs || shades || covers
         let fit = mesh.fit(in: box)
-        let stances = turns.map { mesh.stance($0, perspective: model.perspective, view: model.view, fit: fit) }
+        let stances = turns.map { mesh.stance($0, perspective: model.perspective, view: model.view, fit: fit, reach: pose.reach) }
         // Not drawn at all with a part of it at the eye, as a flat layer is not.
         var reach = SIMD3<Double>(0, 0, 0)
         for stance in stances {
-            guard let one = stance.reach(mesh.size) else { return nil }
+            guard let one = stance.reach(pose.corners) else { return nil }
             reach = max(reach, one.box * fit)
         }
         guard reach.x.isFinite, reach.y.isFinite, reach.z.isFinite else { return nil }
@@ -249,7 +265,7 @@ final class ObjectPass {
                          near: 0, recolors: color == nil ? 0 : 1, shades: shades ? 1 : 0, share: 1 / Float(turns.count), covers: covers ? 1 : 0)
         for (i, stance) in stances.enumerated() {
             (u.turn, u.facing, u.upright, u.near) = (stance.turn, stance.facing, stance.upright, Float(stance.near / scale))
-            guard drawn(mesh, &u, kind: kind, part: part, into: aside ? samples.lit : target.texture, samples, width: width, height: height, buffer) else { return nil }
+            guard drawn(mesh, pose, &u, kind: kind, part: part, into: aside ? samples.lit : target.texture, samples, width: width, height: height, buffer) else { return nil }
             guard blurs else { continue }
             // Added up in halves, which keep what each share of 255 leaves over.
             guard laid(over: samples.sum, first: i == 0, programs.sum, from: samples.lit, &u, width: width, height: height, buffer) else { return nil }
@@ -268,7 +284,7 @@ final class ObjectPass {
     }
 
     /// Draws the object once, as `u` has it, into `texture`.
-    private func drawn(_ mesh: ObjectMesh, _ u: inout Uniforms, kind: Kind, part: Part?, into texture: MTLTexture?, _ samples: Samples, width: Int, height: Int,
+    private func drawn(_ mesh: ObjectMesh, _ pose: ObjectMesh.Pose, _ u: inout Uniforms, kind: Kind, part: Part?, into texture: MTLTexture?, _ samples: Samples, width: Int, height: Int,
                        _ buffer: MTLCommandBuffer) -> Bool {
         guard let programs = Self.programs, let state = Self.depthState, let over = Self.overState, let blank = Self.blank else { return false }
         let pass = MTLRenderPassDescriptor()
@@ -286,7 +302,13 @@ final class ObjectPass {
         encoder.setVertexBuffer(mesh.corners, offset: 0, index: 0)
         encoder.setVertexBytes(&u, length: MemoryLayout<Uniforms>.stride, index: 1)
         encoder.setFragmentBytes(&u, length: MemoryLayout<Uniforms>.stride, index: 1)
+        var placed: Int?
         for run in mesh.runs {
+            if placed != run.mover {
+                var move = Move(pose.moves.indices.contains(run.mover) ? pose.moves[run.mover] : matrix_identity_float4x4)
+                encoder.setVertexBytes(&move, length: MemoryLayout<Move>.stride, index: 2)
+                placed = run.mover
+            }
             let paint = mesh.paints[run.material]
             // Shown through, the far side of a part would come and go with
             // the order of its triangles, so nothing see-through hides what
@@ -470,6 +492,7 @@ final class ObjectPass {
       float3x3 turn; float3x3 facing; float3x3 upright; float3 light; float3 color; float2 middle; float2 half_; float scale; float deep; float near;
       uint recolors; uint shades; float share; uint covers;
     };
+    struct Move { float4x4 place; float3x3 facing; };
     struct Paint { float4 color; float cutoff; uint hasPicture; uint solid; uint mine; uint inFront; };
     struct VOut { float4 position [[position]]; float3 place; float3 normal; float2 spot; float4 color; };
 
@@ -479,10 +502,11 @@ final class ObjectPass {
     /// How bright a surface facing `n` is, 1 square on to the light.
     float lightOn(float3 n, float3 light) { return 0.18 + 0.82 * saturate(dot(n, light)); }
 
-    vertex VOut objectVertex(uint i [[vertex_id]], const device Corner* corners [[buffer(0)]], constant Uniforms& u [[buffer(1)]]) {
+    vertex VOut objectVertex(uint i [[vertex_id]], const device Corner* corners [[buffer(0)]], constant Uniforms& u [[buffer(1)]],
+                             constant Move& move [[buffer(2)]]) {
       // Files have y up, layers y down.
       const float3 down = float3(1, -1, 1);
-      float3 p = u.turn * (float3(corners[i].place) * down) * u.scale;
+      float3 p = u.turn * ((move.place * float4(float3(corners[i].place), 1.0)).xyz * down) * u.scale;
       // The eye is straight in front of the middle: what is nearer to it
       // spreads out from there. Depth runs from 0 nearest to 1 farthest.
       float w = 1.0 - p.z * u.near;
@@ -490,7 +514,7 @@ final class ObjectPass {
       VOut out;
       out.position = float4(at.x, -at.y, (1.0 + u.near * u.deep) * 0.5 * (1.0 - p.z / u.deep), w);
       out.place = p;
-      out.normal = u.facing * (float3(corners[i].normal) * down);
+      out.normal = u.facing * (move.facing * float3(corners[i].normal) * down);
       out.spot = corners[i].spot;
       float4 c = float4(corners[i].color) / 255.0;
       out.color = float4(toLinear(c.rgb), c.a);

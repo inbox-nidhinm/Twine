@@ -357,7 +357,7 @@ import simd
         let id = UUID(), url = try written(Self.glb()), mesh = try ObjectFile.read(url)
         func turns(_ speed: Double) throws -> Int {
             guard case .model(let object) = evaluate(turning(id, speed: speed), at: 1, motionBlur: .export).layers[0].content else { throw ObjectFileError.empty }
-            return ObjectPass.turns(of: mesh, as: object, box: Size2(200, 200), pixels: 1).count
+            return ObjectPass.turns(of: mesh, as: object, pose: mesh.pose(at: 0), box: Size2(200, 200), pixels: 1).count
         }
         #expect(try turns(5) == 1)
         // As many as the way it goes needs, up to all of them.
@@ -394,7 +394,7 @@ import simd
             guard case .model(let object) = seen.content else { Issue.record("not an object"); return }
             let fit = mesh.fit(in: seen.size), half = SIMD3<Double>(mesh.size) / 2
             let stance = mesh.stance(object.turn, perspective: 0.8, view: object.view, fit: fit)
-            let corners = try #require(stance.reach(mesh.size)).corners
+            let corners = try #require(stance.reach(mesh.pose(at: 0).corners)).corners
             // The same, one step after another.
             let own = Pose3D.turnY(degrees: 35).then(.turnX(degrees: 10)).then(.turnZ(degrees: -20))
             var deep = Pose3D.layer(position: slab.transform.position, z: 60, anchor: slab.transform.anchor, scale: slab.transform.scale, rotation: 25, tilt: .zero)

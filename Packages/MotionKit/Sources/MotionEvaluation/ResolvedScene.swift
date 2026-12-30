@@ -236,6 +236,9 @@ public struct ResolvedObject: Sendable, Equatable {
     /// picture, as every angle is a picture of its own. Empty when it is
     /// still, or sharp.
     public var shutter: [Turn3D] = []
+    /// Seconds into the movement stored in its file, if it has any, as a
+    /// video's `sourceTime`.
+    public var time = 0.0
     /// How the 3D frame it stands in sees it; nil outside one.
     public var view: ObjectView?
 

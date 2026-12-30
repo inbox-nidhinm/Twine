@@ -38,8 +38,30 @@ public enum PictureEditing {
         edited.content = .video(video)
         edited.name = renamed(layer.name, from: old, to: asset)
         guard let length = asset.duration else { return (edited, []) }
-        let changed = actions.compactMap { action -> Action? in
-            guard action.targetLayerID == layer.id, case .play(var play) = action.spec,
+        return (edited, kept(actions, on: layer.id, within: length))
+    }
+
+    /// What becomes of a 3D object's Play bars once it is swapped for
+    /// `asset`. One that moves keeps them, within the new file as a video's
+    /// are, or gets one from `start`; one that stands still has nothing for
+    /// them to play.
+    public static func plays(replacing layer: Layer, with asset: MediaAsset, at start: Double, in project: Project) -> [EditorCommand] {
+        let plays = project.actions.filter { $0.targetLayerID == layer.id && $0.isPlay }
+        guard let length = asset.duration else { return plays.isEmpty ? [] : [.deleteActions(Set(plays.map(\.id)))] }
+        guard plays.isEmpty else {
+            let changed = kept(plays, on: layer.id, within: length)
+            return changed.isEmpty ? [] : [.updateActions(changed)]
+        }
+        let rate = project.composition.frameRate
+        return [.insertActions([Action(target: layer.id, start: start, duration: max(rate.snapped(length), rate.frameDuration), name: "Play",
+                                       rowOrder: ActionFactory.nextRowOrder(in: project), spec: .play(PlayAction()))])]
+    }
+
+    /// The Play bars on a layer that run past its file's end, each starting
+    /// earlier in the file, as far as it can.
+    private static func kept(_ actions: [Action], on layer: UUID, within length: Double) -> [Action] {
+        actions.compactMap { action -> Action? in
+            guard action.targetLayerID == layer, case .play(var play) = action.spec,
                   play.trimStart + action.duration > length + 1e-9 else { return nil }
             let trim = max(0, min(play.trimStart, length - action.duration))
             guard abs(trim - play.trimStart) > 1e-9 else { return nil }
@@ -48,7 +70,6 @@ public enum PictureEditing {
             a.spec = .play(play)
             return a
         }
-        return (edited, changed)
     }
 
     private static func renamed(_ name: String, from old: MediaAsset?, to new: MediaAsset) -> String {

@@ -61,7 +61,7 @@ Milestone 1 is everything in the request. 2 is what makes it look good. 3 can wa
 ## Left out
 
 - Editing the object, or moving its parts separately.
-- Animation stored inside the file.
+- Shape keys and bones stored inside the file. Parts that move are played since 30 December 2026 (`docs/decisions/objects.md`).
 - Wrapping the picture round the object, so it turns with it.
 - Two objects passing through each other: one is always in front.
 - Lottie export of objects; it would list them as left out, as it does video.

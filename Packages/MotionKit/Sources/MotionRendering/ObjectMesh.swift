@@ -21,9 +21,11 @@ public final class ObjectMesh: @unchecked Sendable {
         var color: SIMD4<UInt8>
     }
 
-    /// The triangles of one material, together in `indices`.
+    /// The triangles of one material on one moving part (-1, what stands
+    /// still), together in `indices`.
     struct Run {
         var material: Int
+        var mover = -1
         var start: Int
         var count: Int
     }
@@ -35,6 +37,7 @@ public final class ObjectMesh: @unchecked Sendable {
     }
 
     /// The box round it: how wide, tall and deep it is, seen from the front.
+    /// With parts that move, as it stands when they begin.
     public let size: SIMD3<Float>
     public let triangles: Int
     let corners: MTLBuffer
@@ -44,6 +47,24 @@ public final class ObjectMesh: @unchecked Sendable {
     /// The names of its materials that have triangles, in the file's order:
     /// the surfaces a masked layer can be shown on, one by one.
     public let surfaces: [String]
+
+    /// The parts of it that move, and what each does; nil when none do.
+    private let motion: ObjectMotion?
+    /// The middle of its box in the file, for the moving parts, whose
+    /// corners are placed from their own.
+    private let middle: SIMD3<Float>
+    /// The boxes round what stands still, if anything does, and round each
+    /// moving part, from its own place: nil for one with nothing to draw.
+    private let still: (low: SIMD3<Float>, high: SIMD3<Float>)?
+    private let boxes: [(low: SIMD3<Float>, high: SIMD3<Float>)?]
+
+    /// How far from the middle any of it gets while it moves, so the eye is
+    /// in one place throughout; 0 when nothing moves.
+    private var farthest: Float = 0
+
+    /// How long the movement in its file goes on, in seconds; nil when it
+    /// has none.
+    public var duration: Double? { motion.flatMap { $0.length > 0 ? $0.length : nil } }
 
     /// The most triangles an object may have, all its parts together: past
     /// this a turning object no longer keeps up with playback.
@@ -59,19 +80,55 @@ public final class ObjectMesh: @unchecked Sendable {
     ///
     /// `spots` and `colors` may be empty or short: the rest are at zero and
     /// white. `parts` says which triangles are of which material, by place
-    /// in `materials`; those in none are Twine's plain grey.
+    /// in `materials`; those in none are Twine's plain grey. `movers` says
+    /// which of the `motion`'s parts each of those is on, its corners placed
+    /// from there.
     init(places: [SIMD3<Float>], normals: [SIMD3<Float>], indices: [UInt32], spots: [SIMD2<Float>] = [], colors: [SIMD4<UInt8>] = [],
-         parts: [(material: Int, count: Int)] = [], materials: [ObjectMaterial] = [], pictures: [CGImage] = []) throws {
+         parts: [(material: Int, count: Int)] = [], materials: [ObjectMaterial] = [], pictures: [CGImage] = [],
+         movers: [Int] = [], motion: ObjectMotion? = nil) throws {
         guard let device = Self.device, !places.isEmpty, indices.count >= 3 else { throw ObjectFileError.empty }
-        var low = SIMD3<Float>(repeating: .infinity), high = SIMD3<Float>(repeating: -.infinity)
-        // The box round what is drawn: a corner no triangle uses is not seen.
-        for i in indices {
-            guard Int(i) < places.count else { throw ObjectFileError.damaged }
-            let p = places[Int(i)]
-            guard p.x.isFinite, p.y.isFinite, p.z.isFinite else { throw ObjectFileError.damaged }
-            low = min(low, p)
-            high = max(high, p)
+        // Which triangles are on which moving part, by their corners.
+        let count = motion?.parts.count ?? 0
+        func mover(_ part: Int) -> Int { part < movers.count && movers[part] >= 0 && movers[part] < count ? movers[part] : -1 }
+        var spans: [(corners: Range<Int>, material: Int, mover: Int)] = [], at = 0
+        for (k, part) in parts.enumerated() where at < indices.count {
+            let end = Swift.min(at + max(part.count, 0), indices.count)
+            if end > at { spans.append((at..<end, materials.indices.contains(part.material) ? part.material : materials.count, mover(k))) }
+            at = end
         }
+        if at < indices.count { spans.append((at..<indices.count, materials.count, -1)) }
+        // The box round what is drawn: a corner no triangle uses is not seen.
+        typealias Box = (low: SIMD3<Float>, high: SIMD3<Float>)
+        func box(_ made: Box?, with p: SIMD3<Float>) -> Box { made.map { (min($0.low, p), max($0.high, p)) } ?? (p, p) }
+        var still: Box?, boxes = [Box?](repeating: nil, count: count)
+        for span in spans {
+            var round = span.mover < 0 ? still : boxes[span.mover]
+            for i in indices[span.corners] {
+                guard Int(i) < places.count else { throw ObjectFileError.damaged }
+                let p = places[Int(i)]
+                guard p.x.isFinite, p.y.isFinite, p.z.isFinite else { throw ObjectFileError.damaged }
+                round = box(round, with: p)
+            }
+            if span.mover < 0 { still = round } else { boxes[span.mover] = round }
+        }
+        // As it stands when its parts begin, or as they end when one begins
+        // at no size at all.
+        var stands = motion?.places(at: 0) ?? []
+        func gone(_ all: [simd_float4x4]) -> Bool { all.indices.contains { boxes[$0] != nil && abs(all[$0].determinant) < 1e-12 } }
+        if let motion, gone(stands) {
+            let end = motion.places(at: motion.length)
+            if !gone(end) { stands = end }
+        }
+        var whole = still
+        for span in spans where span.mover >= 0 {
+            let m = stands[span.mover]
+            for i in indices[span.corners] {
+                let v = m * SIMD4(places[Int(i)], 1)
+                guard v.x.isFinite, v.y.isFinite, v.z.isFinite else { throw ObjectFileError.damaged }
+                whole = box(whole, with: SIMD3(v.x, v.y, v.z))
+            }
+        }
+        guard let (low, high) = whole else { throw ObjectFileError.empty }
         let size = high - low, middle = low + size / 2
         guard size.max() > 0, size.max().isFinite else { throw ObjectFileError.empty }
         var faces = places.indices.map { $0 < normals.count ? normals[$0] : .zero }
@@ -86,34 +143,37 @@ public final class ObjectMesh: @unchecked Sendable {
             }
         }
         func packed(_ v: SIMD3<Float>) -> MTLPackedFloat3 { MTLPackedFloat3Make(v.x, v.y, v.z) }
+        var onMover = [Bool](repeating: false, count: count > 0 ? places.count : 0)
+        if count > 0 { for span in spans where span.mover >= 0 { for i in indices[span.corners] { onMover[Int(i)] = true } } }
         let corners = places.indices.map { i in
-            Corner(place: packed(places[i] - middle), normal: packed(faces[i]), spot: i < spots.count ? spots[i] : .zero,
+            Corner(place: packed(count > 0 && onMover[i] ? places[i] : places[i] - middle), normal: packed(faces[i]), spot: i < spots.count ? spots[i] : .zero,
                    color: i < colors.count ? colors[i] : SIMD4(repeating: 255))
         }
         // One material's triangles together, however many parts they came
         // in, so a file of a thousand parts is still a few drawings; the
         // see-through ones last, over the rest.
         var looks = materials
-        var sorted: [Int: [Range<Int>]] = [:], at = 0
-        for part in parts {
-            let end = Swift.min(at + part.count, indices.count)
-            let material = looks.indices.contains(part.material) ? part.material : materials.count
-            sorted[material, default: []].append(at..<end)
-            at = end
-        }
-        if at < indices.count { sorted[materials.count, default: []].append(at..<indices.count) }
-        if sorted[materials.count] != nil { looks.append(.plain) }
+        struct Kind: Hashable { var material, mover: Int }
+        var sorted: [Kind: [Range<Int>]] = [:]
+        for span in spans { sorted[Kind(material: span.material, mover: span.mover), default: []].append(span.corners) }
+        if spans.contains(where: { $0.material == materials.count }) { looks.append(.plain) }
         var order: [UInt32] = [], runs: [Run] = []
         order.reserveCapacity(indices.count)
-        for material in sorted.keys.sorted(by: { (looks[$0].blends ? 1 : 0, $0) < (looks[$1].blends ? 1 : 0, $1) }) {
+        for kind in sorted.keys.sorted(by: {
+            (looks[$0.material].blends ? 1 : 0, $0.material, $0.mover) < (looks[$1.material].blends ? 1 : 0, $1.material, $1.mover)
+        }) {
             let start = order.count
-            for range in sorted[material] ?? [] { order += indices[range] }
-            if order.count > start { runs.append(Run(material: material, start: start, count: order.count - start)) }
+            for range in sorted[kind] ?? [] { order += indices[range] }
+            if order.count > start { runs.append(Run(material: kind.material, mover: kind.mover, start: start, count: order.count - start)) }
         }
         guard let cornerBuffer = device.makeBuffer(bytes: corners, length: corners.count * MemoryLayout<Corner>.stride),
               let indexBuffer = device.makeBuffer(bytes: order, length: order.count * MemoryLayout<UInt32>.stride)
         else { throw ObjectFileError.tooLarge }
         self.size = size
+        self.middle = middle
+        self.motion = motion
+        self.still = still.map { ($0.low - middle, $0.high - middle) }
+        self.boxes = boxes
         self.corners = cornerBuffer
         self.indices = indexBuffer
         self.runs = runs
@@ -127,6 +187,9 @@ public final class ObjectMesh: @unchecked Sendable {
         var named: [String] = []
         for i in runs.map(\.material).sorted() where !named.contains(looks[i].name) && named.count < Self.mostSurfaces { named.append(looks[i].name) }
         surfaces = named
+        // Looked at often enough to find about where it is farthest; a pose
+        // past that says so itself.
+        if let duration { farthest = (0...120).map { pose(at: duration * Double($0) / 120).reach }.max() ?? 0 }
     }
 
     /// Its front as a picture's size, the longer side a thousand: what the
@@ -146,13 +209,43 @@ public final class ObjectMesh: @unchecked Sendable {
         return fit.isFinite ? fit : min(box.width, box.height) / Double(max(size.z, .leastNormalMagnitude))
     }
 
+    /// Its parts at one moment.
+    struct Pose {
+        /// Where each moving part is, from the middle of the object's box.
+        var moves: [simd_float4x4] = []
+        /// The corners of the boxes round all of it, y running down.
+        var corners: [SIMD3<Float>]
+        /// How far the farthest of them gets from the middle while it moves.
+        var reach: Float
+    }
+
+    /// The moment it is drawn at `time` seconds into its movement: the same
+    /// one past the end as at it, and nil when nothing on it moves.
+    func moment(_ time: Double) -> Double? { duration.map { time.isFinite ? min(max(time, 0), $0) : 0 } }
+
+    func pose(at time: Double) -> Pose {
+        func corners(_ low: SIMD3<Float>, _ high: SIMD3<Float>) -> [SIMD3<Float>] {
+            (0..<8).map { SIMD3($0 & 1 == 0 ? low.x : high.x, $0 & 2 == 0 ? low.y : high.y, $0 & 4 == 0 ? low.z : high.z) }
+        }
+        guard let motion else { return Pose(corners: corners(-size / 2, size / 2), reach: simd_length(size) / 2) }
+        var moves = motion.places(at: time), all = still.map { corners($0.low, $0.high) } ?? []
+        for i in moves.indices {
+            moves[i].columns.3 -= SIMD4(middle, 0)
+            guard let box = boxes[i] else { continue }
+            all += corners(box.low, box.high).map { let v = moves[i] * SIMD4($0, 1); return SIMD3(v.x, v.y, v.z) }
+        }
+        return Pose(moves: moves, corners: all.map { $0 * SIMD3(1, -1, 1) }, reach: max(all.map { simd_length($0) }.max() ?? 0, farthest))
+    }
+
     /// How much nearer, in shares of the way to the eye, a unit towards the
     /// viewer is: 0 with no perspective. At most the eye is half as far
     /// again as the object's farthest corner from its middle, so no part of
-    /// it ever reaches the eye, however it is turned.
-    func narrowing(_ perspective: Double) -> Double {
+    /// it ever reaches the eye, however it is turned. A part that moves out
+    /// past that (`reach`) pushes the eye back before it.
+    func narrowing(_ perspective: Double, reach: Float = 0) -> Double {
         let p = perspective.isFinite ? min(max(perspective, 0), 1) : 0
-        return p / (1.5 * Double(max(simd_length(size) / 2, .leastNormalMagnitude)))
+        let near = p / (1.5 * Double(max(simd_length(size) / 2, .leastNormalMagnitude)))
+        return reach > 0 ? min(near, 0.9 / Double(reach)) : near
     }
 
     /// How it stands for one drawing, in its own units.
@@ -167,14 +260,14 @@ public final class ObjectMesh: @unchecked Sendable {
         /// How much nearer to the eye a unit towards it is.
         var near: Double
 
-        /// How far from the middle a box of `size` reaches across, down and
-        /// in depth, and where its corners are seen. Nil when a part of it is
-        /// at the eye or behind it.
-        func reach(_ size: SIMD3<Float>) -> (box: SIMD3<Double>, corners: [SIMD2<Double>])? {
-            let h = size / 2
+        /// How far from the middle what is within `points` (`Pose.corners`)
+        /// reaches across, down and in depth, and where they are seen. Nil
+        /// when a part of it is at the eye or behind it.
+        func reach(_ points: [SIMD3<Float>]) -> (box: SIMD3<Double>, corners: [SIMD2<Double>])? {
             var box = SIMD3<Double>(0, 0, 0), corners: [SIMD2<Double>] = []
-            for i in 0..<8 {
-                let p = SIMD3<Double>(turn * SIMD3(i & 1 == 0 ? -h.x : h.x, i & 2 == 0 ? -h.y : h.y, i & 4 == 0 ? -h.z : h.z))
+            corners.reserveCapacity(points.count)
+            for point in points {
+                let p = SIMD3<Double>(turn * point)
                 let away = 1 - p.z * near
                 guard away >= Self.nearest else { return nil }
                 let seen = SIMD2(p.x, p.y) / away
@@ -191,10 +284,10 @@ public final class ObjectMesh: @unchecked Sendable {
     /// How it stands at `turn`, drawn `fit` pixels a unit: through a 3D
     /// frame's camera when `view` has one, else straight on, with its own
     /// perspective.
-    func stance(_ turn: Turn3D, perspective: Double, view: ObjectView?, fit: Double) -> Stance {
+    func stance(_ turn: Turn3D, perspective: Double, view: ObjectView?, fit: Double, reach: Float = 0) -> Stance {
         let own = Self.matrix(turn)
         guard let view else {
-            return Stance(turn: own, facing: own, upright: matrix_identity_float3x3, near: narrowing(perspective))
+            return Stance(turn: own, facing: own, upright: matrix_identity_float3x3, near: narrowing(perspective, reach: reach))
         }
         func column(_ v: Vec3) -> SIMD3<Float> { SIMD3(Float(v.x), Float(v.y), Float(v.z)) }
         let placed = simd_float3x3(column(view.u), column(view.v), column(view.w))

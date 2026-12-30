@@ -234,7 +234,7 @@ public struct LayerState: Sendable, Equatable {
         // Levels stop at the file's own; older projects could go higher.
         case .video(let v): sourceTime = 0; volume = min(v.volume, 1)
         case .audio(let a): sourceTime = 0; volume = min(a.volume, 1)
-        case .model(let m): turn = .turned(m.turn)
+        case .model(let m): sourceTime = 0; turn = .turned(m.turn)
         default: break
         }
         if case .text(let t) = layer.content {

@@ -27,7 +27,8 @@ public enum ObjectFile {
             try gather(url, into: &parts)
         }
         return try ObjectMesh(places: parts.places, normals: parts.normals, indices: parts.indices, spots: parts.spots, colors: parts.colors,
-                              parts: parts.runs, materials: parts.materials, pictures: parts.pictures)
+                              parts: parts.runs, materials: parts.materials, pictures: parts.pictures,
+                              movers: parts.movers, motion: parts.motion)
     }
 
     /// Everything read so far, in the object's own space.
@@ -40,13 +41,17 @@ public enum ObjectFile {
         var colors: [SIMD4<UInt8>] = []
         /// Which material each part's indices are of; -1 for none.
         var runs: [(material: Int, count: Int)] = []
+        /// Which moving part (`ObjectMotion.parts`) each run is on, its
+        /// corners placed from there; -1 for what stands still.
+        var movers: [Int] = []
+        var motion: ObjectMotion?
         var materials: [ObjectMaterial] = []
         var pictures: [CGImage] = []
 
         /// Adds a part placed by `m`. `normals`, `spots` and `colors` may be
         /// empty. `runs` splits `indices` by material, in order.
         mutating func add(_ p: [SIMD3<Float>], normals n: [SIMD3<Float>], spots s: [SIMD2<Float>] = [], colors c: [SIMD4<UInt8>] = [],
-                          indices i: [UInt32], runs r: [(material: Int, count: Int)], placed m: simd_float4x4) throws {
+                          indices i: [UInt32], runs r: [(material: Int, count: Int)], placed m: simd_float4x4, on mover: Int = -1) throws {
             guard indices.count + i.count <= ObjectMesh.mostTriangles * 3,
                   places.count + p.count <= ObjectMesh.mostTriangles * 3 else { throw ObjectFileError.tooLarge }
             guard i.allSatisfy({ Int($0) < p.count }) else { throw ObjectFileError.damaged }
@@ -68,6 +73,7 @@ public enum ObjectFile {
             }
             indices += i.map { base + $0 }
             runs += r
+            movers += Array(repeating: mover, count: r.count)
         }
     }
 
@@ -292,32 +298,83 @@ struct GLB {
             roots = nodes.indices.filter { !held.contains($0) }
         }
         readLooks(into: &parts)
+        let moves = movements(of: nodes)
+        var moving: [ObjectMotion.Part] = []
         // Each node is in one place, so none is met twice in a sound file.
         var met = Set<Int>()
-        var waiting = roots.map { ($0, matrix_identity_float4x4) }
-        while let (i, outer) = waiting.popLast() {
+        // Each with where it is from the moving part it is on, or from the
+        // middle of the file when it is on none.
+        var waiting = roots.map { ($0, matrix_identity_float4x4, -1) }
+        while let (i, outer, on) = waiting.popLast() {
             guard nodes.indices.contains(i), met.insert(i).inserted else { throw ObjectFileError.damaged }
-            let place = outer * Self.place(of: nodes[i])
-            if let mesh = Self.whole(nodes[i]["mesh"]) { try add(mesh: mesh, placed: place, into: &parts) }
-            waiting += (nodes[i]["children"] as? [Any] ?? []).compactMap(Self.whole).map { ($0, place) }
+            var place = outer * Self.place(of: nodes[i]), mover = on
+            if var part = moves[i] {
+                part.parent = on < 0 ? nil : on
+                part.outer = outer
+                moving.append(part)
+                mover = moving.count - 1
+                place = matrix_identity_float4x4
+            }
+            if let mesh = Self.whole(nodes[i]["mesh"]) { try add(mesh: mesh, placed: place, on: mover, into: &parts) }
+            waiting += (nodes[i]["children"] as? [Any] ?? []).compactMap(Self.whole).map { ($0, place, mover) }
         }
+        if !moving.isEmpty { parts.motion = ObjectMotion(parts: moving, drawn: Set(parts.movers.filter { $0 >= 0 })) }
+    }
+
+    /// What the file's animations do to its nodes, all of them at once:
+    /// Blender writes one for each object that moves. Where two move the
+    /// same node the same way, the first does. Shapes that change (shape
+    /// keys) and bones are not read. One that cannot be read is left out,
+    /// never a refusal: the shape is whole.
+    private func movements(of nodes: [[String: Any]]) -> [Int: ObjectMotion.Part] {
+        var made: [Int: ObjectMotion.Part] = [:], values = 0
+        for animation in list("animations") {
+            let samplers = animation["samplers"] as? [[String: Any]] ?? []
+            for channel in animation["channels"] as? [[String: Any]] ?? [] {
+                guard let s = Self.whole(channel["sampler"]), samplers.indices.contains(s), let target = channel["target"] as? [String: Any],
+                      let node = Self.whole(target["node"]), nodes.indices.contains(node), nodes[node]["matrix"] == nil,
+                      let path = target["path"] as? String, ["translation", "rotation", "scale"].contains(path),
+                      let input = Self.whole(samplers[s]["input"]), let output = Self.whole(samplers[s]["output"]) else { continue }
+                var part = made[node] ?? ObjectMotion.Part(place: Self.parts(of: nodes[node]))
+                guard (path == "translation" ? part.move : path == "rotation" ? part.turn : part.scale) == nil else { continue }
+                let across = path == "rotation" ? 4 : 3
+                let between: ObjectMotion.Channel.Between = switch samplers[s]["interpolation"] as? String {
+                case "STEP": .steps
+                case "CUBICSPLINE": .curves
+                default: .linear
+                }
+                guard let times = try? numbers(input, across: 1, fractions: true), let n = try? numbers(output, across: across),
+                      let read = ObjectMotion.Channel(between, times: times.map { Float($0) }, values: stride(from: 0, to: n.count, by: across).map {
+                          SIMD4(Float(n[$0]), Float(n[$0 + 1]), Float(n[$0 + 2]), across == 4 ? Float(n[$0 + 3]) : 0)
+                      }) else { continue }
+                // Many channels can be of the same few numbers in the file.
+                values += read.values.count
+                guard values <= ObjectMotion.mostValues, made[node] != nil || made.count < ObjectMotion.mostParts else { return [:] }
+                switch path {
+                case "translation": part.move = read
+                case "rotation": part.turn = read
+                default: part.scale = read
+                }
+                made[node] = part
+            }
+        }
+        return made
     }
 
     private static func place(of node: [String: Any]) -> simd_float4x4 {
         if let m = floats(node["matrix"], 16) {
             return simd_float4x4([m[0], m[1], m[2], m[3]], [m[4], m[5], m[6], m[7]], [m[8], m[9], m[10], m[11]], [m[12], m[13], m[14], m[15]])
         }
-        let s = floats(node["scale"], 3) ?? [1, 1, 1], r = floats(node["rotation"], 4) ?? [0, 0, 0, 1]
-        let t = floats(node["translation"], 3) ?? [0, 0, 0]
-        var turn = matrix_identity_float4x4
-        let q = simd_quatf(ix: r[0], iy: r[1], iz: r[2], r: r[3])
-        if q.length > 0 { turn = simd_float4x4(q.normalized) }
-        var m = turn * simd_float4x4(diagonal: [s[0], s[1], s[2], 1])
-        m.columns.3 = [t[0], t[1], t[2], 1]
-        return m
+        return parts(of: node).matrix
     }
 
-    private func add(mesh: Int, placed: simd_float4x4, into parts: inout ObjectFile.Parts) throws {
+    private static func parts(of node: [String: Any]) -> ObjectMotion.Place {
+        let s = floats(node["scale"], 3) ?? [1, 1, 1], r = floats(node["rotation"], 4) ?? [0, 0, 0, 1]
+        let t = floats(node["translation"], 3) ?? [0, 0, 0]
+        return ObjectMotion.Place(move: SIMD3(t[0], t[1], t[2]), turn: SIMD4(r[0], r[1], r[2], r[3]), scale: SIMD3(s[0], s[1], s[2]))
+    }
+
+    private func add(mesh: Int, placed: simd_float4x4, on mover: Int, into parts: inout ObjectFile.Parts) throws {
         let meshes = list("meshes")
         guard meshes.indices.contains(mesh) else { throw ObjectFileError.damaged }
         for part in meshes[mesh]["primitives"] as? [[String: Any]] ?? [] {
@@ -345,7 +402,7 @@ struct GLB {
                 }
             }
             order.removeLast(order.count % 3)
-            try parts.add(places, normals: normals, spots: spots, colors: colors, indices: order, runs: [(material, order.count)], placed: placed)
+            try parts.add(places, normals: normals, spots: spots, colors: colors, indices: order, runs: [(material, order.count)], placed: placed, on: mover)
         }
     }
 
@@ -438,8 +495,9 @@ struct GLB {
         return stride(from: 0, to: n.count, by: 3).map { SIMD3(Float(n[$0]), Float(n[$0 + 1]), Float(n[$0 + 2])) }
     }
 
-    /// An accessor's numbers in order, `across` for each entry.
-    private func numbers(_ accessor: Int, across: Int) throws -> [Double] {
+    /// An accessor's numbers in order, `across` for each entry. Single ones
+    /// are places in a list, never `fractions`, unless asked for.
+    private func numbers(_ accessor: Int, across: Int, fractions: Bool = false) throws -> [Double] {
         let accessors = list("accessors"), views = list("bufferViews")
         guard accessors.indices.contains(accessor) else { throw ObjectFileError.damaged }
         let a = accessors[accessor]
@@ -454,7 +512,7 @@ struct GLB {
         case 5125, 5126: wide = 4
         default: throw ObjectFileError.damaged
         }
-        guard across > 1 || [5121, 5123, 5125].contains(type) else { throw ObjectFileError.damaged }
+        guard across > 1 || fractions || [5121, 5123, 5125].contains(type) else { throw ObjectFileError.damaged }
         if (views[view]["extensions"] as? [String: Any])?.keys.contains(where: { $0.contains("meshopt") }) == true { throw ObjectFileError.compressed }
         let step = Self.whole(views[view]["byteStride"]) ?? wide * across
         let start = (Self.whole(views[view]["byteOffset"]) ?? 0) + (Self.whole(a["byteOffset"]) ?? 0)

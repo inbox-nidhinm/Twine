@@ -27,8 +27,9 @@ public enum ActionFactory {
     /// on a rectangle. Background blur, glass and inner shadows follow a shape's
     /// outline, and a text with a stroke takes Stroke too. Volume is
     /// for layers with sound: always a sound, and a video when `hasSound`
-    /// says its file has a sound track (see `kinds(for:in:)`).
-    public static func kinds(for layer: Layer, hasSound: Bool = false) -> [ActionKind] {
+    /// says its file has a sound track (see `kinds(for:in:)`), and Play for a
+    /// 3D object whose file has movement in it (`moves`).
+    public static func kinds(for layer: Layer, hasSound: Bool = false, moves: Bool = false) -> [ActionKind] {
         let transform: [ActionKind] = [.move, .scale, .rotate, .skew, .tilt, .depth, .bend, .opacity, .resize, .visibility, .zIndex,
                                        .posterizeTime]
         switch layer.content {
@@ -75,7 +76,7 @@ public enum ActionFactory {
         case .model:
             // Turned in 3D, so not also flat or as a card.
             return [.move, .scale, .rotate3D] + transform.filter { ![.move, .scale, .rotate, .skew, .tilt, .bend].contains($0) }
-                + [.shadow, .layerBlur]
+                + [.shadow, .layerBlur] + (moves ? [.play] : [])
         case .video:
             return transform + [.shadow, .layerBlur, .play] + (hasSound ? [.volume] : [])
         }
@@ -86,7 +87,7 @@ public enum ActionFactory {
     public static func kinds(for layer: Layer, in project: Project) -> [ActionKind] {
         // A template's slot is never drawn itself: there is nothing to animate.
         guard !project.templateSlotIDs.contains(layer.id) else { return [] }
-        let kinds = kinds(for: layer, hasSound: project.hasSound(layer))
+        let kinds = kinds(for: layer, hasSound: project.hasSound(layer), moves: project.objectLength(layer) != nil)
         // In a frame in 3D depth decides what is in front.
         return project.space3D(holding: layer.id) == nil ? kinds : kinds.filter { $0 != .zIndex }
     }
@@ -111,7 +112,7 @@ public enum ActionFactory {
         var deep: [UUID: Bool] = [:]
         func taken(by layer: Layer) -> [ActionKind] {
             guard !slots.contains(layer.id) else { return [] }
-            let kinds = Self.kinds(for: layer, hasSound: project.hasSound(layer))
+            let kinds = Self.kinds(for: layer, hasSound: project.hasSound(layer), moves: project.objectLength(layer) != nil)
             guard let parent = parents[layer.id] else { return kinds }
             let inSpace: Bool
             if let known = deep[parent] {
@@ -322,6 +323,13 @@ public enum ActionFactory {
 }
 
 extension Project {
+    /// How long the movement in a 3D object's file goes on, in seconds; nil
+    /// for one that stands still, and for any other layer.
+    public func objectLength(_ layer: Layer) -> Double? {
+        guard case .model(let m) = layer.content else { return nil }
+        return media.first { $0.id == m.mediaID }?.duration
+    }
+
     /// Whether a layer makes sound: a sound always, a video when its file
     /// has a sound track.
     public func hasSound(_ layer: Layer) -> Bool {
