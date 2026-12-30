@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 432
+    static let pushes = 433
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -52,6 +52,10 @@ enum VersionHistory {
             "AI apps can import a 3D object, turn it, set its light, colour and depth, and make it a mask.",
         ], fixes: [
             "The Mask section's Alpha and Luminance switch keeps to the inspector's margins, where it ran to the panel's edges.",
+            "Text with no letter spacing uses the font's own kerning, as Figma does: pairs such as AV and To sit closer. It was switched off at exactly 0, so words came out a little wide. Texts in older projects get slightly narrower, usually by about 1%, and keep their left edge, middle or right edge by their alignment.",
+            "A counter's figures are never kerned, so a number keeps its width as it counts.",
+            "AI apps can turn a text's kerning off, and a text with kerning off in Figma comes in that way.",
+            "Typewriter and Colour Roll letters show on their own frame. Some came a frame late, so the typing stuttered.",
         ]),
         .init(date: "11 December 2026", title: "New design system", features: [
             "Any layer can be a guide: Use as Guide on its right-click menu. A guide shows on the canvas to work against and is left out of exports, the project's picture and its clip in Thread. Its row carries a dashed square, and Remove Guide, there or in the inspector, makes it an ordinary layer again.",

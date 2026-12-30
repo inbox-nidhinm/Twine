@@ -46,6 +46,16 @@ import Testing
         #expect(t.features == ["lnum": 1])
     }
 
+    /// A font kerns on its own, so only turning it off is kept.
+    @Test func kerningIsOnUntilItIsTurnedOff() {
+        var t = TextContent(text: "AV")
+        #expect(t.feature("kern") == 1)
+        t.setFeature("kern", 0)
+        #expect(t.features == ["kern": 0])
+        t.setFeature("kern", 1)
+        #expect(t.features == nil)
+    }
+
     @Test func aDamagedFileKeepsOnlyRealFeatures() throws {
         var t = TextContent(text: "Hi")
         t.features = ["ss01": 1, "not a tag": 1, "": 1, "cv02": 5_000, "liga": -3]

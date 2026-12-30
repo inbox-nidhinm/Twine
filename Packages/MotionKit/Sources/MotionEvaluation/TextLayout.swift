@@ -328,11 +328,12 @@ public enum TextLayout {
         let f = font(style)
         let baseAscent = Double(CTFontGetAscent(f)), baseDescent = Double(CTFontGetDescent(f))
         let lineHeight = style.lineHeight ?? naturalLineHeight(style)
+        let kerned = style.features["kern"] != 0
         var attributes: [NSAttributedString.Key: Any] = [
             NSAttributedString.Key(kCTFontAttributeName as String): f,
-            NSAttributedString.Key(kCTKernAttributeName as String): style.letterSpacing,
             NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true,
         ]
+        attributes.merge(spacingAttributes(style.letterSpacing, kerned: kerned)) { $1 }
         let plain = attributes
         if extras?.underline == true { attributes[underlineKey] = true }
         if extras?.strikethrough == true { attributes[strikeKey] = true }
@@ -367,15 +368,29 @@ public enum TextLayout {
                 if run.fontFamily != nil || run.fontWeight != nil || run.fontSize != nil || run.italic != nil {
                     string.addAttribute(NSAttributedString.Key(kCTFontAttributeName as String), value: font(style, run: run), range: range)
                 }
-                if let spacing = run.letterSpacing {
-                    string.addAttribute(NSAttributedString.Key(kCTKernAttributeName as String), value: spacing, range: range)
-                }
+                if let spacing = run.letterSpacing { space(string, range, spacing, kerned: kerned) }
                 if let color = run.color {
                     string.addAttribute(NSAttributedString.Key(kCTForegroundColorAttributeName as String), value: CGColor(srgbRed: color.r, green: color.g, blue: color.b, alpha: color.a), range: range)
                     string.addAttribute(NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String), value: false, range: range)
                 }
                 if let on = run.underline { string.addAttribute(underlineKey, value: on, range: range) }
                 if let on = run.strikethrough { string.addAttribute(strikeKey, value: on, range: range) }
+            }
+            // A counting number's figures are not kerned: many fonts pull
+            // pairs such as 11 together, tabular figures too, and the number
+            // would change width as it counts. The letter before a figure is
+            // the first of its pair.
+            if style.tabularDigits, kerned {
+                let characters = paragraph as NSString
+                for i in 0..<length where (48...57).contains(characters.character(at: i)) {
+                    for at in max(i - 1, 0)...i {
+                        // Whole characters: an emoji before a figure is two units.
+                        let character = characters.rangeOfComposedCharacterSequence(at: at)
+                        let place = paragraphStart + character.location
+                        let own = runs.last { $0.letterSpacing != nil && $0.start <= place && place < $0.end }?.letterSpacing
+                        space(string, character, own ?? style.letterSpacing, kerned: false)
+                    }
+                }
             }
 
             // A list paragraph sits in from its marker, every line of it;
@@ -489,6 +504,26 @@ public enum TextLayout {
             if entry.lastInParagraph, index < set.count - 1 { top += spacing }
         }
         return (lines, Size2(ceil(boxWidth), set.isEmpty ? lineHeight : top))
+    }
+
+    private static let kernKey = NSAttributedString.Key(kCTKernAttributeName as String)
+    private static let trackingKey = NSAttributedString.Key(kCTTrackingAttributeName as String)
+
+    /// Letter spacing as Core Text takes it. Its kern attribute adds to the
+    /// font's own kerning, except at 0, which turns that kerning off, so no
+    /// spacing leaves the attribute out. Core Text ignores the OpenType tag
+    /// `kern`, so text without kerning is set with that 0, and its spacing
+    /// as tracking.
+    private static func spacingAttributes(_ spacing: Double, kerned: Bool) -> [NSAttributedString.Key: Any] {
+        if kerned { return spacing == 0 ? [:] : [kernKey: spacing] }
+        return spacing == 0 ? [kernKey: 0.0] : [kernKey: 0.0, trackingKey: spacing]
+    }
+
+    /// Gives a stretch its own spacing in place of what it had.
+    private static func space(_ string: NSMutableAttributedString, _ range: NSRange, _ spacing: Double, kerned: Bool) {
+        string.removeAttribute(kernKey, range: range)
+        string.removeAttribute(trackingKey, range: range)
+        string.addAttributes(spacingAttributes(spacing, kerned: kerned), range: range)
     }
 
     /// The underlines and strikethroughs of a set line, a stretch for each

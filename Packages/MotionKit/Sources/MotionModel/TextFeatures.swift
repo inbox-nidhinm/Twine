@@ -5,10 +5,10 @@ import Foundation
 /// may hold. Which features a font has is Core Text's to say
 /// (`FontFeatures` in MotionEvaluation).
 public enum TextFeatures {
-    /// Features a font uses unless they are turned off: common ligatures
-    /// and contextual alternates. Every other feature is off until it is
-    /// turned on.
-    public static let onByDefault: Set<String> = ["liga", "calt", "clig"]
+    /// Features a font uses unless they are turned off: common ligatures,
+    /// contextual alternates and kerning. Every other feature is off until
+    /// it is turned on.
+    public static let onByDefault: Set<String> = ["liga", "calt", "clig", "kern"]
 
     /// Features of which only one can be on, as they choose between the
     /// same glyphs: turning one on turns the others off.

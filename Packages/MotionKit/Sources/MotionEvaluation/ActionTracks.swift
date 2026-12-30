@@ -494,7 +494,7 @@ public struct ActionTracks: Sendable {
     public func textAnimation(of layer: UUID, at time: Double) -> TextAnimation? {
         guard !textPresets.isEmpty, let list = textPresets[layer], let first = list.first else { return nil }
         let visibility = tracks[layer]?[.visibility]
-        guard let current = list.last(where: { $0.action.start <= time }) else {
+        guard let current = list.last(where: { $0.action.start <= time + TextAnimation.slack }) else {
             // Before the first, as it will start, unless a Show or Hide comes
             // first (rule 10).
             return Self.firstShowOrHide(visibility) <= first.action.start ? nil : TextAnimation(first)

@@ -79,6 +79,10 @@ public struct TextAnimation: Sendable {
         return layer
     }()
 
+    /// How far apart two times can be and still be the same moment, in
+    /// seconds: past any rounding, and far less than a frame.
+    static let slack = 1e-6
+
     /// A letter's state when nothing moves it.
     public static let rest = LayerState(design: stand)
 
@@ -108,7 +112,18 @@ public struct TextAnimation: Sendable {
         let stretch = each > 0 ? action.duration / each : 0
         return ranks.map { rank in
             let local = time - action.start - rank * delay
-            let t = each > 0 ? local * stretch : (local >= 0 ? action.duration : -1)
+            // A turn that falls on a frame is that frame's, though the sums
+            // that give the two times round apart: a letter that goes on or
+            // off at once would show a frame late.
+            let t: Double = if each <= 0 {
+                local > -Self.slack ? action.duration : -1
+            } else if abs(local) < Self.slack {
+                0
+            } else if abs(local - each) < Self.slack {
+                action.duration
+            } else {
+                local * stretch
+            }
             var state = preset.state(at: t)
             if revives, state.opacity <= 0.01 { state.opacity = 1 }
             return state
