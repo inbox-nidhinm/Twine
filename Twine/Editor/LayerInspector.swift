@@ -888,53 +888,40 @@ private struct VideoSection: View {
 
 // MARK: - 3D object
 
-/// How the object is turned as designed, and its file.
+/// How the object is turned as designed, and its file, with Depth and Light
+/// behind the settings button (the user's request, 30 December 2026).
 private struct ObjectSection: View {
     let layer: Layer
     let model: ModelContent
     let controller: EditorController
+    @Environment(MenuHost.self) private var menus
+    @State private var settingsFrame = CGRect.zero
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.space8) {
             HeaderRow(title: "3D object") {}
             Group {
-                HStack(spacing: Theme.space8) {
+                JoinedFields {
                     turn(.x)
                     turn(.y)
-                }
-                .holdsButtonColumn()
-                HStack(spacing: Theme.space8) {
                     turn(.z)
-                    Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
                 }
-                .holdsButtonColumn()
-                // The name a Tilt action has for the same thing. In a 3D
-                // frame it is the frame's camera's to say, as a tilt's is.
-                if controller.project.space3D(holding: layer.id) == nil {
-                    LabeledRow(label: "Depth") {
-                        UnitField(value: model.perspective * 100, decimals: 0, suffix: "%", accepts: { $0 >= 0 && $0 <= 100 }) { v in
-                            controller.edit(layer.id) { $0.model?.perspective = v / 100 }
-                        }
-                        .accessibilityLabel("Depth")
-                    }
-                    .holdsButtonColumn()
-                }
-                LabeledRow(label: "Light") {
-                    HStack(spacing: Theme.space8) {
-                        UnitField(value: model.light.angle, decimals: 0, suffix: "°") { v in
-                            controller.edit(layer.id) { $0.model?.light.angle = v }
-                        }
-                        .tip("Light angle")
-                        UnitField(value: model.light.height, decimals: 0, suffix: "°", accepts: { $0 >= 0 && $0 <= 90 }) { v in
-                            controller.edit(layer.id) { $0.model?.light.height = v }
-                        }
-                        .tip("Light height")
-                    }
-                }
-                .holdsButtonColumn()
                 // A mask that counts only what it covers has no colour to show.
                 if !layer.isMask || layer.masksByLuminance { colorRows }
                 PanelButton(title: "Replace…") { controller.replaceMedia(of: layer.id) }
+                    .rowButton {
+                        IconButton(icon: .settings, help: "3D object settings") {
+                            // Beside the inspector, towards the canvas, level with the button.
+                            let inspectorLeft = settingsFrame.maxX + Theme.panelPad - Theme.panelWidth
+                            menus.showPopup(at: CGPoint(x: inspectorLeft - Theme.floatGap - Theme.cardWidth,
+                                                        y: settingsFrame.minY - 40)) {
+                                PopupCard(title: "3D object", width: Theme.cardWidth) {
+                                    ObjectSettings(layerID: layer.id, controller: controller)
+                                }
+                            }
+                        }
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { settingsFrame = $0 }
+                    }
             }
             .gridBody()
         }
@@ -949,7 +936,6 @@ private struct ObjectSection: View {
                 controller.edit(layer.id) { $0.model?.color = custom ? .white : nil }
             }
         }
-        .holdsButtonColumn()
         if let color = model.color {
             HStack(spacing: Theme.space6) {
                 ColorWell(color: color, size: Theme.control, onChange: { c in
@@ -959,13 +945,48 @@ private struct ObjectSection: View {
                 }, onBegin: { controller.begin("Colour") }, onEnd: { controller.end() })
                 HexField(color: color) { c in controller.edit(layer.id) { $0.model?.color = c.solid } }
             }
-            .holdsButtonColumn()
         }
     }
 
     private func turn(_ axis: TurnAxis) -> some View {
-        UnitField(unit: axis.name, name: "Turn \(axis.name)", value: model.turn[keyPath: axis.path], decimals: 1, suffix: "°") { v in
+        // No degree sign: three in a row have no room for it.
+        UnitField(unit: axis.name, name: "Turn \(axis.name)", corner: 0, tight: true, value: model.turn[keyPath: axis.path], decimals: 1,
+                  step: ScrubSurface.step(for: "°")) { v in
             controller.edit(layer.id) { $0.model?.turn[keyPath: axis.path] = v }
+        }
+    }
+}
+
+/// The card the 3D object section's settings button raises: Depth and the
+/// light. It reads the layer afresh, so it follows every edit while it is up.
+private struct ObjectSettings: View {
+    let layerID: UUID
+    let controller: EditorController
+
+    var body: some View {
+        if let model = controller.project.layer(withID: layerID)?.model {
+            // The name a Tilt action has for the same thing. In a 3D frame
+            // it is the frame's camera's to say, as a tilt's is.
+            if controller.project.space3D(holding: layerID) == nil {
+                LabeledRow(label: "Depth") {
+                    UnitField(value: model.perspective * 100, decimals: 0, suffix: "%", accepts: { $0 >= 0 && $0 <= 100 }) { v in
+                        controller.edit(layerID) { $0.model?.perspective = v / 100 }
+                    }
+                    .accessibilityLabel("Depth")
+                }
+            }
+            LabeledRow(label: "Light") {
+                HStack(spacing: Theme.space8) {
+                    UnitField(value: model.light.angle, decimals: 0, suffix: "°") { v in
+                        controller.edit(layerID) { $0.model?.light.angle = v }
+                    }
+                    .tip("Light angle")
+                    UnitField(value: model.light.height, decimals: 0, suffix: "°", accepts: { $0 >= 0 && $0 <= 90 }) { v in
+                        controller.edit(layerID) { $0.model?.light.height = v }
+                    }
+                    .tip("Light height")
+                }
+            }
         }
     }
 }
@@ -979,8 +1000,9 @@ private extension RGBA {
     }
 }
 
-/// The three ways a 3D object turns. Their fields go X and Y in one row and
-/// Z under X, as three in a row leave no room for a whole turn's number.
+/// The three ways a 3D object turns. In Design their fields share one box;
+/// a Rotate 3D action's go X and Y in one row and Z under X, as the swap
+/// button beside them leaves three no room for a whole turn's number.
 struct TurnAxis: Sendable {
     let name: String
     let path: WritableKeyPath<Turn3D, Double> & Sendable
@@ -1488,14 +1510,16 @@ private struct MaskSection: View {
             .tip("Mask type")
             .gridBody()
             if let model = layer.model {
-                LabeledRow(label: "Shading") {
-                    UnitField(value: model.shading * 100, decimals: 0, suffix: "%", accepts: { $0 >= 0 && $0 <= 100 }) { v in
-                        controller.edit(layer.id) { $0.model?.shading = v / 100 }
-                    }
-                    .accessibilityLabel("Shading")
-                }
-                .holdsButtonColumn()
-                .gridBody()
+                SliderRow(label: "Shading", value: model.shading * 100, range: 0...100, readout: { "\(Int($0.rounded()))%" },
+                          onChange: { v in
+                              // The layer as it is now, in whole percents, as shown.
+                              guard var now = controller.project.layer(withID: layer.id) else { return }
+                              now.model?.shading = v.rounded() / 100
+                              controller.update([now])
+                          },
+                          onBegin: { controller.begin("Shading") },
+                          onEnd: { controller.end() })
+                    .gridBody()
             }
         }
         .sectionPadding()

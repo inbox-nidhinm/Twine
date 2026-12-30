@@ -515,6 +515,8 @@ public enum Theme {
     public static let iconField: CGFloat = 12
     /// The short line between the parts of a joined field: half its height.
     public static let fieldDivider: CGFloat = 14
+    /// The square of a field's letter where three fields share a row.
+    public static let identifierTight: CGFloat = 22
     /// The tooltip (the Thread DS file's "Thread / Tooltip, small"): it
     /// shows half a second after the pointer comes onto a control (at once
     /// when the pointer left a showing one under `tipCarry` ago), 2 from it,

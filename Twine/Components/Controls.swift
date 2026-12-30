@@ -63,10 +63,7 @@ private struct PillTrack: View {
             let travel = max(geo.size.width - thumbWidth - inset * 2, 1)
             let span = max(range.upperBound - range.lowerBound, .leastNonzeroMagnitude)
             let t = min(max((value - range.lowerBound) / span, 0), 1)
-            let fillRight = inset + thumbWidth + travel * CGFloat(t)
-            // Once the fill reaches the number, the number goes dark instead of
-            // disappearing white on white.
-            let onFill = fillRight > geo.size.width - readoutWidth - 4
+            let fill = thumbWidth + travel * CGFloat(t)
 
             ZStack(alignment: .leading) {
                 Capsule()
@@ -78,7 +75,7 @@ private struct PillTrack: View {
                 Capsule()
                     .fill(Theme.fillKnob)
                     .shadow(color: Theme.knobShadow, radius: 1, y: 1)
-                    .frame(width: thumbWidth + travel * CGFloat(t), height: Theme.track - inset * 2)
+                    .frame(width: fill, height: Theme.track - inset * 2)
                     .overlay(alignment: .trailing) {
                         RoundedRectangle(cornerRadius: Theme.radiusGrip)
                             .fill(hovering || grab != nil ? Theme.grip : .clear)
@@ -87,15 +84,16 @@ private struct PillTrack: View {
                     }
                     .padding(.leading, inset)
 
-                Text(readout)
-                    .font(ThemeFont.label)
-                    .monospacedDigit()
-                    .foregroundStyle(onFill ? Theme.textOnFill : Theme.inkSecondary)
-                    .lineLimit(1)
-                    .frame(width: readoutWidth, alignment: .trailing)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .padding(.trailing, Theme.space10)
-                    .allowsHitTesting(false)
+                // Dark just where the fill covers it, so it reads with the
+                // fill's end anywhere across it.
+                number(Theme.inkSecondary)
+                number(Theme.textOnFill)
+                    .mask(alignment: .leading) {
+                        Capsule()
+                            .frame(width: fill, height: Theme.track - inset * 2)
+                            .padding(.leading, inset)
+                    }
+                    .accessibilityHidden(true)
             }
             .contentShape(Rectangle())
             .onHover { hovering = $0 }
@@ -118,6 +116,18 @@ private struct PillTrack: View {
             )
         }
         .frame(height: Theme.track)
+    }
+
+    private func number(_ ink: Color) -> some View {
+        Text(readout)
+            .font(ThemeFont.label)
+            .monospacedDigit()
+            .foregroundStyle(ink)
+            .lineLimit(1)
+            .frame(width: readoutWidth, alignment: .trailing)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .padding(.trailing, Theme.space10)
+            .allowsHitTesting(false)
     }
 }
 
@@ -388,6 +398,9 @@ struct UnitField: View {
     var tips = true
     /// Square inside a `JoinedFields`, which rounds the whole.
     var corner: CGFloat = Theme.radiusControl
+    /// One of three in a row, whose letter and end keep closer so a number
+    /// such as -359.5 is never cut.
+    var tight = false
     let value: Double
     var decimals: Int = 0
     var suffix: String = ""
@@ -416,7 +429,10 @@ struct UnitField: View {
 
     var body: some View {
         HStack(spacing: Theme.space2) {
-            if identified { FieldIdentifier(letters: unit, icon: icon, name: saidName, tips: tips, lit: overIdentifier && !focused) }
+            if identified {
+                FieldIdentifier(letters: unit, icon: icon, name: saidName, tips: tips, lit: overIdentifier && !focused,
+                                width: tight ? Theme.identifierTight : Theme.control)
+            }
             TextField("", text: $text)
                 .textFieldStyle(.plain)
                 .font(ThemeFont.label)
@@ -451,7 +467,7 @@ struct UnitField: View {
             // The unit stays put at the end, typed or not.
             if !suffix.isEmpty { UnitSuffix(suffix) }
         }
-        .modifier(FieldInsets(identified: identified))
+        .modifier(FieldInsets(identified: identified, tight: tight))
         .frame(height: Theme.control)
         .frame(maxWidth: .infinity)
         .fieldGround(corner: corner)
@@ -1149,6 +1165,7 @@ struct FieldIdentifier: View {
     var tips = true
     /// The pointer is over it.
     var lit = false
+    var width: CGFloat = Theme.control
 
     var body: some View {
         Group {
@@ -1162,7 +1179,7 @@ struct FieldIdentifier: View {
             }
         }
         .foregroundStyle(lit ? Theme.inkSecondary : Theme.inkTertiary)
-        .frame(width: Theme.control, height: Theme.control)
+        .frame(width: width, height: Theme.control)
         // While the field is typed in. Otherwise the drag surface lies over
         // it, and shows the same words itself (`ScrubView`).
         .tip(tips ? name : "")
@@ -1188,11 +1205,12 @@ struct FieldIdentifier: View {
 /// as the parts of a `JoinedFields` do too.
 struct FieldInsets: ViewModifier {
     var identified = false
+    var tight = false
 
     func body(content: Content) -> some View {
         content
             .padding(.leading, identified ? 0 : Theme.space10)
-            .padding(.trailing, Theme.space8)
+            .padding(.trailing, tight ? Theme.space4 : Theme.space8)
     }
 }
 

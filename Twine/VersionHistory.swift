@@ -15,7 +15,7 @@ enum VersionHistory {
 
     /// How many pushes to GitHub the app has had, this one included. Raise it by
     /// one with every push: the first was v0.0.01, the 100th is v0.1.00. It matches the repo's commit count once the commit that raises it is made.
-    static let pushes = 435
+    static let pushes = 436
 
     static var release: String { String(format: "v0.%d.%02d", pushes / 100, pushes % 100) }
 
@@ -42,10 +42,10 @@ enum VersionHistory {
     static let builds: [Build] = [
         .init(date: "30 December 2026", title: "3D objects", features: [
             "3D objects. Drop a GLB, USDZ, OBJ or STL file on the canvas, or import it, and it becomes a layer: move it, scale it, and turn it on X, Y and Z in the inspector.",
-            "An object shows in its file's own colours and pictures, or in one colour of yours, with a light you can move and a Depth setting that goes from flat to strong perspective.",
+            "An object shows in its file's own colours and pictures, or in one colour of yours, with a light you can move and a Depth setting that goes from flat to strong perspective, both behind the settings button beside Replace.",
             "Rotate 3D, a new action, turns an object in depth over time, as many times round as you like.",
             "A 3D object can be a mask. Select it with a picture or a video and choose Use as Mask: the picture stays still while the object turns over it.",
-            "Shading, in the Mask section, lays the object's light and dark over the picture, so it reads as solid.",
+            "Shading, a slider in the Mask section, lays the object's light and dark over the picture, so it reads as solid.",
             "A picture or video masked by a 3D object can show on one of its surfaces: Surface, in the Mask section. The surfaces are the materials in the object's file, by name, so a tower with an Outside and an Inside can hold a different video on each while it turns.",
             "A 3D object keeps the movement its parts have in Blender, such as a windmill's turning sails: it comes in with a Play bar, as a video does, to move, trim and copy. It plays as a mask too, while the object turns.",
             "Motion blur works on a turning object. As a mask, its edge and shading blur and the picture stays sharp.",
@@ -54,6 +54,7 @@ enum VersionHistory {
             "AI apps can import a 3D object, turn it, set its light, colour and depth, make it a mask, and choose which surface of it a picture shows on.",
         ], fixes: [
             "The Mask section's Alpha and Luminance switch keeps to the inspector's margins, where it ran to the panel's edges.",
+            "A slider's number can be read when the white part ends across it. Part of it was dark on dark, around 80 to 95%.",
             "Text with no letter spacing uses the font's own kerning, as Figma does: pairs such as AV and To sit closer. It was switched off at exactly 0, so words came out a little wide. Texts in older projects get slightly narrower, usually by about 1%, and keep their left edge, middle or right edge by their alignment.",
             "A counter's figures are never kerned, so a number keeps its width as it counts.",
             "AI apps can turn a text's kerning off, and a text with kerning off in Figma comes in that way.",
