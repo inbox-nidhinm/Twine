@@ -597,6 +597,12 @@ public struct ResolvedMask: Sendable, Equatable {
     public var transform: Projective
     /// The mask shows by its brightness too, not only by what it covers.
     public var luminance = false
+    /// The one surface of the 3D object masking it that the layer shows on,
+    /// by name; nil for all of it.
+    public var surface: String?
+    /// The other surfaces that layers in front of this one show on, so the
+    /// two meet with no gap between them (`ObjectPass.Part`).
+    public var surfacesInFront: [String] = []
 
     public init(layerID: UUID, transform: Projective) {
         self.layerID = layerID

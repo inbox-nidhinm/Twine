@@ -81,6 +81,7 @@ Separate steps with `;`. Prefix a mouse or key step with held keys: `shift+`, `c
 | `usemask` | Object > Use as Mask on the selection |
 | `turn3d X Y Z` | Turns the selected 3D object as designed, as its fields do |
 | `object perspective V`, `object light ANGLE HEIGHT`, `object colour HEX` (anything else for the file's own), `object shading V` | Sets the selected 3D object's look, as its fields do; the numbers are what the fields show |
+| `surface [NAME]` | Sets which surface of the 3D object masking the selected layer it shows on, as its Mask section does (the whole object with no name); logs `SURFACE` with the names in the file |
 | `motionblur PERCENT` | Motion blur on the picked bars, as its switch and Amount set it; 0 for off |
 | `frame3d ORBITX ORBITY` | Puts the selected frame in 3D with its space turned that far |
 | `add KIND` | Adds an action by its kind's name (`move`, `path`, `volume`...), as the Add Action menu does |

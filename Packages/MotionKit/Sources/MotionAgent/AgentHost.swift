@@ -43,6 +43,9 @@ public protocol AgentHost: AnyObject {
     /// Brings files in as new layers (pictures, videos, sounds, SVGs),
     /// centred on `center` or in the middle, returning the new layers.
     func importFiles(_ urls: [URL], center: Vec2?) async throws -> [UUID]
+    /// The names of a 3D object's surfaces, from its file: what a layer it
+    /// masks can be shown on.
+    func objectSurfaces(_ mediaID: UUID) -> [String]
     /// Fills a template's slots from `slot` on with pictures or videos.
     func fillTemplate(_ frameID: UUID, from slot: Int, with urls: [URL]) async throws
     /// Writes the project to a file, returning where it went.

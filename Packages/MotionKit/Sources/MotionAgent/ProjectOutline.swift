@@ -182,6 +182,7 @@ enum ProjectOutline {
         if layer.isMask { o["mask"] = true }
         if layer.isGuide { o["guide"] = true }
         if layer.isMask, layer.masksByLuminance { o["masks_by_luminance"] = true }
+        if let surface = layer.maskSurface { o["mask_surface"] = .string(surface) }
         if layer.blendMode != .normal { o["blend_mode"] = .string(layer.blendMode.rawValue) }
         if let look = layer.look {
             if let top = look.fills.last(where: \.isEnabled) { o["fill"] = .string(paintName(top.paint)) }

@@ -394,6 +394,16 @@ public final class TwineAgent {
         if let v = try a.bool("visible") { l.isVisible = v }
         if let v = try a.bool("locked") { l.isLocked = v }
         if let v = try a.bool("guide") { l.isGuide = v && !l.isMask && !p.templateSlotIDs.contains(l.id) }
+        if let name = a.string("mask_surface") {
+            if name.lowercased() == "whole" { l.maskSurface = nil } else {
+                guard let object = p.mask(over: l.id)?.model else { throw AgentError("mask_surface is for a layer a 3D object masks") }
+                let names = host.objectSurfaces(object.mediaID)
+                guard names.contains(name) else {
+                    throw AgentError("That object has no surface called \(name). mask_surface is whole or one of: \(names.joined(separator: ", "))")
+                }
+                l.maskSurface = name
+            }
+        }
         if let mode = a.string("blend_mode") {
             guard let blend = BlendMode(rawValue: mode) else {
                 throw AgentError("blend_mode is one of \(BlendMode.allCases.map(\.rawValue).joined(separator: ", "))")

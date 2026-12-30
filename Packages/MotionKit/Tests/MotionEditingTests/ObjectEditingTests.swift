@@ -63,6 +63,32 @@ import MotionEvaluation
         #expect(try version(ProjectFormat.encode(Project())) == 15)
     }
 
+    @Test func aMaskSurfaceIsKeptAndRaisesTheFormatOnlyWhenUsed() throws {
+        var tower = object(), photo = LayerFactory.shape(.rectangle, in: Box(minX: 0, minY: 0, maxX: 600, maxY: 600), name: "Photo")
+        tower.isMask = true
+        photo.maskSurface = "Inside"
+        var project = Project(layers: [tower, photo])
+        project.media = [MediaAsset(id: tower.model!.mediaID, kind: .model, fileName: "a.glb", originalName: "Tower.glb", contentHash: "x")]
+        func version(_ data: Data) throws -> Int? { (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["formatVersion"] as? Int }
+        let data = try ProjectFormat.encode(project)
+        #expect(try version(data) == 18 && ProjectFormat.decode(data) == project)
+        project.layers[1].maskSurface = nil
+        let plain = try ProjectFormat.encode(project)
+        #expect(try version(plain) == 17 && !String(decoding: plain, as: UTF8.self).contains("maskSurface"))
+    }
+
+    @Test func theMaskOverALayerIsTheNearestBehindIt() {
+        func box(_ name: String, mask: Bool = false) -> Layer {
+            var l = LayerFactory.shape(.rectangle, in: Box(minX: 0, minY: 0, maxX: 10, maxY: 10), name: name)
+            l.isMask = mask
+            return l
+        }
+        let under = box("Under"), first = box("First", mask: true), a = box("A"), second = box("Second", mask: true), b = box("B")
+        let project = Project(layers: [under, first, a, second, b])
+        #expect(project.mask(over: under.id) == nil && project.mask(over: a.id)?.id == first.id && project.mask(over: b.id)?.id == second.id)
+        #expect(project.mask(over: second.id) == nil && project.mask(over: UUID()) == nil)
+    }
+
     @Test func theLookIsKeptAndLeftOutWhenPlain() throws {
         let look = ModelContent(mediaID: UUID(), turn: Turn3D(y: 3), perspective: 0.4, light: ObjectLight(angle: 90, height: 10), color: RGBA(hex: "E8762D"), shading: 0.5)
         #expect(try JSONDecoder().decode(ModelContent.self, from: JSONEncoder().encode(look)) == look)

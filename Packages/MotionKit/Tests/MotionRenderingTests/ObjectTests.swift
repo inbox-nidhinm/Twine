@@ -201,6 +201,117 @@ import simd
         #expect(at(200, 200).a > 250 && at(95, 200).a == 0)
     }
 
+    // MARK: One surface of a mask
+
+    /// The slab with its front one material and the rest of it another.
+    private static func painted() throws -> Data {
+        try glb { json in
+            json["materials"] = [["name": " Inside\n"], ["name": "Front"], ["name": "Not Used"], [String: Any]()]
+            var accessors = json["accessors"] as! [[String: Any]]
+            func part(_ from: Int, _ count: Int) { accessors.append(["bufferView": 1, "byteOffset": from * 2, "componentType": 5123, "count": count, "type": "SCALAR"]) }
+            part(0, 6); part(6, 6); part(12, 24)
+            json["accessors"] = accessors
+            json["meshes"] = [["primitives": [["attributes": ["POSITION": 0], "indices": 2, "material": 0], ["attributes": ["POSITION": 0], "indices": 3, "material": 1],
+                                              ["attributes": ["POSITION": 0], "indices": 4, "material": 0]]]]
+        }
+    }
+
+    /// The slab over a red layer and, in front of it, a blue one, both whole.
+    private func twoSurfaces(_ turn: Turn3D, _ behind: String?, _ front: String?, id: UUID) -> Project {
+        var p = project(turn, masking: true, id: id)
+        for i in 1...2 {
+            p.layers[i].size = Size2(400, 400)
+            p.layers[i].transform = Transform(position: Vec2(200, 200), anchor: Vec2(200, 200))
+        }
+        p.layers[1].maskSurface = behind
+        p.layers[2].maskSurface = front
+        return p
+    }
+
+    @Test func aFilesMaterialsAreItsSurfacesByName() throws {
+        #expect(try ObjectFile.read(try written(Self.painted())).surfaces == ["Inside", "Front"])
+        #expect(try ObjectFile.read(try written(Self.glb())).surfaces == ["No Material"])
+        #expect(ObjectMaterial.name(nil, place: 1) == "Material 2" && ObjectMaterial.name("  ", place: 0) == "Material 1")
+        #expect(ObjectMaterial.name(String(repeating: "x", count: 5000), place: 0).count == 80)
+        let usd = """
+            #usda 1.0
+            ( upAxis = "Y" )
+            def Material "Outside" {
+                token outputs:surface.connect = </Outside/S.outputs:surface>
+                def Shader "S" {
+                    uniform token info:id = "UsdPreviewSurface"
+                    color3f inputs:diffuseColor = (1, 0, 0)
+                    token outputs:surface
+                }
+            }
+            def Mesh "M" (prepend apiSchemas = ["MaterialBindingAPI"]) {
+                int[] faceVertexCounts = [3]
+                int[] faceVertexIndices = [0, 1, 2]
+                point3f[] points = [(0, 0, 0), (1, 0, 0), (0, 3, 0)]
+                rel material:binding = </Outside>
+            }
+            """
+        #expect(try ObjectFile.read(try written(Data(usd.utf8), as: "m.usda")).surfaces == ["Outside"])
+    }
+
+    @Test func eachLayerShowsOnItsOwnSurface() throws {
+        let id = UUID(), url = try written(Self.painted())
+        let library = MediaLibrary(locate: { $0 == id ? url : nil })
+        let red = RGBA(hex: "FF0000")!, blue = RGBA(hex: "0000FF")!
+        // Seen 111.6 each way: the front 173 wide and then the side 50.
+        let turn = Turn3D(y: 30)
+        let at = try drawn(twoSurfaces(turn, "Inside", "Front", id: id), library).1
+        let side = try drawn(twoSurfaces(turn, "Inside", "Inside", id: id), library).1
+        #expect(at(200, 200).near(blue))
+        let ends = [at(100, 200), at(300, 200)]
+        #expect(ends.contains { $0.near(red) } && ends.contains { $0.near(blue) })
+        // Alone, a surface leaves the rest empty: what is in front hides it.
+        #expect(side(200, 200).a == 0 && [side(100, 200), side(300, 200)].contains { $0.near(blue) })
+        // The far side is never seen through the near one.
+        #expect(try drawn(twoSurfaces(.none, nil, "Inside", id: id), library).1(200, 200).near(red))
+        // A name the object has not got is all of it, as is none.
+        #expect(try drawn(twoSurfaces(turn, "Inside", "Roof", id: id), library).1(100, 200).near(blue))
+        #expect(try drawn(twoSurfaces(turn, "Inside", "Roof", id: id), library).1(300, 200).near(blue))
+        // By Luminance the surface shows by how bright it is and the rest not at all.
+        var bright = twoSurfaces(turn, "Not Used", "Front", id: id)
+        bright.layers[0].masksByLuminance = true
+        bright.layers.remove(at: 1)
+        let lit = try drawn(bright, library).1
+        #expect(lit(200, 200).a > 100 && min(lit(100, 200).a, lit(300, 200).a) < 3)
+    }
+
+    /// Two surfaces with a picture on each cover what the whole object does,
+    /// to the pixel, leaving no line where they meet, still or blurred.
+    @Test func surfacesMeetWithNoGap() throws {
+        let id = UUID(), url = try written(Self.painted())
+        let library = MediaLibrary(locate: { $0 == id ? url : nil })
+        func alphas(_ project: Project) throws -> [Int] {
+            let renderer = try #require(OffscreenRenderer(pixelWidth: 400, pixelHeight: 400))
+            renderer.media = library
+            let bytes = P.pixels(try #require(renderer.image(of: evaluate(project, at: 1, motionBlur: .export))), width: 400, height: 400)
+            return (0..<160_000).map { Int(P.pixel(bytes, width: 400, $0 % 400, $0 / 400).a) }
+        }
+        for (turn, speed) in [(Turn3D(x: 13, y: 30, z: 7), 0.0), (Turn3D(x: 13, y: 30, z: 7), 720)] {
+            func made(_ behind: String?, _ front: String?, one: Bool = false) -> Project {
+                var p = twoSurfaces(turn, behind, front, id: id)
+                if one { p.layers.remove(at: 1) }
+                if speed > 0 {
+                    p.layers[0].model!.turn.y -= speed
+                    var spin = Action(target: p.layers[0].id, start: 0, duration: 2, easing: .linear, spec: .rotate3D(Rotate3DAction(mode: .by, end: Turn3D(y: speed * 2))))
+                    spin.motionBlur = 1
+                    p.actions = [spin]
+                }
+                return p
+            }
+            let whole = try alphas(made(nil, nil, one: true))
+            for (a, b) in [("Inside", "Front"), ("Front", "Inside")] {
+                let both = try alphas(made(a, b))
+                let worst = whole.indices.map { abs(whole[$0] - both[$0]) }.max() ?? 0
+                #expect(worst <= 4, "\(a) behind \(b) at \(speed): off by \(worst)")
+            }
+        }
+    }
+
     // MARK: Motion blur
 
     /// How many pixels along the middle row are part seen, and the picture.

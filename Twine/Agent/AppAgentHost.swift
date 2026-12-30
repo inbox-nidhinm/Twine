@@ -24,6 +24,8 @@ final class AppAgentHost: AgentHost {
     var store: ProjectStore? { controller?.store }
     var projectURL: URL? { controller?.document?.fileURL }
 
+    func objectSurfaces(_ mediaID: UUID) -> [String] { controller?.media.object(mediaID)?.surfaces ?? [] }
+
     var isAnimating: Bool {
         get { controller?.editor.mode == .animate }
         set { controller?.setMode(newValue ? .animate : .design) }

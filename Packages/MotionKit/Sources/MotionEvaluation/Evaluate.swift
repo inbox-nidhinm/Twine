@@ -216,7 +216,7 @@ private func scene(of project: Project, at time: Double, tracks: ActionTracks, b
     /// The masks of the layers in `out`, by their place there, noted on the
     /// way rather than looked up afterwards: that searched the whole
     /// project for every layer, every frame, once any mask existed.
-    var masked: [(index: Int, mask: UUID)] = []
+    var masked: [(index: Int, mask: UUID, surface: String?)] = []
     /// The mask layers the walk passed, in drawing order, each with its
     /// parent, the 3D space it stands in and the moment it is read at (its
     /// own, when it or a group holding it is posterised): all that
@@ -340,10 +340,10 @@ private func scene(of project: Project, at time: Double, tracks: ActionTracks, b
             }
             // The back of a layer partly turned away goes first, under it.
             if let back {
-                if let mask { masked.append((out.count, mask)) }
+                if let mask { masked.append((out.count, mask, layer.maskSurface)) }
                 out.append(back)
             }
-            if let mask { masked.append((out.count, mask)) }
+            if let mask { masked.append((out.count, mask, layer.maskSurface)) }
             out.append(resolved)
             if let setup = layer.template {
                 // A template's cards, made for this moment, in its camera.
@@ -399,10 +399,20 @@ private func scene(of project: Project, at time: Double, tracks: ActionTracks, b
         // A mask and the layers it masks are children of one parent, so
         // the mask's place in a masked layer's space needs only the two of
         // them: everything above is shared, and cancels.
-        for (i, mask) in masked {
+        // Front to back, gathering the surfaces of each mask already shown on.
+        var shownOn: [UUID: [String]] = [:]
+        for (i, mask, surface) in masked.reversed() {
             if let from = projections[mask], let into = out[i].projection.inverted {
-                out[i].mask = ResolvedMask(layerID: mask, transform: from.then(into))
-                if luminous.contains(mask) { out[i].mask?.luminance = true }
+                var made = ResolvedMask(layerID: mask, transform: from.then(into))
+                if luminous.contains(mask) { made.luminance = true }
+                if let surface {
+                    let front = shownOn[mask] ?? []
+                    made.surface = surface
+                    made.surfacesInFront = front.filter { $0 != surface }
+                    // One that cannot be seen covers nothing.
+                    if out[i].opacity > 0, !front.contains(surface) { shownOn[mask] = front + [surface] }
+                }
+                out[i].mask = made
             } else {
                 out[i].mask = nil
             }

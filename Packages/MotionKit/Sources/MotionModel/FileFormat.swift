@@ -47,8 +47,11 @@ public enum ProjectFormat {
     /// of the picture; nothing older needs changing. A project without one
     /// is still written as 15, which the Twine before it opens. 17 added 3D
     /// objects (December 2026), which an older Twine cannot read; a project
-    /// without one is written as before.
-    public static let currentVersion = 17
+    /// without one is written as before. 18 added masking by one surface of
+    /// an object (December 2026), which an older Twine would drop on its
+    /// next save; again only a project with one is written as 18.
+    public static let currentVersion = 18
+    static let versionWithoutMaskSurfaces = 17
     static let versionWithoutModels = 16
     static let versionWithoutGuides = 15
     /// Files older than this are refused with a plain message rather than
@@ -75,7 +78,7 @@ public enum ProjectFormat {
 
     /// The oldest format that holds everything in `project`.
     static func version(for project: Project) -> Int {
-        project.hasModels ? currentVersion : project.hasGuides ? versionWithoutModels : versionWithoutGuides
+        project.hasModels ? (project.hasMaskSurfaces ? currentVersion : versionWithoutMaskSurfaces) : project.hasGuides ? versionWithoutModels : versionWithoutGuides
     }
 
     public static func decode(_ data: Data, migrator: FormatMigrator = .standard) throws -> Project {
@@ -157,7 +160,7 @@ public struct FormatMigrator: Sendable {
     }
 
     /// Version 2 is the oldest format still read.
-    public static let standard = FormatMigrator(steps: [2: PictureMigration.step, 3: { _ in }, 4: { _ in }, 5: { _ in }, 6: { _ in }, 7: { _ in }, 8: { _ in }, 9: { _ in }, 10: { _ in }, 11: { _ in }, 12: { _ in }, 13: PosterizeMigration.step, 14: { _ in }, 15: { _ in }, 16: { _ in }])
+    public static let standard = FormatMigrator(steps: [2: PictureMigration.step, 3: { _ in }, 4: { _ in }, 5: { _ in }, 6: { _ in }, 7: { _ in }, 8: { _ in }, 9: { _ in }, 10: { _ in }, 11: { _ in }, 12: { _ in }, 13: PosterizeMigration.step, 14: { _ in }, 15: { _ in }, 16: { _ in }, 17: { _ in }])
 
     public func migrate(_ data: Data, from old: Int, to new: Int) throws -> Data {
         guard var object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {

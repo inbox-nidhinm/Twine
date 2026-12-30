@@ -759,7 +759,7 @@ private final class MaskNode {
         }
         root.frame = bounds
         // By its brightness, a see-through part counts as it looks.
-        node.setObjectKind(luminance ? .seen : .solid)
+        node.setObjectKind(luminance ? .seen : .solid, part: mask.surface.map { ObjectPass.Part(name: $0, inFront: mask.surfacesInFront) })
         node.update(source, media: media)
         node.container.transform = mask.transform.caTransform
     }
@@ -913,6 +913,7 @@ final class Node {
     fileprivate private(set) var objectPixels = 0.0
     /// What the object is drawn for.
     private var objectKind = ObjectPass.Kind.seen
+    private var objectPart: ObjectPass.Part?
     /// The light and dark of the 3D object that masks this layer, over all
     /// it draws (`setObjectShading`).
     private var objectShading: (layer: CALayer, picture: ObjectPass.Picture?, transform: Projective)?
@@ -995,9 +996,10 @@ final class Node {
         last = nil
     }
 
-    func setObjectKind(_ kind: ObjectPass.Kind) {
-        guard kind != objectKind else { return }
+    func setObjectKind(_ kind: ObjectPass.Kind, part: ObjectPass.Part?) {
+        guard kind != objectKind || part != objectPart else { return }
         objectKind = kind
+        objectPart = part
         last = nil
     }
 
@@ -1471,7 +1473,7 @@ final class Node {
         }
         // Held until the layer shows the next one.
         let before = object
-        object = objects?.picture(mesh, as: model, box: size, pixels: max(objectPixels, 0.05), kind: objectKind)
+        object = objects?.picture(mesh, as: model, box: size, pixels: max(objectPixels, 0.05), kind: objectKind, part: objectPart)
         updateMedia(nil, size: size, fit: .fit)
         guard let mediaLayer else { return }
         mediaLayer.backgroundColor = nil

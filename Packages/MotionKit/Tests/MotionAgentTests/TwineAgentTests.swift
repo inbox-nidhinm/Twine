@@ -19,6 +19,7 @@ final class TestHost: AgentHost {
     var newAction: (duration: Double, easing: Easing) = (0.5, .default)
     var opened: URL?
     var exported: AgentExport?
+    var surfaces: [String] = []
 
     init(_ project: Project = Project()) {
         store = ProjectStore(project: project, undoManager: UndoManager())
@@ -48,6 +49,7 @@ final class TestHost: AgentHost {
     func newProject(named name: String?, project: Project) async throws { store = ProjectStore(project: project, undoManager: UndoManager()) }
     func render(at time: Double?, maxSide: Int) async throws -> Data { Data([0x89, 0x50, 0x4E, 0x47]) }
     func importFiles(_ urls: [URL], center: Vec2?) async throws -> [UUID] { [] }
+    func objectSurfaces(_ mediaID: UUID) -> [String] { surfaces }
     func fillTemplate(_ frameID: UUID, from slot: Int, with urls: [URL]) async throws {}
     func export(_ request: AgentExport) async throws -> URL {
         exported = request
@@ -70,6 +72,21 @@ struct TwineAgentTests {
         #expect(out.isError)
         if case .text(let text)? = out.parts.first { return text }
         return ""
+    }
+
+    @Test func aMaskedLayerTakesOneSurface() async throws {
+        var tower = Layer(name: "Tower", content: .model(ModelContent(mediaID: UUID())), size: Size2(200, 400), position: Vec2(300, 300))
+        tower.isMask = true
+        let photo = LayerFactory.shape(.rectangle, in: Box(minX: 0, minY: 0, maxX: 600, maxY: 600), name: "Photo")
+        let host = TestHost(Project(layers: [tower, photo])), agent = TwineAgent(host: host)
+        host.surfaces = ["Outside", "Inside"]
+        func set(_ layer: Layer, _ name: String) -> JSONValue { ["updates": [["id": .string(layer.id.uuidString), "mask_surface": .string(name)]]] }
+        _ = try await call(agent, "update_layers", set(photo, "Inside"))
+        #expect(host.store?.project.layer(withID: photo.id)?.maskSurface == "Inside")
+        #expect(await refusal(agent, "update_layers", set(photo, "Roof")).contains("Outside, Inside"))
+        #expect(await refusal(agent, "update_layers", set(tower, "Inside")).contains("3D object masks"))
+        _ = try await call(agent, "update_layers", set(photo, "whole"))
+        #expect(host.store?.project.layer(withID: photo.id)?.maskSurface == nil)
     }
 
     @Test func aThreeDObjectIsSetTurnedAndMadeAMask() async throws {

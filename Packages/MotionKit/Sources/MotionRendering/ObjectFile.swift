@@ -93,7 +93,7 @@ public enum ObjectFile {
         func look(_ material: MDLMaterial?) -> Int {
             guard hasLook, let material else { return -1 }
             if let i = known[ObjectIdentifier(material)] { return i }
-            guard let made = Self.look(material, picture: { texture in
+            guard var made = Self.look(material, picture: { texture in
                 guard hasPictures else { return nil }
                 if let i = drawn[ObjectIdentifier(texture)] { return i }
                 guard parts.pictures.count < Self.mostPictures, let image = texture.imageFromTexture()?.takeUnretainedValue() else { return nil }
@@ -101,6 +101,7 @@ public enum ObjectFile {
                 drawn[ObjectIdentifier(texture)] = parts.pictures.count - 1
                 return parts.pictures.count - 1
             }) else { return -1 }
+            made.name = ObjectMaterial.name(material.name, place: parts.materials.count)
             parts.materials.append(made)
             // Held, or another could be made in its place in memory.
             kept.append(material)
@@ -386,6 +387,7 @@ struct GLB {
                     look.edges = (edge(samplers[s]["wrapS"]), edge(samplers[s]["wrapT"]))
                 }
             }
+            look.name = ObjectMaterial.name(material["name"] as? String, place: parts.materials.count)
             parts.materials.append(look)
         }
     }

@@ -31,13 +31,15 @@ import MotionEvaluation
     @Test func drawingByTriangles() throws {
         for rings in [50, 160, 350, 500, 700] {
             let mesh = try Self.ball(rings: rings)
-            for (name, box, kind) in [("1080p", 1080.0, ObjectPass.Kind.seen), ("4K", 2160.0, .seen), ("1080p shading", 1080.0, .shading), ("4K shading", 2160.0, .shading)] {
+            for (name, box, kind, part) in [("1080p", 1080.0, ObjectPass.Kind.seen, ObjectPass.Part?.none), ("4K", 2160.0, .seen, nil), ("1080p shading", 1080.0, .shading, nil),
+                                            ("4K shading", 2160.0, .shading, nil), ("1080p one surface", 1080.0, .solid, ObjectPass.Part(name: mesh.surfaces[0])),
+                                            ("4K one surface", 2160.0, .solid, ObjectPass.Part(name: mesh.surfaces[0]))] {
                 let pass = ObjectPass()
                 var times: [Double] = []
                 var shown: ObjectPass.Picture?
                 for i in 0..<60 {
                     let start = CFAbsoluteTimeGetCurrent()
-                    shown = pass.picture(mesh, as: ResolvedObject(ModelContent(mediaID: UUID(), turn: Turn3D(x: 20, y: Double(i) * 3), perspective: 0.3)), box: Size2(box, box), pixels: 1, kind: kind)
+                    shown = pass.picture(mesh, as: ResolvedObject(ModelContent(mediaID: UUID(), turn: Turn3D(x: 20, y: Double(i) * 3), perspective: 0.3)), box: Size2(box, box), pixels: 1, kind: kind, part: part)
                     times.append((CFAbsoluteTimeGetCurrent() - start) * 1000)
                 }
                 #expect(shown != nil)

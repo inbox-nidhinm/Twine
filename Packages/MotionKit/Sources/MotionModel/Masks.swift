@@ -18,6 +18,23 @@ extension Project {
         forEachLayer { if $0.legacyMask != nil { found = true } }
         return found
     }
+
+    /// The mask over a layer: the nearest one behind it in its group or
+    /// frame. Nil for a mask itself.
+    public func mask(over id: UUID) -> Layer? {
+        guard let at = location(of: id) else { return nil }
+        let siblings = at.parentID.map { layer(withID: $0)?.children ?? [] } ?? layers
+        guard siblings.indices.contains(at.index), !siblings[at.index].isMask else { return nil }
+        return siblings[..<at.index].last { $0.isMask }
+    }
+
+    /// Whether any layer shows on one surface of the object masking it,
+    /// which a Twine before format 18 would drop without a word.
+    public var hasMaskSurfaces: Bool {
+        var found = false
+        forEachLayer { if $0.maskSurface != nil { found = true } }
+        return found
+    }
 }
 
 extension Layer {

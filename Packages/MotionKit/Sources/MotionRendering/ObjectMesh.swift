@@ -41,10 +41,16 @@ public final class ObjectMesh: @unchecked Sendable {
     let indices: MTLBuffer
     let runs: [Run]
     let paints: [Paint]
+    /// The names of its materials that have triangles, in the file's order:
+    /// the surfaces a masked layer can be shown on, one by one.
+    public let surfaces: [String]
 
     /// The most triangles an object may have, all its parts together: past
     /// this a turning object no longer keeps up with playback.
     public static let mostTriangles = 2_000_000
+
+    /// The most surfaces offered, more than a menu can be read for.
+    static let mostSurfaces = 200
 
     static let device = MTLCreateSystemDefaultDevice()
 
@@ -118,6 +124,9 @@ public final class ObjectMesh: @unchecked Sendable {
             return Paint(look: look, picture: made[i])
         }
         triangles = indices.count / 3
+        var named: [String] = []
+        for i in runs.map(\.material).sorted() where !named.contains(looks[i].name) && named.count < Self.mostSurfaces { named.append(looks[i].name) }
+        surfaces = named
     }
 
     /// Its front as a picture's size, the longer side a thousand: what the
@@ -222,6 +231,8 @@ public enum ObjectFileError: Error, Equatable {
 /// How a part of an object looks: its colour and picture. How shiny or
 /// rough it is is not kept, as nothing is reflected in it.
 struct ObjectMaterial: Equatable {
+    /// What the file calls it. Those of one name are one surface.
+    var name = "No Material"
     /// Red, green and blue as light adds up (linear), and how solid it is.
     var color: SIMD4<Float>
     /// Its picture, by place in the file's list.
@@ -235,11 +246,18 @@ struct ObjectMaterial: Equatable {
 
     enum Edge { case repeats, mirrors, holds }
 
+    /// The name a file gives its `place`th material, on one line and short
+    /// enough to show; numbered when it gives none.
+    static func name(_ given: String?, place: Int) -> String {
+        let words = (given ?? "").components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: " ")
+        return words.isEmpty ? "Material \(place + 1)" : String(words.prefix(80))
+    }
+
     /// Light grey, for what has no look of its own.
     static let plain = ObjectMaterial(color: SIMD4(0.827, 0.827, 0.827, 1))
 
     static func == (a: ObjectMaterial, b: ObjectMaterial) -> Bool {
-        a.color == b.color && a.picture == b.picture && a.blends == b.blends && a.cutoff == b.cutoff && a.edges == b.edges
+        a.name == b.name && a.color == b.color && a.picture == b.picture && a.blends == b.blends && a.cutoff == b.cutoff && a.edges == b.edges
     }
 }
 

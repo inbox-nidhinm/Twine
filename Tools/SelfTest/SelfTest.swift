@@ -1253,6 +1253,13 @@ enum SelfTest {
                         l.space3D = space
                     }
                 }
+            case "surface":
+                // The selected layer's Surface, as its Mask section sets it: surface NAME, or surface alone for the whole object. Logs what there is to choose.
+                if let id = controller.selection.first, let object = controller.project.mask(over: id)?.model {
+                    let name = parts.dropFirst().joined(separator: " ")
+                    controller.edit(id) { $0.maskSurface = name.isEmpty ? nil : name }
+                    log("SURFACE \(name.isEmpty ? "whole" : name) of \(controller.media.object(object.mediaID)?.surfaces ?? [])")
+                } else { log("SURFACE none") }
             case "object":
                 // The selected 3D object's look, as its section's fields set it: object perspective|light|colour|shading V [V].
                 if let id = controller.selection.first, parts.count > 2 {

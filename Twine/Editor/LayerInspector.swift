@@ -86,6 +86,8 @@ struct LayerInspector: View {
             if layer.isMask {
                 PanelDivider()
                 MaskSection(layer: layer, controller: controller)
+            } else if let object = controller.project.mask(over: layer.id)?.model {
+                MaskSurfaceSection(layer: layer, object: object.mediaID, controller: controller)
             }
             if layer.isGuide {
                 PanelDivider()
@@ -1497,6 +1499,58 @@ private struct MaskSection: View {
             }
         }
         .sectionPadding()
+    }
+}
+
+/// A layer masked by a 3D object whose file names several materials: which
+/// of them it shows on. Nothing for an object of one, or a file not read yet.
+private struct MaskSurfaceSection: View {
+    let layer: Layer
+    let object: UUID
+    let controller: EditorController
+
+    @State private var read: (object: UUID, surfaces: [String])?
+
+    private var surfaces: [String] { read?.object == object ? read?.surfaces ?? [] : [] }
+    private var shown: String? { layer.maskSurface.flatMap { surfaces.contains($0) ? $0 : nil } }
+
+    var body: some View {
+        // Always something here, or there is nothing for the task to run on.
+        VStack(spacing: 0) {
+            if surfaces.count > 1 {
+                PanelDivider()
+                VStack(alignment: .leading, spacing: Theme.space8) {
+                    HeaderRow(title: "Mask") {}
+                    LabeledRow(label: "Surface") {
+                        MenuField(value: shown ?? Self.whole, entries: entries, height: Theme.control)
+                            .accessibilityLabel("Surface")
+                    }
+                    .holdsButtonColumn()
+                    .gridBody()
+                }
+                .sectionPadding()
+            }
+        }
+        .task(id: object) {
+            // Read aside for the canvas: here once it is.
+            while controller.media.whenRead.object(object) == nil, controller.media.isBeingRead(object) {
+                try? await Task.sleep(for: .milliseconds(50))
+                if Task.isCancelled { return }
+            }
+            read = (object, controller.media.whenRead.object(object)?.surfaces ?? [])
+        }
+    }
+
+    private static let whole = "Whole"
+
+    private func entries() -> [MenuEntry] {
+        [.item(Self.whole, checked: shown == nil) { set(nil) }, .separator]
+            + surfaces.map { name in .item(name, checked: name == shown) { set(name) } }
+    }
+
+    private func set(_ surface: String?) {
+        guard surface != layer.maskSurface else { return }
+        controller.edit(layer.id) { $0.maskSurface = surface }
     }
 }
 
